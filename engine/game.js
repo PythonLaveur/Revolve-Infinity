@@ -930,40 +930,65 @@ export class Game {
   }
   autoAttack(player) {
     const attacks = [];
-    for (const troop of player.units) {
-      if (troop.hp <= 0 || troop.stunned || troop.burrowed) continue;
-      if (troop.stats.isBuilding) continue;
-      if (troop.isDrone) continue;
-      const enemies = this.targetsFor(troop);
-      troop.validateFocus(enemies);
-      if (!troop.focus) troop.updateFocus(enemies);
-      while (
-        troop.focus &&
-        troop.focus.hp > 0 &&
-        troop.attackDistanceTo(troop.focus) <= troop.attackRange &&
-        troop.ac >= troop.stats.attackCost
-      ) {
-        const targetName = troop.focus.stats
-          ? troop.focus.stats.name
-          : troop.focus.layer
-            ? `${troop.focus.layer} turret`
+    const unitOrder = new Map(player.units.map((unit, index) => [unit, index]));
+    while (true) {
+      // Resolve one attack per unit per pass. Rank by AC that would remain
+      // after that attack, then begin another pass for units with AC left.
+      const candidates = [];
+      for (const troop of player.units) {
+        if (troop.hp <= 0 || troop.stunned || troop.burrowed || troop.stats.isBuilding || troop.isDrone) continue;
+        if (troop.ac < troop.stats.attackCost) continue;
+        const enemies = this.targetsFor(troop);
+        troop.validateFocus(enemies);
+        if (!troop.focus || troop.attackDistanceTo(troop.focus) > troop.attackRange)
+          troop.updateFocus(enemies);
+        const eligible = troop.eligibleTargets(enemies);
+        if (!troop.focus || !eligible.includes(troop.focus) ||
+          troop.attackDistanceTo(troop.focus) > troop.attackRange) continue;
+        candidates.push({
+          troop,
+          remainingAfterAttack: troop.ac - troop.stats.attackCost,
+          order: unitOrder.get(troop),
+        });
+      }
+      if (!candidates.length) break;
+      candidates.sort((a, b) =>
+        b.remainingAfterAttack - a.remainingAfterAttack || a.order - b.order,
+      );
+
+      let attacksThisPass = 0;
+      for (const { troop } of candidates) {
+        if (troop.hp <= 0 || troop.stunned || troop.burrowed || troop.ac < troop.stats.attackCost) continue;
+        const enemies = this.targetsFor(troop);
+        troop.validateFocus(enemies);
+        const eligible = troop.eligibleTargets(enemies);
+        if (!troop.focus || !eligible.includes(troop.focus) ||
+          troop.attackDistanceTo(troop.focus) > troop.attackRange)
+          troop.focus = troop.selectTarget(enemies, { maxRange: troop.attackRange });
+        if (!troop.focus || troop.attackDistanceTo(troop.focus) > troop.attackRange) continue;
+
+        const target = troop.focus;
+        const targetName = target.stats
+          ? target.stats.name
+          : target.layer
+            ? `${target.layer} turret`
             : 'base';
-        const result = this.attack(troop, troop.focus);
-        if (result === false) break;
+        const result = this.attack(troop, target);
+        if (result === false) continue;
+        attacksThisPass += 1;
         const heroMessage = this.applyHeroHook(troop, 'attackLog', targetName, result);
         if (heroMessage) {
           attacks.push(heroMessage);
         } else if (troop.stats.targetPreference === 'allies') {
-          if (result <= 0) break;
+          if (result <= 0) continue;
           attacks.push(`${this.teamName(player.team)} ${troop.stats.name} restored ${result} HP to allies`);
         } else {
           attacks.push(
             `${this.teamName(player.team)} ${troop.stats.name} dealt ${result} ${troop.stats.basicAttack.damageType} damage to ${targetName}`,
           );
         }
-        const currentEnemies = this.targetsFor(troop);
-        troop.validateFocus(currentEnemies);
       }
+      if (!attacksThisPass) break;
     }
     return attacks;
   }
@@ -1133,7 +1158,18 @@ export class Game {
   isPathSegmentClear(...args) { return isPathSegmentClear(this, ...args); }
   moveAutomatically(...args) { return moveAutomatically(this, ...args); }
   executeBeginningMovement(player) {
-    this.beginningMovementQueue = player.units.map((unit) => ({ unit }));
+    const movementPriority = (unit) => unit.availableMovement;
+    const distanceToEnemySide = (unit) => unit.team === 0
+      ? this.board.width - unit.x
+      : unit.x;
+    this.beginningMovementQueue = player.units
+      .map((unit, order) => ({ unit, order }))
+      .sort((a, b) =>
+        movementPriority(b.unit) - movementPriority(a.unit) ||
+        distanceToEnemySide(a.unit) - distanceToEnemySide(b.unit) ||
+        a.order - b.order,
+      )
+      .map(({ unit }) => ({ unit }));
     this.startNextBeginningMovement();
   }
   startNextBeginningMovement() {
