@@ -13,6 +13,8 @@ export function aggroAdjustedDistance(source, target) {
 
 export class Troop {
   constructor(stats, team, x, y) {
+    if (!['melee', 'ranged', 'none'].includes(stats?.attackStyle))
+      throw new Error(`Troop ${stats?.id || stats?.name || 'unknown'} must declare an attackStyle (melee, ranged, or none).`);
     this.id = `unit-${nextUnitId++}`;
     this.stats = stats;
     if (this.stats.aggro === undefined || this.stats.aggro === null) this.stats.aggro = 1;

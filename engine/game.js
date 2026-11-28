@@ -845,7 +845,7 @@ export class Game {
     );
     this.history.reduction(troop, resolvedTarget, raw * damageMultiplier - damage);
     const totalDamage = this.applyDamage(resolvedTarget, damage, troop, {
-      ranged: troop.stats.range > 80,
+      ranged: troop.stats.attackStyle === 'ranged',
       damageType: profile.damageType,
       mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, applyResistance(raw, resistance, profile.damageType, armorPen, percentPen) / raw)) : 1,
     });
@@ -880,7 +880,7 @@ export class Game {
         );
         this.history.reduction(troop, splashTarget, raw - splashDamage);
         this.applyDamage(splashTarget, splashDamage, troop, {
-          ranged: troop.stats.range > 80,
+          ranged: troop.stats.attackStyle === 'ranged',
           damageType: profile.damageType,
           mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, applyResistance(raw, splashResistance, profile.damageType, profile.damageType === 'physical' ? troop.stats.flatArmorPen || 0 : 0, profile.damageType === 'magic' ? troop.magicPenPercent : troop.stats.percentPen || 0) / raw)) : 1,
         });
@@ -896,7 +896,7 @@ export class Game {
     return totalDamage;
   }
   startBasicAttackAnimation(attacker, target, profile, healing = false) {
-    const ranged = attacker.stats.range > 80;
+    const ranged = attacker.stats.attackStyle === 'ranged';
     const distance = Math.hypot(target.x - attacker.x, target.y - attacker.y);
     const styles = ['swing', 'punch', 'hook', 'shove', 'stab'];
     const style = ranged ? null : styles[this.meleeAttackAnimationIndex++ % styles.length];

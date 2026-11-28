@@ -4,22 +4,24 @@ import { GAME_PARAMS } from '../game_parameters.js';
 export const BASE_STATS = {
   aggro: 1,
   size: 3,
-  hp: 2838,
-  armor: 70,
-  magicResist: 70,
+  hp: 721,
+  armor: 40,
+  magicResist: 40,
   range: 224,
   inhibitionRangeMultiplier: 1.1,
-  damage: 123,
+  attackStyle: 'ranged',
+  damage: 18,
 };
 export const TURRET_STATS = {
   aggro: 1,
   size: 2,
-  hp: 2289,
-  armor: 60,
-  magicResist: 60,
+  hp: 355,
+  armor: 30,
+  magicResist: 30,
   range: 210,
   inhibitionRangeMultiplier: 1.2,
-  damage: 153,
+  attackStyle: 'ranged',
+  damage: 14.4,
 };
 const {
   width,

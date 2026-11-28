@@ -1,0 +1,80 @@
+# Combat stat normalization
+
+This sheet records the current normalization pass for hero, minion, and turret combat stats. The per-character files in `data/stats/` remain the runtime source of truth; this document explains how their health and damage attributes were selected.
+
+## Reference scale
+
+- Clash Royale level 9 values are converted to this game's scale by dividing by 5. Rookie's target is 120 effective HP, using the supplied Musketeer example (600 / 5).
+- The reference average is a unit with Lumberjack level 9 HP and Valkyrie level 9 DPS. On this scale that is approximately 212 effective HP and 29 DPS-equivalent. Resistance 50 / 50 defines the average resistance profile.
+- Effective HP before role bonuses is `HP * (2 + armor / 100 + magicResist / 100) / 2`.
+- The role bonuses below are added to that effective-HP target. Stored HP is rounded to an integer after dividing the target by the resistance multiplier, so the displayed results can differ by less than 1 effective HP.
+
+The selected role baselines are design estimates for this roster, not claims that every hero is a direct one-card Clash Royale conversion. Rookie's baseline is 100 effective HP; its 20% fragile-DPS allowance brings it to 120.
+
+## Hero health and resistance targets
+
+| Hero | Baseline effective HP | Fragile DPS | Tank | Resistance | Specialist | Final effective HP (approx.) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Alchemist | 135 | 5% | 0% | 3% | 7% | 155 |
+| Artificer | 180 | 0% | 3% | 5% | 0% | 195 |
+| Burrower | 150 | 10% | 0% | 6% | 12% | 192 |
+| Duelist | 170 | 15% | 0% | 3% | 2% | 204 |
+| Hugo | 280 | 0% | 10% | 4% | 0% | 319 |
+| Kaguya | 145 | 0% | 0% | 6% | 7% | 163 |
+| Medic | 130 | 0% | 0% | 5% | 2% | 140 |
+| Mystic | 145 | 10% | 0% | 4% | 8% | 176 |
+| Ninja (each) | 15.6 | 20% | 0% | 0% | 1% | 19 |
+| Ranger | 115 | 15% | 0% | 3% | 2% | 138 |
+| Rayka | 190 | 5% | 0% | 2% | 4% | 211 |
+| Reby | 200 | 0% | 0% | 0% | 0% | 200 |
+| Rookie | 100 | 20% | 0% | 0% | 0% | **120** |
+| Scout | 90 | 15% | 0% | 3% | 2% | 108 |
+| Sentinel | 250 | 0% | 8% | 7% | 8% | 308 |
+| Spark | 145 | 8% | 0% | 3% | 0% | 161 |
+| Vanguard | 310 | 0% | 10% | 8% | 12% | 403 |
+| Warden | 235 | 0% | 8% | 6% | 2% | 272 |
+
+Resistance profiles are role-based. The average remains 50 / 50; fragile skirmishers sit lower, while tanks and specialists trade one resistance type against the other. Resistance bonuses compensate for percent penetration; specialist bonuses compensate for opponents choosing whichever damage type is more effective. The bonuses are balance allowances folded into HP, not extra runtime effects.
+
+## Attack attributes and force
+
+- `atk` and `apt` are now on a compact, readable scale: 10 is the default for an attribute that does not scale basic attacks or abilities; attributes used by attacks or skills rise with their role. The level 9 Valkyrie reference is about 29 DPS-equivalent after conversion. Attack-profile scaling still determines each hit, so these attributes are not themselves a literal DPS value.
+- The average unit has 20 force. Light units and minions are below it; frontliners and large tanks are above it. Force affects voluntary pushing; mass remains a separate stat used by displacement weighting.
+- Every stat profile declares `attackStyle` explicitly as `melee`, `ranged`, or `none` for non-attacking buildings. Animations and ranged-hit interactions use this tag, never a range threshold; `attackTypes` continues to describe which targets an attack can hit.
+- Ninja's 7-unit group is evaluated per body for HP. At level 9 a Clash Royale Skeleton has 67 HP, so 1.4 skeletons convert to 18.76 effective HP here. Ninja has 16 raw HP and 20 / 15 resistance, giving about 18.8 effective HP per body.
+- Reby drones and foundry troops inherit HP and attack from their owning Reby's HP/ATK through the existing spawn scaling. Their individual resistance, force, mass, and attack profile remain in `data/stats/reby.js`.
+- The Reby foundry scout and guard each use 8 AC: their spawned ATK is derived from Reby and their rounded basic damage stays proportional to that ATK. Kamikaze drones keep 0 AC because they rush and detonate automatically.
+- Non-attacking foundry buildings keep zero ATK/APT/force; those values have no combat use for them.
+
+## Basic attack AC costs
+
+Basic attack costs are set from the unmitigated damage of one basic attack against one target:
+
+`attackCost = round(raw attack damage / damage-type DPS stat * 10)`
+
+Physical attacks use ATK as the DPS stat; magical attacks use APT, even when the profile's damage happens to scale from the other attribute. This keeps the example `40 damage / 25 ATK * 10 = 16 AC` consistent. For Rayka, the raw damage across the base two-turn storm is counted as one attack. Kaguya's basic action heals rather than damages, so its cost remains a separate healing balance value. Splash and resistance do not change the per-target AC calculation.
+
+| Hero | Raw damage per attack used | DPS stat | AC cost |
+| --- | ---: | ---: | ---: |
+| Alchemist | 13 | ATK 16 | 8 |
+| Artificer | 14 | ATK 18 | 8 |
+| Burrower | 31 | ATK 24 | 13 |
+| Duelist | 34 | ATK 21 | 16 |
+| Hugo | 30 | ATK 20 | 15 |
+| Medic | 30 | ATK 10 | 30 |
+| Mystic | 8 | APT 10 | 8 |
+| Ninja | 32 | APT 29 | 11 |
+| Ranger | 14 | ATK 18 | 8 |
+| Rayka | 18 over 2 storm turns | APT 29 | 6 |
+| Rookie | 29 | APT 29 | 10 |
+| Scout | 14 | ATK 18 | 8 |
+| Sentinel | 14 | ATK 18 | 8 |
+| Spark | 40 | APT 10 | 40 |
+| Vanguard | 40 | ATK 22 | 18 |
+| Warden | 14 | ATK 18 | 8 |
+
+## Turrets
+
+Inner and outer turrets use 30 armor and 30 magic resistance. The king tower uses 40 / 40. Their CR level 9 references are 2,534 HP / 90 damage per shot for a Princess Tower and 4,008 HP / 90 damage per shot for the King Tower. Converted damage is divided by 5: King 18, inner/outer 14.4 (80%).
+
+Arena towers do not receive the tank, squishy-DPS, resistance, or specialist HP bonuses. Their raw HP is set directly from the CR reference after the 1:5 scale conversion and the requested cut: King `4,008 / 5 * 0.90 = 721` HP; inner/outer `2,534 / 5 * 0.70 = 355` HP. Their resistances still mitigate incoming damage normally, but do not alter this HP calculation. Ranges and inhibition multipliers are unchanged.

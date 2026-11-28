@@ -4,7 +4,7 @@ Keep balance values and mechanics separate: hero-specific numbers belong in data
 
 ## 1. Add balance data
 
-Create a stat module that exports HERO_STATS and an ABILITIES array. Include all combat, movement, collision, resource, presentation and ability fields needed at runtime. Include three abilities for a draft-ready hero. Use data/stats/turrets.js as the pattern for shared arena structure values.
+Create a stat module that exports HERO_STATS and an ABILITIES array. Include all combat, movement, collision, resource, presentation and ability fields needed at runtime. Declare `attackStyle` explicitly as `melee` or `ranged`; use `none` only for non-attacking buildings. Do not infer it from attack range. `attackTypes` separately lists the kinds of targets the unit can hit. Include three abilities for a draft-ready hero. Use data/stats/turrets.js as the pattern for shared arena structure values.
 
 ## 2. Register the stat module
 
