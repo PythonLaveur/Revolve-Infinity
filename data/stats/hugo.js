@@ -1,6 +1,9 @@
 // Balance source of truth for hugo.
 export const HERO_STATS = {
   id: 'hugo',
+  criticalChance: 0,
+  criticalDamage: 0,
+  tenacity: 0,
   aggro: 1, preferredTargetTag: 'building', buildingDamageModifier: 2,
   size: 2,
   name: 'Hugo',

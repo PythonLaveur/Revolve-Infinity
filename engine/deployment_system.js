@@ -1,7 +1,7 @@
 import { GAME_PARAMS } from '../data/game_parameters.js';
 import { RADIUS_PER_SIZE } from '../units/stats.js';
 import { Troop } from '../units/troop.js';
-import { academyUpgradeById } from '../data/academy_upgrades.js';
+import { applyAcademyUpgrades } from './academy.js';
 import { planDeploymentPushes, resolveDeploymentPushes, resolveMovementCollisions, canMoveSegment } from './movement.js';
 
 export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
@@ -10,38 +10,7 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     const player = this.players[team];
     const progress = player?.academyProgress(baseStats.id);
     if (!progress?.upgradeIds.length) return baseStats;
-
-    const modifiers = {
-      hpPercent: 0,
-      atkPercent: 0,
-      aptPercent: 0,
-      movementPercent: 0,
-      magicPenPercent: 0,
-      passiveAptMultiplier: 1,
-      armorFromAptRatio: 0,
-      upgradeIds: [...progress.upgradeIds],
-    };
-    for (const id of progress.upgradeIds) {
-      const upgrade = academyUpgradeById(id);
-      if (!upgrade) continue;
-      const bonus = upgrade.modifiers;
-      modifiers.hpPercent += bonus.hpPercent || 0;
-      modifiers.atkPercent += bonus.atkPercent || 0;
-      modifiers.aptPercent += bonus.aptPercent || 0;
-      modifiers.movementPercent += bonus.movementPercent || 0;
-      modifiers.magicPenPercent += bonus.magicPenPercent || 0;
-      modifiers.passiveAptMultiplier *= bonus.passiveAptMultiplier || 1;
-      modifiers.armorFromAptRatio += bonus.armorFromAptRatio || 0;
-    }
-
-    const stats = Object.assign(Object.create(Object.getPrototypeOf(baseStats)), baseStats);
-    stats.hp *= 1 + modifiers.hpPercent;
-    stats.atk *= 1 + modifiers.atkPercent;
-    stats.apt *= 1 + modifiers.aptPercent;
-    stats.movement *= 1 + modifiers.movementPercent;
-    stats.magicPenPercent = (stats.magicPenPercent || 0) + modifiers.magicPenPercent;
-    stats.academyModifiers = modifiers;
-    return stats;
+    return applyAcademyUpgrades(baseStats, progress.upgradeIds);
   }
   addTroop(troop, { resolve = true } = {}) {
     if (resolve) {

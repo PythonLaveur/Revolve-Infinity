@@ -1,6 +1,9 @@
 // Balance source of truth for kaguya.
 export const HERO_STATS = {
     id: 'kaguya',
+  criticalChance: 0,
+  criticalDamage: 0,
+  tenacity: 0,
     aggro: 1, preferredTargetTag: 'any', buildingDamageModifier: 1,
     size: 1,
     name: 'Kaguya',

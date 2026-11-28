@@ -1,4 +1,4 @@
-import { ACADEMY_LEVEL_COSTS, ACADEMY_MAX_LEVEL, ACADEMY_UPGRADES } from '../data/academy_upgrades.js';
+import { ACADEMY_LEVEL_COSTS, ACADEMY_MAX_LEVEL, ACADEMY_UPGRADES } from '../engine/academy.js';
 import { UNIT_ICON_URLS } from '../data/unit_icons.js';
 
 export class AcademyPanel {

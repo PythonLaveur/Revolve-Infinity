@@ -1,6 +1,9 @@
 // Balance source of truth for ninja.
 export const HERO_STATS = {
   id: 'ninja',
+  criticalChance: 0,
+  criticalDamage: 0,
+  tenacity: 0,
   aggro: 0.8, preferredTargetTag: 'any', buildingDamageModifier: 1,
   size: 0.7,
   cloneSize: 0.5,

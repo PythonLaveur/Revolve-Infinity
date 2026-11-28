@@ -7,8 +7,8 @@ export function onBasicAttack(_game, burrower, target) {
     burrower.effects = burrower.effects.filter((effect) => effect.type !== 'launch-next-hit');
     return;
   }
-  target.stun();
-  target.addEffect({ id: 'burrower-airborne', type: 'airborne', remainingTurns: 2 });
+  const airborne = target.addEffect({ id: 'burrower-airborne', type: 'airborne', remainingTurns: 2 });
+  if (airborne) target.stun();
   burrower.effects = burrower.effects.filter((effect) => effect.type !== 'launch-next-hit');
 }
 export function castAbility(_game, burrower, data, context) {

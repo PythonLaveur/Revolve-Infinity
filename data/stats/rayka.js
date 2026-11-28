@@ -1,6 +1,9 @@
 // Balance source of truth for rayka.
 export const HERO_STATS = {
   id: 'rayka',
+  criticalChance: 0,
+  criticalDamage: 0,
+  tenacity: 0,
   aggro: 1, preferredTargetTag: 'units', buildingDamageModifier: 1,
   size: 2,
   name: 'Rayka',

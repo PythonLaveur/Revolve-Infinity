@@ -1,6 +1,9 @@
 // Balance source of truth for burrower.
 export const HERO_STATS = {
   id: 'burrower',
+  criticalChance: 0,
+  criticalDamage: 0,
+  tenacity: 0,
   aggro: 1, preferredTargetTag: 'any', buildingDamageModifier: 1,
   size: 1.5,
   name: 'Burrower',

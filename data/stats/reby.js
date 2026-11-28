@@ -1,10 +1,16 @@
 // Balance source of truth for reby.
 export const HERO_STATS = {
   id: 'reby',
+  criticalChance: 0,
+  criticalDamage: 0,
+  tenacity: 0,
   aggro: 1, preferredTargetTag: 'any', buildingDamageModifier: 1,
   size: 2,
   droneStats: {
     id: 'reby_drone',
+    criticalChance: 0,
+    criticalDamage: 0,
+    tenacity: 0,
     name: 'Kamikaze Drone',
     icon: 'd',
     hpFraction: 0.16,
@@ -33,12 +39,14 @@ export const HERO_STATS = {
   foundryBuildings: {
     ranged: {
       id: 'reby_ranged_foundry', name: 'Drone Foundry', icon: 'f',
+      criticalChance: 0, criticalDamage: 0, tenacity: 0,
       size: 2, force: 0, atk: 0, apt: 0, armor: 20, magicResist: 20, range: 0, sight: 0,
       attackTypes: ['ground', 'air'], basicAttack: { damageType: 'physical', scaling: {} }, attackStyle: 'none',
       attackCost: 70, initialAC: 50, acPerTurn: 15, movement: 0, isBuilding: true, mass: 3,
     },
     melee: {
       id: 'reby_melee_foundry', name: 'Guard Foundry', icon: 'g',
+      criticalChance: 0, criticalDamage: 0, tenacity: 0,
       size: 2, force: 0, atk: 0, apt: 0, armor: 20, magicResist: 20, range: 0, sight: 0,
       attackTypes: ['ground', 'air'], basicAttack: { damageType: 'physical', scaling: {} }, attackStyle: 'none',
       attackCost: 70, initialAC: 50, acPerTurn: 15, movement: 0, isBuilding: true, mass: 3,
@@ -47,12 +55,14 @@ export const HERO_STATS = {
   foundryUnits: {
     ranged: {
       id: 'reby_scout', name: 'Foundry Scout', icon: 's', force: 8, atk: 10, apt: 10,
+      criticalChance: 0, criticalDamage: 0, tenacity: 0,
       armor: 25, magicResist: 25, range: 149.6, sight: 149.6,
       attackTypes: ['ground', 'air'], basicAttack: { damageType: 'physical', scaling: { atk: 0.8 } }, attackStyle: 'ranged',
       attackCost: 8, initialAC: 8, movement: 81.6, isMinion: true, size: 0.5, mass: 0.6,
     },
     melee: {
       id: 'reby_guard', name: 'Foundry Guard', icon: 'g', force: 16, atk: 10, apt: 10,
+      criticalChance: 0, criticalDamage: 0, tenacity: 0,
       armor: 35, magicResist: 25, range: 24, sight: 143,
       attackTypes: ['ground'], basicAttack: { damageType: 'physical', scaling: { atk: 0.8 } }, attackStyle: 'melee',
       attackCost: 8, initialAC: 8, movement: 61.2, isMinion: true, size: 0.5, mass: 1.2,

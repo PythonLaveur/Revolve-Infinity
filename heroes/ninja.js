@@ -11,14 +11,14 @@ export function onBasicAttack(game, troop, target) {
       const marksId = `ninja-marks-${troop.squadId || troop.team}`;
       let marks = target.effects.find((effect) => effect.id === marksId);
       if (!marks) {
-        target.addEffect({ id: marksId, type: 'stacking-mark', displayLabel: 'Control marks', maxStacks: 10, stacks: 0, remainingTurns: marking.remainingTurns });
+        target.addEffect({ id: marksId, type: 'stacking-mark', displayLabel: 'Control marks', maxStacks: 10, stacks: 0, remainingTurns: marking.remainingTurns, isNegative: true });
         marks = target.effects.find((effect) => effect.id === marksId);
       }
       marks.stacks += 1;
       marks.remainingTurns = marking.remainingTurns;
       if (marks.stacks >= 10) {
-        target.stun();
-        target.addEffect({ id: `ninja-stun-${troop.squadId || troop.team}`, type: 'stun', remainingTurns: marking.stunDuration || 2 });
+        const stun = target.addEffect({ id: `ninja-stun-${troop.squadId || troop.team}`, type: 'stun', remainingTurns: marking.stunDuration || 2 });
+        if (stun) target.stun();
         target.effects = target.effects.filter((effect) => effect.id !== marksId);
       }
     }

@@ -86,7 +86,14 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
     const targetHpBonus = resolvedTarget.stats
       ? Math.round((resolvedTarget.maxHp || 0) * (profile.targetMaxHpFraction || 0))
       : 0;
-    const raw = scaleDamage(troop.effectiveScalingStats, profile.scaling) + targetHpBonus;
+    const effective = troop.effectiveAttributes;
+    const critChance = Math.max(0, Math.min(100, effective.criticalChance || 0));
+    const isCritical = profile.canCrit !== false && Math.random() * 100 < critChance;
+    // criticalDamage is a bonus in percentage points over the base 150% hit.
+    const criticalMultiplier = isCritical
+      ? (150 + (effective.criticalDamage || 0)) / 100
+      : 1;
+    const raw = (scaleDamage(troop.effectiveScalingStats, profile.scaling) + targetHpBonus) * criticalMultiplier;
     const resistance = resolvedTarget.stats
       ? profile.damageType === 'magic'
         ? resolvedTarget.magicResist
@@ -112,6 +119,8 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
     const totalDamage = this.applyDamage(resolvedTarget, damage, troop, {
       ranged: troop.stats.attackStyle === 'ranged',
       damageType: profile.damageType,
+      critical: isCritical,
+      criticalMultiplier,
       alsoHitsAir: hitsAir,
       mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, applyResistance(raw, resistance, profile.damageType, armorPen, percentPen) / raw)) : 1,
     });
@@ -150,6 +159,8 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
         this.applyDamage(splashTarget, splashDamage, troop, {
           ranged: troop.stats.attackStyle === 'ranged',
           damageType: profile.damageType,
+          critical: isCritical,
+          criticalMultiplier,
           alsoHitsAir: hitsAir,
           mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, applyResistance(raw, splashResistance, profile.damageType, profile.damageType === 'physical' ? troop.stats.flatArmorPen || 0 : 0, profile.damageType === 'magic' ? troop.magicPenPercent : troop.stats.percentPen || 0) / raw)) : 1,
         });

@@ -1,6 +1,7 @@
 import { EffectSystem } from '../engine/effect_system.js';
 import { edgeDistanceBetween, isBuildingTarget, RADIUS_PER_SIZE } from './stats.js';
 import { NEUTRAL_DRAGON_STATS } from '../data/stats/neutral_dragon.js';
+import { academyDerivedAttributeModifiers } from '../engine/academy.js';
 
 let nextUnitId = 1;
 
@@ -19,6 +20,9 @@ export class Troop {
     this.id = `unit-${nextUnitId++}`;
     this.stats = stats;
     if (this.stats.aggro === undefined || this.stats.aggro === null) this.stats.aggro = 1;
+    if (!Number.isFinite(this.stats.criticalChance)) this.stats.criticalChance = 0;
+    if (!Number.isFinite(this.stats.criticalDamage)) this.stats.criticalDamage = 0;
+    if (!Number.isFinite(this.stats.tenacity)) this.stats.tenacity = 0;
     if (this.stats.size === undefined || this.stats.size === null)
       this.stats.size = this.stats.isMinion || this.stats.isDrone || this.stats.isSummon ? 0.5 : 1;
     this.size = this.stats.size;
@@ -96,19 +100,13 @@ export class Troop {
     const water = buffs.find((buff) => buff.id === 'water');
     const prePassive = this.prePassiveAttributes;
     const attributes = { ...prePassive };
-    const passives = [...(this.stats.academyModifiers?.derivedPassives || [])];
-    const aptPassiveMultiplier = this.stats.academyModifiers?.passiveAptMultiplier || 1;
-    if (aptPassiveMultiplier !== 1)
-      passives.push({ attribute: 'apt', source: 'apt', ratio: aptPassiveMultiplier - 1 });
-    const armorFromAptRatio = this.stats.academyModifiers?.armorFromAptRatio || 0;
-    if (armorFromAptRatio)
-      passives.push({ attribute: 'armor', source: 'apt', ratio: armorFromAptRatio });
-    // Derived passives read a shared pre-passive snapshot and cannot amplify
-    // one another based on iteration order.
-    for (const passive of passives) {
-      if (Number.isFinite(attributes[passive.attribute]) && Number.isFinite(prePassive[passive.source]))
-        attributes[passive.attribute] += prePassive[passive.source] * passive.ratio;
-    }
+    // All upgrade passives read this same snapshot. This keeps their result
+    // independent of application order and prevents passive chains.
+    const derived = academyDerivedAttributeModifiers(this.stats.academyUpgradeIds, prePassive, this);
+    for (const [attribute, bonus] of Object.entries(derived.additive))
+      if (Number.isFinite(attributes[attribute])) attributes[attribute] += bonus;
+    for (const [attribute, multiplier] of Object.entries(derived.multiplicative))
+      if (Number.isFinite(attributes[attribute])) attributes[attribute] *= multiplier;
     return {
       ...this.stats,
       ...attributes,
@@ -132,6 +130,9 @@ export class Troop {
       movement: this.stats.movement * this.movementSpeedMultiplier,
       armor: (this.stats.armor + defense.reduce((sum, effect) => sum + (effect.armor || 0), 0) + earthStacks * (earthBuff?.armorPerStack || 0)) * energyMultiplier,
       magicResist: (this.stats.magicResist + defense.reduce((sum, effect) => sum + (effect.magicResist || 0), 0) + earthStacks * (earthBuff?.magicResistPerStack || 0)) * energyMultiplier,
+      criticalChance: (this.stats.criticalChance || 0) * this.skillStatMultiplier('criticalChance'),
+      criticalDamage: (this.stats.criticalDamage || 0) * this.skillStatMultiplier('criticalDamage'),
+      tenacity: (this.stats.tenacity || 0) * this.skillStatMultiplier('tenacity'),
     };
   }
   get effectiveScalingStats() {

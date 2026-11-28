@@ -3,6 +3,9 @@ import { GAME_PARAMS } from '../game_parameters.js';
 // Balance source of truth for arena structure combat stats.
 export const BASE_STATS = {
   aggro: 1,
+  criticalChance: 0,
+  criticalDamage: 0,
+  tenacity: 0,
   size: 3,
   hp: 721,
   armor: 40,
@@ -14,6 +17,9 @@ export const BASE_STATS = {
 };
 export const TURRET_STATS = {
   aggro: 1,
+  criticalChance: 0,
+  criticalDamage: 0,
+  tenacity: 0,
   size: 2,
   hp: 355,
   armor: 30,

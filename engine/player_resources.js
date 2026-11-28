@@ -2,7 +2,7 @@ import { GAME_PARAMS } from '../data/game_parameters.js';
 import { NEUTRAL_DRAGON_STATS } from '../data/stats/neutral_dragon.js';
 import { Deck } from '../cards/deck.js';
 import { Hand } from '../cards/hand.js';
-import { ACADEMY_LEVEL_COSTS, ACADEMY_MAX_LEVEL, academyUpgradeById } from '../data/academy_upgrades.js';
+import { ACADEMY_LEVEL_COSTS, ACADEMY_MAX_LEVEL, academyUpgradeById } from './academy.js';
 
 export const RESOURCE_STATS = {
   hunt: { min: 0, max: 2, step: 0.5, startingValue: 1, apPerStep: 25 },
