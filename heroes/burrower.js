@@ -3,6 +3,10 @@ export { HERO_STATS };
 export const heroId = 'burrower';
 export function onBasicAttack(_game, burrower, target) {
   if (!target?.stats || target.hp <= 0 || !burrower.effects.some((effect) => effect.type === 'launch-next-hit')) return;
+  if (target.isNeutralDragonTarget) {
+    burrower.effects = burrower.effects.filter((effect) => effect.type !== 'launch-next-hit');
+    return;
+  }
   target.stun();
   target.addEffect({ id: 'burrower-airborne', type: 'airborne', remainingTurns: 2 });
   burrower.effects = burrower.effects.filter((effect) => effect.type !== 'launch-next-hit');

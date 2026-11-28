@@ -1,0 +1,92 @@
+import { GAME_PARAMS } from '../data/game_parameters.js';
+import { NEUTRAL_DRAGON_STATS } from '../data/stats/neutral_dragon.js';
+import { Deck } from '../cards/deck.js';
+import { Hand } from '../cards/hand.js';
+import { ACADEMY_LEVEL_COSTS, ACADEMY_MAX_LEVEL, academyUpgradeById } from '../data/academy_upgrades.js';
+
+export const RESOURCE_STATS = {
+  hunt: { min: 0, max: 2, step: 0.5, startingValue: 1, apPerStep: 25 },
+  teamXpBarMaximum: 1000,
+};
+
+// Owns one team's spendable resources, card hands, and Hunt progression.
+export class Player {
+  constructor(team) {
+    this.team = team;
+    this.elixir = GAME_PARAMS.economy.startingElixir;
+    this.ap = GAME_PARAMS.economy.startingAP;
+    this.heroDeck = new Deck([]);
+    this.abilityDeck = new Deck([]);
+    this.heroHand = new Hand(this.heroDeck, GAME_PARAMS.hands.heroCards);
+    this.abilityHand = new Hand(this.abilityDeck, GAME_PARAMS.hands.abilityCards);
+    this.units = [];
+    this.huntLevel = RESOURCE_STATS.hunt.startingValue;
+    this.huntXp = 0;
+    this.academyHeroes = Object.create(null);
+    this.dragonKillsByElement = Object.fromEntries(NEUTRAL_DRAGON_STATS.teamBuffs.map(({ id }) => [id, 0]));
+    this.dragonStacks = Object.fromEntries(NEUTRAL_DRAGON_STATS.teamBuffs.map(({ id }) => [id, 0]));
+    this.completedDragonSets = 0;
+  }
+
+  generate() {
+    this.elixir = Math.min(GAME_PARAMS.economy.maxElixir, this.elixir + GAME_PARAMS.economy.elixirPerTurn);
+    this.ap = Math.min(GAME_PARAMS.economy.maxAP, this.ap + GAME_PARAMS.economy.APPerTurn);
+  }
+
+  setHuntLevel(requestedLevel) {
+    const config = RESOURCE_STATS.hunt;
+    const level = Math.max(config.min, Math.min(config.max, Math.round(requestedLevel / config.step) * config.step));
+    const steps = Math.round(Math.abs(level - this.huntLevel) / config.step);
+    const cost = steps * config.apPerStep;
+    if (this.ap < cost) return { success: false, level, cost };
+    this.ap -= cost;
+    this.huntLevel = level;
+    return { success: true, level, cost };
+  }
+
+  awardHuntXp(amount) {
+    this.huntXp += amount;
+    return this.huntXp;
+  }
+
+  academyProgress(heroId) {
+    return this.academyHeroes[heroId] || { level: 1, upgradeIds: [] };
+  }
+
+  purchaseAcademyUpgrade(heroId, upgradeId) {
+    const inDeck = [...this.heroDeck.cards, ...this.heroHand.cards]
+      .some((card) => card.troopId === heroId);
+    const upgrade = academyUpgradeById(upgradeId);
+    if (!inDeck || !upgrade) return { success: false, reason: 'invalid' };
+    const current = this.academyProgress(heroId);
+    if (current.upgradeIds.includes(upgradeId)) return { success: false, reason: 'owned' };
+    if (current.level >= ACADEMY_MAX_LEVEL) return { success: false, reason: 'max-level' };
+    const cost = ACADEMY_LEVEL_COSTS[current.level - 1];
+    if (this.huntXp < cost) return { success: false, reason: 'not-enough-xp', cost };
+    this.huntXp -= cost;
+    this.academyHeroes[heroId] = {
+      level: current.level + 1,
+      upgradeIds: [...current.upgradeIds, upgradeId],
+    };
+    return { success: true, cost, level: current.level + 1 };
+  }
+
+  recordDragonKill(element) {
+    if (!(element in this.dragonKillsByElement)) return null;
+    const priorKills = this.dragonKillsByElement[element];
+    const earnedStacks = priorKills + 1;
+    this.dragonKillsByElement[element] += 1;
+    this.dragonStacks[element] += earnedStacks;
+
+    const completeSets = Math.min(...Object.values(this.dragonStacks));
+    const newSets = Math.max(0, completeSets - this.completedDragonSets);
+    if (newSets) {
+      for (const buff of NEUTRAL_DRAGON_STATS.teamBuffs)
+        this.dragonStacks[buff.id] += newSets;
+      // Mark the stacks granted by a set as already accounted for, preventing
+      // the reward from recursively creating another set on the next kill.
+      this.completedDragonSets = completeSets + newSets;
+    }
+    return { earnedStacks, completedSets: newSets, stacks: { ...this.dragonStacks } };
+  }
+}

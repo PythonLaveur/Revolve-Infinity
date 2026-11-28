@@ -2,7 +2,7 @@ import { RADIUS_PER_SIZE } from '../units/stats.js';
 import { solveCrowdDisplacements } from './crowd_solver.js';
 
 const monotonicNow = () => globalThis.performance?.now?.() ?? Date.now();
-export function findPath(game, unit, target, stopWithinAttackRange = false, deadline = Infinity, gridStep = 20) {
+export function findPath(game, unit, target, stopWithinAttackRange = false, deadline = Infinity, gridStep = 20, pathOptions = {}) {
 
     if (!target) return [];
     const startedAt = monotonicNow();
@@ -43,17 +43,17 @@ export function findPath(game, unit, target, stopWithinAttackRange = false, dead
     });
     const retryAtFineResolution = (reason = 'stage-timeout') => {
       recordStage(reason);
-      return step > fineStep ? findPath(game, unit, target, stopWithinAttackRange, deadline, fineStep) : [];
+      return step > fineStep ? findPath(game, unit, target, stopWithinAttackRange, deadline, fineStep, pathOptions) : [];
     };
     if (timedOut()) return retryAtFineResolution();
     const structureRadius = target.type === 'base' || target.layer ? target.radius : 0;
-    const approachDistance = structureRadius > 0
+    const approachDistance = pathOptions.goalRadius ?? (structureRadius > 0
       ? stopWithinAttackRange
         ? structureRadius + unit.collisionRadius + Math.max(2, unit.attackRange - 4)
         : Math.max(structureRadius + unit.collisionRadius + 2, structureRadius + unit.collisionRadius + unit.sightRange - 4)
       : stopWithinAttackRange
         ? unit.attackRange + unit.collisionRadius + (target.collisionRadius || RADIUS_PER_SIZE) - 1
-        : Math.max(2, unit.sightRange + unit.collisionRadius + (target.collisionRadius || RADIUS_PER_SIZE) - 4);
+        : Math.max(2, unit.sightRange + unit.collisionRadius + (target.collisionRadius || RADIUS_PER_SIZE) - 4));
     const targetDx = unit.x - target.x;
     const targetDy = unit.y - target.y;
     const targetDistance = Math.hypot(targetDx, targetDy);
@@ -66,6 +66,8 @@ export function findPath(game, unit, target, stopWithinAttackRange = false, dead
     if (
       directGoal.x >= unit.collisionRadius && directGoal.x <= game.board.width - unit.collisionRadius &&
       directGoal.y >= unit.collisionRadius && directGoal.y <= game.board.height - unit.collisionRadius &&
+      game.movementCostForSegment(unit, unit, directGoal, true) <=
+        Math.hypot(directGoal.x - unit.x, directGoal.y - unit.y) * 1.001 &&
       game.isPathSegmentClear({ x: unit.x, y: unit.y }, directGoal, unit, game.board.troops)
     ) return [{ x: unit.x, y: unit.y }, directGoal];
     const key = (x, y) => `${x},${y}`;
@@ -87,7 +89,7 @@ export function findPath(game, unit, target, stopWithinAttackRange = false, dead
         if (
           worldX >= unit.collisionRadius && worldX <= game.board.width - unit.collisionRadius &&
           worldY >= unit.collisionRadius && worldY <= game.board.height - unit.collisionRadius &&
-          !game.isBlockedByTerrain(worldX, worldY, unit.collisionRadius, movementType)
+          !game.isBlockedByTerrain(worldX, worldY, unit.collisionRadius, movementType, unit)
         ) {
           const index = cellIndex(x, y);
           passable[index] = 1;
@@ -136,7 +138,7 @@ export function findPath(game, unit, target, stopWithinAttackRange = false, dead
     if (!start) {
       if (step > fineStep) {
         recordStage('no-reachable-grid-start-coarse');
-        return findPath(game, unit, target, stopWithinAttackRange, deadline, fineStep);
+        return findPath(game, unit, target, stopWithinAttackRange, deadline, fineStep, pathOptions);
       }
       recordStage('no-reachable-grid-start');
       return [];
@@ -216,7 +218,12 @@ export function findPath(game, unit, target, stopWithinAttackRange = false, dead
           currentPoint = { x: current.x * step, y: current.y * step },
           nextPoint = { x: wx, y: wy };
         if (!segmentClear(currentPoint, nextPoint)) continue;
-        const nextG = current.g + Math.hypot(dx, dy);
+      const nextG = current.g + game.movementCostForSegment(
+        unit,
+        currentPoint,
+        nextPoint,
+        true,
+      );
         if (nextG >= (gScore.get(nextKey) ?? Infinity)) continue;
         gScore.set(nextKey, nextG);
         cameFrom.set(nextKey, current);
@@ -226,7 +233,7 @@ export function findPath(game, unit, target, stopWithinAttackRange = false, dead
     if (!found) {
       if (step > fineStep) {
         recordStage('search-exhausted-coarse');
-        return findPath(game, unit, target, stopWithinAttackRange, deadline, fineStep);
+        return findPath(game, unit, target, stopWithinAttackRange, deadline, fineStep, pathOptions);
       }
       recordStage('search-exhausted');
       return [];
@@ -242,17 +249,28 @@ export function findPath(game, unit, target, stopWithinAttackRange = false, dead
       gridPath.unshift({ x: unit.x, y: unit.y });
     else gridPath[0] = { x: unit.x, y: unit.y };
 
+    const pathCostPrefix = [0];
+    for (let index = 1; index < gridPath.length; index++)
+      pathCostPrefix.push(
+        pathCostPrefix[index - 1] +
+          game.movementCostForSegment(unit, gridPath[index - 1], gridPath[index], true),
+      );
     const smoothed = [gridPath[0]];
     let anchor = 0;
     while (anchor < gridPath.length - 1) {
       if (timedOut()) return retryAtFineResolution();
       let next = gridPath.length - 1;
-      while (next > anchor && !game.isPathSegmentClear(gridPath[anchor], gridPath[next], unit, ignoredTroops)) {
+      while (next > anchor) {
         if (timedOut()) return retryAtFineResolution();
+        const candidate = gridPath[next];
+        const segmentIsClear = game.isPathSegmentClear(gridPath[anchor], candidate, unit, ignoredTroops);
+        const shortcutCost = game.movementCostForSegment(unit, gridPath[anchor], candidate, true);
+        const originalCost = pathCostPrefix[next] - pathCostPrefix[anchor];
+        if (segmentIsClear && shortcutCost <= originalCost + 0.01) break;
         next -= 1;
       }
       if (next === anchor)
-        return step > fineStep ? findPath(game, unit, target, stopWithinAttackRange, deadline, fineStep) : [];
+        return step > fineStep ? findPath(game, unit, target, stopWithinAttackRange, deadline, fineStep, pathOptions) : [];
       smoothed.push(gridPath[next]);
       anchor = next;
     }
@@ -269,13 +287,13 @@ export function isPathSegmentClear(game, from, to, unit, ignoredTroops = [unit])
       const t = i / steps;
       const x = from.x + (to.x - from.x) * t;
       const y = from.y + (to.y - from.y) * t;
-      if (game.isBlockedByTerrain(x, y, unit.collisionRadius, movementType)) return false;
+      if (game.isBlockedByTerrain(x, y, unit.collisionRadius, movementType, unit)) return false;
     }
     return true;
   
 }
 
-export function resolveDeploymentPushes(game, deployed = []) {
+function resolveDeploymentPushesInPlace(game, deployed, deadline) {
   const units = game.board.troops.filter((troop) => troop.hp > 0 && !troop.burrowed);
   const contactChain = new Set(deployed);
   const legalPosition = (unit, x, y) =>
@@ -283,14 +301,26 @@ export function resolveDeploymentPushes(game, deployed = []) {
     x <= game.board.width - unit.collisionRadius &&
     y >= unit.collisionRadius &&
     y <= game.board.height - unit.collisionRadius &&
-    !game.isBlockedByTerrain(x, y, unit.collisionRadius, unit.stats.movementType || 'ground');
-  const canDisplaceTo = (unit, x, y) => legalPosition(unit, x, y) &&
-    game.isPathSegmentClear(
-      { x: unit.x, y: unit.y },
-      { x, y },
-      unit,
-      units,
-    );
+    !game.isBlockedByTerrain(x, y, unit.collisionRadius, unit.stats.movementType || 'ground', unit);
+  const timedOut = () => monotonicNow() >= deadline;
+  const canDisplaceTo = (unit, x, y) => {
+    if (timedOut() || !legalPosition(unit, x, y)) return false;
+    const distance = Math.hypot(x - unit.x, y - unit.y);
+    const steps = Math.max(1, Math.ceil(distance / 5));
+    const movementType = unit.stats.movementType || 'ground';
+    for (let step = 1; step <= steps; step++) {
+      if (timedOut()) return false;
+      const ratio = step / steps;
+      if (game.isBlockedByTerrain(
+        unit.x + (x - unit.x) * ratio,
+        unit.y + (y - unit.y) * ratio,
+        unit.collisionRadius,
+        movementType,
+        unit,
+      )) return false;
+    }
+    return !timedOut();
+  };
   const trySeparatePair = (a, b, normal, overlap) => {
     const massA = Math.max(0.1, Number(a.stats.mass) || 1);
     const massB = Math.max(0.1, Number(b.stats.mass) || 1);
@@ -302,6 +332,7 @@ export function resolveDeploymentPushes(game, deployed = []) {
       return { x: Math.cos(angle), y: Math.sin(angle) };
     });
     for (const direction of directions) {
+      if (timedOut()) return false;
       const aFull = { x: a.x - direction.x * distance, y: a.y - direction.y * distance };
       const bFull = { x: b.x + direction.x * distance, y: b.y + direction.y * distance };
       const aCanMove = !a.stats.isBuilding && canDisplaceTo(a, aFull.x, aFull.y);
@@ -353,9 +384,11 @@ export function resolveDeploymentPushes(game, deployed = []) {
   // Propagate only through pairs that physically overlap after the prior
   // correction. Units outside this contact graph are never moved.
   for (let pass = 0; pass < Math.max(8, units.length * 2); pass++) {
+    if (timedOut()) return { success: false, reason: 'timeout' };
     let changed = false;
     for (let i = 0; i < units.length; i++) {
       for (let j = i + 1; j < units.length; j++) {
+        if (timedOut()) return { success: false, reason: 'timeout' };
         const a = units[i];
         const b = units[j];
         if ((a.stats.movementType || 'ground') !== (b.stats.movementType || 'ground')) continue;
@@ -377,11 +410,59 @@ export function resolveDeploymentPushes(game, deployed = []) {
     }
     if (!changed) break;
   }
+  for (let i = 0; i < units.length; i++) {
+    if (timedOut()) return { success: false, reason: 'timeout' };
+    for (let j = i + 1; j < units.length; j++) {
+      const a = units[i];
+      const b = units[j];
+      if ((a.stats.movementType || 'ground') !== (b.stats.movementType || 'ground')) continue;
+      if (!contactChain.has(a) && !contactChain.has(b)) continue;
+      if (a.collisionRadius + b.collisionRadius - Math.hypot(a.x - b.x, a.y - b.y) > 0.01)
+        return { success: false, reason: 'no-solution' };
+    }
+  }
+  return { success: true, reason: null };
+}
+
+export function planDeploymentPushes(game, deployed = [], { timeLimitMs = Infinity } = {}) {
+  const troopList = game.board.troops;
+  const originalTroops = [...troopList];
+  const units = [...new Set([
+    ...originalTroops.filter((troop) => troop.hp > 0 && !troop.burrowed),
+    ...deployed.filter((troop) => troop.hp > 0 && !troop.burrowed),
+  ])];
+  const snapshots = new Map(units.map((unit) => [unit, { x: unit.x, y: unit.y }]));
+  const deadline = Number.isFinite(timeLimitMs) ? monotonicNow() + Math.max(0, timeLimitMs) : Infinity;
+  for (const troop of deployed)
+    if (!troopList.includes(troop)) troopList.push(troop);
+  let result;
+  let positions;
+  try {
+    result = resolveDeploymentPushesInPlace(game, deployed, deadline);
+    positions = new Map(units.map((unit) => [unit, { x: unit.x, y: unit.y }]));
+  } finally {
+    for (const [unit, position] of snapshots) {
+      unit.x = position.x;
+      unit.y = position.y;
+    }
+    troopList.splice(0, troopList.length, ...originalTroops);
+  }
+  return { ...result, positions };
+}
+
+export function resolveDeploymentPushes(game, deployed = [], options = {}) {
+  const plan = planDeploymentPushes(game, deployed, options);
+  if (!plan.success) return plan;
+  for (const [unit, position] of plan.positions) {
+    unit.x = position.x;
+    unit.y = position.y;
+  }
+  return plan;
 }
 
 export function resolveMovementCollisions(game, movedThisFrame = null, startPositions = null) {
   const units = game.board.troops.filter((troop) => troop.hp > 0 && !troop.burrowed);
-  solveCrowdDisplacements(game, units, startPositions, movedThisFrame);
+  return solveCrowdDisplacements(game, units, startPositions, movedThisFrame);
 }
 
 export function canMoveSegment(game, from, to, unit ) {
@@ -394,19 +475,19 @@ export function canMoveSegment(game, from, to, unit ) {
       const t = i / steps,
         x = from.x + dx * t,
         y = from.y + dy * t;
-      if (game.isBlockedByTerrain(x, y, unit.collisionRadius, unit.stats.movementType || 'ground'))
+      if (game.isBlockedByTerrain(x, y, unit.collisionRadius, unit.stats.movementType || 'ground', unit))
         return false;
     }
     return true;
   
 }
 
-export function moveAutomatically(game, unit, target, stopWhenInAttackRange, enemies, deadline = Infinity) {
+export function moveAutomatically(game, unit, target, stopWhenInAttackRange, enemies, deadline = Infinity, pathOptions = {}) {
 
     if (!target || target.hp <= 0 || unit.stunned) return [];
     let path;
     try {
-      path = game.findPath(unit, target, stopWhenInAttackRange, deadline);
+      path = game.findPath(unit, target, stopWhenInAttackRange, deadline, 20, pathOptions);
     } catch (error) {
       game.recordMovementDiagnostic?.('pathfinding-exception', unit, { error: String(error?.stack || error) });
       console.error('Automatic pathfinding failed:', error);
@@ -431,24 +512,31 @@ export function moveAutomatically(game, unit, target, stopWhenInAttackRange, ene
       const dx = candidate.x - unit.x,
         dy = candidate.y - unit.y,
         distance = Math.hypot(dx, dy);
-      if (distance > unit.availableMovement)
-        candidate = {
-          x: unit.x + (dx / distance) * unit.availableMovement,
-          y: unit.y + (dy / distance) * unit.availableMovement,
-        };
+      if (game.movementCostForSegment(unit, unit, candidate) > unit.availableMovement) {
+        let low = 0;
+        let high = distance;
+        for (let search = 0; search < 14; search++) {
+          const mid = (low + high) / 2;
+          const test = { x: unit.x + (dx / distance) * mid, y: unit.y + (dy / distance) * mid };
+          if (game.movementCostForSegment(unit, unit, test) <= unit.availableMovement) low = mid;
+          else high = mid;
+        }
+        candidate = { x: unit.x + (dx / distance) * low, y: unit.y + (dy / distance) * low };
+      }
       const ignoredOnPath = game.board.troops.includes(target) ? [unit, target] : [unit];
       if (
         !game.isPathSegmentClear({ x: unit.x, y: unit.y }, candidate, unit, ignoredOnPath) ||
-        game.isBlockedByTerrain(
+          game.isBlockedByTerrain(
           candidate.x,
           candidate.y,
           unit.collisionRadius,
           unit.stats.movementType || 'ground',
+            unit,
         )
       )
         break;
       unit.validateFocus(enemies);
-      if (unit.focus) {
+      if (unit.focus && !pathOptions.ignoreTargetEligibility) {
         const structureRadius = unit.focus.type === 'base' || unit.focus.layer ? unit.focus.radius : 0;
         const oldDistance = unit.attackDistanceTo(unit.focus);
         const targetRadius = structureRadius || unit.focus.collisionRadius || RADIUS_PER_SIZE;
@@ -462,16 +550,16 @@ export function moveAutomatically(game, unit, target, stopWhenInAttackRange, ene
         )
           break;
       }
-      const moved = Math.hypot(candidate.x - unit.x, candidate.y - unit.y);
+      const movementCost = game.movementCostForSegment(unit, unit, candidate);
       unit.x = candidate.x;
       unit.y = candidate.y;
-      unit.movementRemaining -= moved / unit.movementSpeedMultiplier;
+      unit.movementRemaining -= movementCost / unit.movementSpeedMultiplier;
       waypoints.push({ x: candidate.x, y: candidate.y });
       unit.updateFocus(enemies);
       const isArenaStructure = target.type === 'base' || Boolean(target.layer);
-      if (!isArenaStructure && !unit.eligibleTargets(enemies).includes(target)) break;
+      if (!pathOptions.ignoreTargetEligibility && !isArenaStructure && !unit.eligibleTargets(enemies).includes(target)) break;
       if (stopWhenInAttackRange && unit.attackDistanceTo(target) <= unit.attackRange) break;
-      if (!stopWhenInAttackRange) {
+      if (!stopWhenInAttackRange && !pathOptions.ignoreVisibleEnemies) {
         const visibleEnemy = unit
           .eligibleTargets(enemies)
           .some((enemy) => enemy.hp > 0 && unit.distanceToEdge(enemy) <= unit.sightRange);
@@ -480,7 +568,7 @@ export function moveAutomatically(game, unit, target, stopWhenInAttackRange, ene
     }
 
     if (
-      stopWhenInAttackRange &&
+      stopWhenInAttackRange && !pathOptions.ignoreTargetEligibility &&
       unit.attackDistanceTo(target) > unit.attackRange &&
       unit.availableMovement > 0.5
     ) {
@@ -502,7 +590,10 @@ export function moveAutomatically(game, unit, target, stopWhenInAttackRange, ene
           for (let s = 0; s < 12; s++) {
             const mid = (low + high) / 2;
             const testPt = { x: unit.x + dir.x * mid, y: unit.y + dir.y * mid };
-            if (game.canMoveSegment(unit, testPt, unit)) {
+            if (
+              game.canMoveSegment(unit, testPt, unit) &&
+              game.movementCostForSegment(unit, unit, testPt) <= unit.availableMovement
+            ) {
               low = mid;
               best = testPt;
             } else {
@@ -510,7 +601,8 @@ export function moveAutomatically(game, unit, target, stopWhenInAttackRange, ene
             }
           }
           if (best && low > 0.5) {
-            unit.movementRemaining -= low / unit.movementSpeedMultiplier;
+            const movementCost = game.movementCostForSegment(unit, unit, best);
+            unit.movementRemaining -= movementCost / unit.movementSpeedMultiplier;
             unit.x = best.x;
             unit.y = best.y;
             waypoints.push({ x: best.x, y: best.y });

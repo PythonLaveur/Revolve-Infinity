@@ -1,0 +1,148 @@
+import { GAME_PARAMS } from '../data/game_parameters.js';
+
+export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Base {
+  executeBeginningMovement(player) {
+    const movementPriority = (unit) => unit.availableMovement;
+    const isVortexEvacuation = (unit) => this.board.centralHazard.phase === 'warning' &&
+      !this.isAirUnit(unit) &&
+      this.isOnCentralPassage(unit.x, unit.y);
+    const distanceToEnemySide = (unit) => unit.team === 0
+      ? this.board.width - unit.x
+      : unit.x;
+    this.beginningMovementQueue = player.units
+      .map((unit, order) => ({ unit, order }))
+      .sort((a, b) =>
+        Number(isVortexEvacuation(b.unit)) - Number(isVortexEvacuation(a.unit)) ||
+        movementPriority(b.unit) - movementPriority(a.unit) ||
+        distanceToEnemySide(a.unit) - distanceToEnemySide(b.unit) ||
+        a.order - b.order,
+      )
+      .map(({ unit }) => ({ unit }));
+    this.startNextBeginningMovement();
+  }
+  startNextBeginningMovement() {
+    if (!this.beginningMovementQueue || this.board.troops.some((troop) => troop.isMoving())) return;
+    while (this.beginningMovementQueue.length) {
+      const entry = this.beginningMovementQueue.shift();
+      const unit = entry.unit;
+      if (!unit || unit.hp <= 0 || unit.burrowed || unit.stats.isBuilding || unit.isMoving()) continue;
+      const isHero = Boolean(this.stats[unit.stats?.id]);
+      const budgetMs = isHero
+        ? GAME_PARAMS.movement.heroPathfindingBudgetMs
+        : GAME_PARAMS.movement.minionPathfindingBudgetMs;
+      const deadline = (globalThis.performance?.now?.() ?? Date.now()) + budgetMs;
+      const startX = unit.x;
+      const startY = unit.y;
+      const startMovementRemaining = unit.movementRemaining;
+      const startFocus = unit.focus;
+      const startFacing = unit.facing;
+      const startDetonateOnArrival = unit.detonateOnArrival;
+      let waypoints = [];
+      if (!this.isAirUnit(unit) && this.board.centralHazard.phase === 'warning' && this.isOnCentralPassage(unit.x, unit.y)) {
+        if (!unit.stunned) {
+          unit.isVortexEvacuating = true;
+          const hazard = this.board.centralHazard;
+          const exits = [-1, 1]
+            .map((side) => ({
+              x: hazard.x + side * (hazard.lakeRadius + unit.collisionRadius + 8),
+              y: hazard.y,
+            }))
+            .sort((a, b) => Math.abs(a.x - unit.x) - Math.abs(b.x - unit.x));
+          const exitTarget = { ...exits[0], hp: 1, collisionRadius: 0, type: 'vortex-exit' };
+          waypoints = this.moveAutomatically(unit, exitTarget, false, [], deadline, {
+            goalRadius: 2,
+            ignoreTargetEligibility: true,
+            ignoreVisibleEnemies: true,
+          });
+        }
+        unit.x = startX;
+        unit.y = startY;
+        unit.focus = startFocus;
+        unit.facing = startFacing;
+        unit.detonateOnArrival = startDetonateOnArrival;
+        if (waypoints.length) {
+          unit.waypoints = waypoints;
+          return;
+        }
+        unit.isVortexEvacuating = false;
+        unit.movementRemaining = startMovementRemaining;
+        continue;
+      }
+      unit.isVortexEvacuating = false;
+      let customMovement;
+      try {
+        customMovement = this.applyHeroHook(unit, 'planTurnMovement', deadline);
+      } catch (error) {
+        this.recordMovementDiagnostic('movement-planning-exception', unit, { error: String(error?.stack || error) });
+        console.error('Hero movement planning failed:', error);
+        unit.x = startX;
+        unit.y = startY;
+        unit.movementRemaining = startMovementRemaining;
+        unit.focus = startFocus;
+        unit.facing = startFacing;
+        unit.detonateOnArrival = startDetonateOnArrival;
+        continue;
+      }
+      if (customMovement?.handled) {
+        waypoints = customMovement.waypoints || [];
+      } else if (!unit.stunned && unit.stats.targetPreference === 'allies') {
+        const allies = this.targetsFor(unit);
+        unit.validateFocus(allies);
+        if (!unit.focus) unit.updateFocus(allies);
+        if (!unit.focus) {
+          const visibleAlly = unit.selectTarget(allies, { maxRange: unit.sightRange });
+          if (visibleAlly) {
+            waypoints = this.moveAutomatically(unit, visibleAlly, true, allies, deadline);
+          } else {
+            const enemyTurrets = this.board.turrets
+              .filter((turret) => turret.team !== unit.team && turret.hp > 0)
+              .sort((a, b) => unit.distanceTo(a) - unit.distanceTo(b));
+            const target = enemyTurrets[0] || this.board.towers
+              .filter((tower) => tower.team !== unit.team && tower.hp > 0)
+              .sort((a, b) => unit.distanceTo(a) - unit.distanceTo(b))[0];
+            waypoints = this.moveAutomatically(unit, target, false, allies, deadline);
+          }
+        }
+      } else if (!unit.stunned) {
+        const enemies = this.targetsFor(unit);
+        unit.validateFocus(enemies);
+        if (!unit.focus) {
+          let visible = unit.selectTarget(enemies, { maxRange: unit.sightRange });
+          if (!visible) {
+            const enemyTurrets = this.board.turrets
+              .filter((turret) => turret.team !== unit.team && turret.hp > 0)
+              .sort((a, b) => unit.distanceTo(a) - unit.distanceTo(b));
+            const target = enemyTurrets[0] || this.board.towers.find(
+              (tower) => tower.team !== unit.team && tower.hp > 0,
+            );
+            waypoints = waypoints.concat(this.moveAutomatically(unit, target, false, enemies, deadline));
+            visible = unit.selectTarget(enemies, { maxRange: unit.sightRange });
+          }
+          const hasAttackTarget = Boolean(unit.selectTarget(enemies, { maxRange: unit.attackRange }));
+          if (!unit.focus && visible && !hasAttackTarget)
+            waypoints = waypoints.concat(this.moveAutomatically(unit, visible, true, enemies, deadline));
+          unit.updateFocus(enemies);
+        }
+        if (unit.focus && unit.attackDistanceTo(unit.focus) > unit.attackRange)
+          waypoints = waypoints.concat(this.moveAutomatically(unit, unit.focus, true, enemies, deadline));
+      }
+      unit.x = startX;
+      unit.y = startY;
+      if (waypoints.length) {
+        unit.waypoints = waypoints;
+        unit.automaticMovement = {
+          startingBudget: startMovementRemaining,
+          plannedSpend: Math.max(0, startMovementRemaining - unit.movementRemaining),
+          actualSpend: 0,
+        };
+        return;
+      }
+      unit.automaticMovement = null;
+      unit.movementRemaining = startMovementRemaining;
+      unit.focus = startFocus;
+      unit.facing = startFacing;
+      unit.detonateOnArrival = startDetonateOnArrival;
+    }
+    this.beginningMovementQueue = null;
+  }
+};

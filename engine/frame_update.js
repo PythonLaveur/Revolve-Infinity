@@ -1,0 +1,148 @@
+import { applyResistance } from '../units/damage.js';
+
+export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base {
+  update(dt) {
+    if (this.phase === 'menu' || this.phase === 'loading') return;
+    if (this.phase === 'draft') {
+      this.draft.tick(dt);
+      return;
+    }
+    this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    for (const animation of this.board.attackAnimations) animation.elapsed += dt;
+    this.board.attackAnimations = this.board.attackAnimations.filter(
+      (animation) => animation.elapsed < animation.duration,
+    );
+    this.board.impacts = this.board.impacts
+      .map((impact) => ({ ...impact, remainingSeconds: impact.remainingSeconds - dt }))
+      .filter((impact) => impact.remainingSeconds > 0);
+    this.board.areaEffects = this.board.areaEffects
+      .map((effect) => ({ ...effect, remainingSeconds: effect.remainingSeconds - dt }))
+      .filter((effect) => effect.remainingSeconds > 0);
+    const moveStep = 280 * dt;
+    const movedThisFrame = new Set();
+    const movementStartPositions = new Map(
+      this.board.troops.map((troop) => [troop, { x: troop.x, y: troop.y }]),
+    );
+    for (const troop of this.board.troops) {
+      troop.tickTimedEffects(dt);
+      if (this.applyHeroHook(troop, 'onFrameUpdate', moveStep) === true) {
+        if (troop.isMoving() || troop.detonateOnArrival) movedThisFrame.add(troop);
+        continue;
+      }
+      if (!troop.burrowed && troop.isMoving()) {
+        troop.updateMovement(
+          moveStep * troop.movementSpeedMultiplier * this.centralTerrainSpeedMultiplier(troop.x, troop.y, troop),
+        );
+        if (troop.isVortexEvacuating && !this.isOnCentralPassage(troop.x, troop.y))
+          troop.isVortexEvacuating = false;
+        movedThisFrame.add(troop);
+        if (troop.dashingTo) {
+          if (!troop.isMoving()) {
+            const target = troop.dashingTo;
+            const enemies = this.targetsFor(troop);
+            troop.focus =
+              enemies.includes(target) && troop.attackDistanceTo(target) <= troop.attackRange
+                ? target
+                : null;
+            troop.dashingTo = null;
+            if (!troop.focus) troop.updateFocus(enemies);
+          }
+        } else troop.updateFocus(this.targetsFor(troop));
+      }
+    }
+    let hardBlockedMovers = new Set();
+    try {
+      hardBlockedMovers = this.resolveMovementCollisions(movedThisFrame, movementStartPositions) || hardBlockedMovers;
+    } catch (error) {
+      this.recordMovementDiagnostic('movement-collision-exception', null, { error: String(error?.stack || error) });
+      console.error('Movement collision resolution failed:', error);
+    }
+    for (const unit of movedThisFrame) {
+      const automaticMovement = unit.automaticMovement;
+      if (!automaticMovement) continue;
+      if (!unit.knockbackWaypoints?.length) {
+        const start = movementStartPositions.get(unit);
+        if (start) {
+          const physicalCost = this.movementCostForSegment(unit, start, unit, false);
+          automaticMovement.actualSpend += physicalCost / Math.max(0.01, unit.movementSpeedMultiplier);
+        }
+      }
+      if (hardBlockedMovers.has(unit)) {
+        const refunded = Math.max(0, automaticMovement.plannedSpend - automaticMovement.actualSpend);
+        unit.movementRemaining = Math.min(
+          automaticMovement.startingBudget,
+          unit.movementRemaining + refunded,
+        );
+        unit.waypoints = [];
+        unit.automaticMovement = null;
+        this.recordMovementDiagnostic('automatic-movement-hard-block', unit, {
+          refundedMovement: Number(refunded.toFixed(2)),
+          physicalMovement: Number(automaticMovement.actualSpend.toFixed(2)),
+        });
+      } else if (!unit.isMoving()) {
+        unit.automaticMovement = null;
+      }
+    }
+    this.startNextBeginningMovement();
+    for (let i = this.board.projectiles.length - 1; i >= 0; i--) {
+      const projectile = this.board.projectiles[i];
+      projectile.progress += 0.72 * dt;
+      if (projectile.progress >= 1) {
+        if (projectile.to && projectile.to.hp > 0 && !projectile.to.burrowed) {
+          const raw = projectile.damage / 2;
+          const armor = projectile.to.armor ?? projectile.to.stats?.armor ?? 0;
+          const magicResist = projectile.to.magicResist ?? projectile.to.stats?.magicResist ?? 0;
+          const physicalDamage = Math.round(applyResistance(raw, armor, 'physical'));
+          const magicDamage = Math.round(applyResistance(raw, magicResist, 'magic'));
+          if (projectile.to.takeDamage) {
+            this.applyDamage(projectile.to, physicalDamage + magicDamage, projectile.source, {
+              ranged: true,
+              damageType: 'mixed',
+              mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, (physicalDamage + magicDamage) / (2 * raw))) : 1,
+            });
+          } else {
+            projectile.to.hp -= physicalDamage + magicDamage;
+          }
+        } else if (projectile.abilityId) {
+          const ability = this.abilities[projectile.abilityId];
+          if (projectile.targetUnit) {
+            if (projectile.targetUnit.hp > 0 && !projectile.targetUnit.burrowed)
+              this.applyAbilityToTarget(ability, projectile.caster, projectile.targetUnit);
+          } else if (ability?.fieldEffects?.length) {
+            this.board.zones.push({
+              abilityId: ability.id,
+              caster: projectile.caster,
+              team: projectile.caster.team,
+              x: projectile.targetPoint.x,
+              y: projectile.targetPoint.y,
+              radius: ability.radius,
+              remainingTurns: ability.duration,
+              effects: ability.fieldEffects,
+              visual: ability.fieldVisual,
+            });
+            this.applyAbilityArea(
+              ability,
+              projectile.caster,
+              projectile.targetPoint.x,
+              projectile.targetPoint.y,
+            );
+          } else {
+            this.applyAbilityArea(
+              ability,
+              projectile.caster,
+              projectile.targetPoint.x,
+              projectile.targetPoint.y,
+            );
+          }
+        }
+        this.board.projectiles.splice(i, 1);
+      }
+    }
+    this.board.removeDefeated();
+    this.resolveStructureOutcomes();
+    if (this.neutralDragon?.alive) {
+      this.neutralDragon.selectFocus(0);
+      this.neutralDragon.selectFocus(1);
+    }
+  }
+};

@@ -27,6 +27,12 @@ export const GAME_PARAMS = {
     heroPathfindingBudgetMs: 5000,
     minionPathfindingBudgetMs: 1000,
   },
+  deployment: {
+    manualPushBudgetMs: 3000,
+    summonPushBudgetMs: 1000,
+    summonFallbackBudgetMs: 1000,
+    summonFallbackInitialFailures: 3,
+  },
   economy: {
     startingElixir: 1200,
     elixirPerTurn: 100,
@@ -36,6 +42,10 @@ export const GAME_PARAMS = {
     maxAP: 2000,
     redrawCost: 100,
   },
+  neutralDragon: {
+    initialSpawnAfterTurns: 6,
+    respawnDelayTurns: 30,
+  },
   arena: {
     width: 1512,
     height: 560,
@@ -44,6 +54,16 @@ export const GAME_PARAMS = {
     bridgeWidth: 112,
     bridgeHeight: 88,
     bridgeLaneOffsetY: 154,
+    centralHazard: {
+      lakeRadius: 84,
+      islandRadius: 49,
+      dragonNestRadius: 28,
+      smallBridgeWidth: 56,
+      slowMovementMultiplier: 0.7,
+      pathfindingPenalty: 1.3,
+      warningAfterTurns: 240,
+      warningDurationTurns: 6,
+    },
     kingTowerDepthFromEdge: 112,
     innerTurretDepthFromEdge: 182,
     outerTurretDepthFromEdge: 490,

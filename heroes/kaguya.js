@@ -16,7 +16,7 @@ export function healAllies(game, kaguya, resolvedTarget, allies, profile) {
       .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp),
   ].slice(0, (profile.healTargets || 0) + 1);
   const healAmount = Math.round(
-    (profile.healFlat || 0) + scaleDamage(kaguya.stats, profile.healScaling || {}),
+    (profile.healFlat || 0) + scaleDamage(kaguya.effectiveScalingStats, profile.healScaling || {}),
   );
   let totalHealed = 0;
   for (const ally of recipients) {
@@ -44,7 +44,10 @@ export function onHealthDamage(game, kaguya, target, source, healthDamage, flags
     (effect) => effect.type === 'damage-reflect' && effect.remainingTurns > 0,
   );
   if (!field || kaguya.distanceToEdge(target) > field.radius) return;
-  game.applyDamage(source, Math.round(healthDamage * field.multiplier), target, {
+  const reflectTarget = source.isNeutralDragonSource
+    ? source.dragon.damageProxyForTeam(target.team)
+    : source;
+  game.applyDamage(reflectTarget, Math.round(healthDamage * field.multiplier), target, {
     skipReflection: true,
     damageType: flags.damageType || 'physical',
     mitigationRatio: flags.mitigationRatio,

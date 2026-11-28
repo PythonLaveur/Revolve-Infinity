@@ -1,4 +1,5 @@
 import { UNIT_ICON_IMAGES } from '../data/unit_icons.js';
+import { NEUTRAL_DRAGON_STATS } from '../data/stats/neutral_dragon.js';
 import { RADIUS_PER_SIZE } from '../units/stats.js';
 import { applyArenaTransform, arenaTransformScale } from './arena_coordinates.js';
 
@@ -7,7 +8,18 @@ export class Renderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.arenaBackground = new Image();
-    this.arenaBackground.src = new URL('../data/game-icons/rec_legends_arena_1512x560_narrow_river.png', import.meta.url).href;
+    this.arenaBackground.src = new URL('../data/game-icons/rec_legends_arena_1512x560_bridge_aligned.png', import.meta.url).href;
+    this.centralLakeImage = new Image();
+    this.centralLakeImage.src = new URL('../data/game-icons/central-vortex.png', import.meta.url).href;
+    this.dragonIslandImage = new Image();
+    this.dragonIslandImage.src = new URL('../data/game-icons/dragon-island.png', import.meta.url).href;
+    this.elementalDragonImages = Object.fromEntries(
+      NEUTRAL_DRAGON_STATS.variants.map((variant) => {
+        const image = new Image();
+        image.src = new URL(`../data/game-icons/${variant.spriteFile}`, import.meta.url).href;
+        return [variant.id, image];
+      }),
+    );
   }
   draw(game, hover, selectedMode, selectedCard = null) {
     const c = this.ctx,
@@ -32,6 +44,7 @@ export class Renderer {
     }
     c.save();
     applyArenaTransform(c, game.board.width, game.board.height);
+    this.drawCentralHazard(c, game.board.centralHazard);
     for (const patch of game.board.grassPatches) {
       c.fillStyle = patch.team === 0 ? '#70b85a45' : '#8dcc5545';
       c.strokeStyle = patch.team === 0 ? '#9de87988' : '#c2f28e88';
@@ -145,7 +158,101 @@ export class Renderer {
     c.fillStyle = '#eef3f7';
     c.font = 'bold 11px Segoe UI';
     c.textAlign = 'center';
-    c.fillText(t.hp, 0, barY - 3);
+    c.fillText(Math.round(t.hp), 0, barY - 3);
+    c.restore();
+  }
+  drawCentralHazard(c, hazard) {
+    if (!hazard) return;
+    const arenaScale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    c.save();
+    c.translate(hazard.x, hazard.y);
+    // The scenery field is mapped with separate X/Y scales. Cancel that
+    // stretch here so the hazard's gameplay radii remain round on screen.
+    c.scale(1 / arenaScale.x, 1 / arenaScale.y);
+    if (this.centralLakeImage.complete && this.centralLakeImage.naturalWidth > 0) {
+      const sourceSize = Math.min(this.centralLakeImage.naturalWidth, this.centralLakeImage.naturalHeight);
+      const sourceX = (this.centralLakeImage.naturalWidth - sourceSize) / 2;
+      const sourceY = (this.centralLakeImage.naturalHeight - sourceSize) / 2;
+      c.drawImage(
+        this.centralLakeImage,
+        sourceX,
+        sourceY,
+        sourceSize,
+        sourceSize,
+        -hazard.lakeRadius,
+        -hazard.lakeRadius,
+        hazard.lakeRadius * 2,
+        hazard.lakeRadius * 2,
+      );
+    }
+    if (hazard.phase !== 'vortex' && this.dragonIslandImage.complete && this.dragonIslandImage.naturalWidth > 0) {
+      const image = this.dragonIslandImage;
+      // Fit the composition to the gameplay geometry: preserve the island's
+      // round 98-unit footprint and scale each causeway to its 35-by-56-unit
+      // opening between the island and lake shores.
+      const islandSource = {
+        x: image.naturalWidth * 0.28,
+        y: image.naturalHeight * 0.12,
+        w: image.naturalWidth * 0.44,
+        h: image.naturalHeight * 0.76,
+      };
+      const bridgeSource = {
+        leftX: image.naturalWidth * 0.036,
+        y: image.naturalHeight * 0.39,
+        h: image.naturalHeight * 0.21,
+        w: image.naturalWidth * 0.28,
+      };
+      c.drawImage(
+        image,
+        bridgeSource.leftX,
+        bridgeSource.y,
+        bridgeSource.w,
+        bridgeSource.h,
+        -hazard.lakeRadius,
+        -hazard.smallBridgeWidth / 2,
+        hazard.lakeRadius - hazard.islandRadius,
+        hazard.smallBridgeWidth,
+      );
+      c.drawImage(
+        image,
+        image.naturalWidth - bridgeSource.leftX - bridgeSource.w,
+        bridgeSource.y,
+        bridgeSource.w,
+        bridgeSource.h,
+        hazard.islandRadius,
+        -hazard.smallBridgeWidth / 2,
+        hazard.lakeRadius - hazard.islandRadius,
+        hazard.smallBridgeWidth,
+      );
+      c.drawImage(
+        image,
+        islandSource.x,
+        islandSource.y,
+        islandSource.w,
+        islandSource.h,
+        -hazard.islandRadius,
+        -hazard.islandRadius,
+        hazard.islandRadius * 2,
+        hazard.islandRadius * 2,
+      );
+    }
+    if (hazard.phase === 'warning') {
+      c.strokeStyle = '#ff625d';
+      c.lineWidth = 3;
+      c.setLineDash([7, 4]);
+      c.beginPath();
+      c.arc(0, 0, hazard.islandRadius + 2, 0, Math.PI * 2);
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = '#521918dd';
+      const label = hazard.collapseDelayedByDragon ? 'VORTEX HELD' : `VORTEX IN ${hazard.warningTurnsRemaining}`;
+      const labelWidth = hazard.collapseDelayedByDragon ? 88 : 78;
+      c.fillRect(-labelWidth / 2, -hazard.islandRadius - 18, labelWidth, 15);
+      c.fillStyle = '#fff0d5';
+      c.font = 'bold 9px sans-serif';
+      c.textAlign = 'center';
+      c.fillText(label, 0, -hazard.islandRadius - 7);
+    }
     c.restore();
   }
   drawTroop(t) {
@@ -251,6 +358,108 @@ export class Renderer {
     } else if (target.damageBarUntil <= now) target.damageBarHp = target.hp;
     c.fillStyle = color;
     c.fillRect(x, y, width * ratio, height);
+  }
+  drawNeutralDragon(dragon, turnNumber) {
+    if (!dragon?.alive) return;
+    const c = this.ctx;
+    const scale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    c.save();
+    c.translate(dragon.x, dragon.y);
+    c.scale(1 / scale.x, 1 / scale.y);
+    const radius = dragon.collisionRadius;
+    const variant = dragon.variant;
+    const image = this.elementalDragonImages[variant.id];
+    c.save();
+    c.shadowColor = variant.waveColor;
+    c.shadowBlur = radius * 0.34;
+    c.globalAlpha = 0.7;
+    c.fillStyle = '#080d17';
+    c.beginPath();
+    c.arc(0, 0, radius * 1.08, 0, Math.PI * 2);
+    c.fill();
+    const tint = c.createLinearGradient(-radius, -radius, radius, radius);
+    tint.addColorStop(0, '#111927');
+    tint.addColorStop(0.55, variant.waveColor);
+    tint.addColorStop(1, '#090f19');
+    c.globalAlpha = 0.38;
+    c.fillStyle = tint;
+    c.beginPath();
+    c.arc(0, 0, radius * 1.08, 0, Math.PI * 2);
+    c.fill();
+    c.globalAlpha = 0.95;
+    c.shadowBlur = 0;
+    c.strokeStyle = variant.waveColor;
+    c.lineWidth = Math.max(1.5, radius * 0.055);
+    c.beginPath();
+    c.arc(0, 0, radius * 1.08, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+    if (image?.complete && image.naturalWidth > 0) {
+      c.save();
+      c.shadowColor = variant.waveColor;
+      c.shadowBlur = 20;
+      const aspect = image.naturalWidth / image.naturalHeight;
+      const spriteScale = 1.7;
+      const imageWidth = aspect >= 1 ? radius * 2 * spriteScale : radius * 2 * spriteScale * aspect;
+      const imageHeight = aspect >= 1 ? radius * 2 * spriteScale / aspect : radius * 2 * spriteScale;
+      c.drawImage(image, -imageWidth / 2, -imageHeight / 2, imageWidth, imageHeight);
+      c.restore();
+    } else {
+      c.fillStyle = '#b87743';
+      c.beginPath();
+      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.strokeStyle = variant.waveColor;
+    c.lineWidth = Math.max(1.5, radius * 0.055);
+    c.beginPath();
+    c.arc(0, 0, radius, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = '#f2eadb';
+    c.lineWidth = 3;
+    c.fillStyle = '#373b40';
+    c.font = 'bold 12px Segoe UI';
+    c.textAlign = 'center';
+    c.strokeText(variant.name.toUpperCase(), 0, radius + 15);
+    c.fillText(variant.name.toUpperCase(), 0, radius + 15);
+    for (const team of [0, 1]) {
+      const bar = dragon.bars[team];
+      const color = team === 0 ? '#55e1dd' : '#ff6978';
+      const x = team === 0 ? -61 : 11;
+      const y = -radius - 25;
+      const width = 50;
+      c.fillStyle = '#10141be8';
+      c.fillRect(x - 2, y - 11, width + 4, 22);
+      c.fillStyle = '#373b40';
+      c.strokeStyle = '#eee9df';
+      c.lineWidth = 2;
+      c.font = 'bold 10px Segoe UI';
+      c.textAlign = 'left';
+      c.strokeText(team === 0 ? 'BLUE' : 'RED', x, y - 3);
+      c.fillText(team === 0 ? 'BLUE' : 'RED', x, y - 3);
+      c.fillStyle = '#080b10';
+      c.fillRect(x, y, width, 5);
+      c.fillStyle = color;
+      c.fillRect(x, y, width * Math.max(0, bar.hp / bar.maxHp), 5);
+      c.fillStyle = '#080b10';
+      c.fillRect(x, y + 7, width, 4);
+      c.fillStyle = '#d5e9ff';
+      c.fillRect(x, y + 7, width * Math.max(0, bar.shield / bar.maxShield), 4);
+      c.lineWidth = 3;
+      c.strokeStyle = '#eee9df';
+      c.fillStyle = '#373b40';
+      c.font = 'bold 14px Segoe UI';
+      c.textAlign = 'center';
+      const healthLabel = `${Math.ceil(bar.hp)} + ${Math.ceil(bar.shield)}`;
+      c.strokeText(healthLabel, x + width / 2, y + 20);
+      c.fillText(healthLabel, x + width / 2, y + 20);
+      if (dragon.isEnragedAgainst(team, turnNumber)) {
+        c.fillStyle = color;
+        c.font = 'bold 17px Segoe UI';
+        c.fillText('!', team === 0 ? -65 : 65, -radius - 9);
+      }
+    }
+    c.restore();
   }
   drawAttackAnimations(game) {
     const c = this.ctx;

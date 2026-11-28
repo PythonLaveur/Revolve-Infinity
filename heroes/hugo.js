@@ -49,7 +49,7 @@ export function modifyIncomingDamage(game, hero, target, amount, source, context
   const reductionMultiplier = game.isArenaTower(source)
     ? (wall.towerDamageReductionForce ?? 0.2)
     : (wall.damageReductionForce ?? 0.4);
-  const reduction = hero.stats.force * reductionMultiplier;
+  const reduction = hero.effectiveScalingStats.force * reductionMultiplier;
   return { handled: true, target: hero, amount: Math.max(0, amount - reduction), owner: hero };
 }
 

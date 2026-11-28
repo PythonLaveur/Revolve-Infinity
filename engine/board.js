@@ -4,7 +4,9 @@ import { GAME_PARAMS } from '../data/game_parameters.js';
 
 export class Board {
   constructor() {
-    const { width, height, riverWidth, bridgeWidth, bridgeHeight, bridgeLaneOffsetY } = GAME_PARAMS.arena;
+    const {
+      width, height, riverWidth, bridgeWidth, bridgeHeight, bridgeLaneOffsetY, centralHazard,
+    } = GAME_PARAMS.arena;
     this.width = width;
     this.height = height;
     this.troops = [];
@@ -20,6 +22,30 @@ export class Board {
       { x: (width - bridgeWidth) / 2, y: height / 2 - bridgeLaneOffsetY - bridgeHeight / 2, w: bridgeWidth, h: bridgeHeight },
       { x: (width - bridgeWidth) / 2, y: height / 2 + bridgeLaneOffsetY - bridgeHeight / 2, w: bridgeWidth, h: bridgeHeight },
     ];
+    const center = { x: width / 2, y: height / 2 };
+    const smallBridgeHalfWidth = centralHazard.smallBridgeWidth / 2;
+    this.centralHazard = {
+      ...centralHazard,
+      ...center,
+      phase: 'dormant',
+      warningTurnsRemaining: centralHazard.warningDurationTurns,
+      smallBridges: [
+        {
+          x: center.x - centralHazard.lakeRadius,
+          y: center.y - smallBridgeHalfWidth,
+          w: centralHazard.lakeRadius - centralHazard.islandRadius,
+          h: centralHazard.smallBridgeWidth,
+          side: 'left',
+        },
+        {
+          x: center.x + centralHazard.islandRadius,
+          y: center.y - smallBridgeHalfWidth,
+          w: centralHazard.lakeRadius - centralHazard.islandRadius,
+          h: centralHazard.smallBridgeWidth,
+          side: 'right',
+        },
+      ],
+    };
     this.terrains = [];
     this.towers = STRUCTURE_LAYOUT.base.map((position) => ({
       ...BASE_STATS, ...position, radius: BASE_STATS.size * RADIUS_PER_SIZE,

@@ -11,8 +11,8 @@ export function spawnRebyDrone(game, reby, target) {
     const { hpFraction, damageMultiplier, splashRadius, waveSize, ...droneStats } = droneData;
     const stats = {
       ...droneStats,
-      hp: Math.round(reby.stats.hp * hpFraction),
-      atk: reby.stats.atk,
+      hp: Math.round(reby.effectiveScalingStats.hp * hpFraction),
+      atk: reby.effectiveScalingStats.atk,
     };
     const dx = target.x - reby.x;
     const dy = target.y - reby.y;
@@ -40,7 +40,7 @@ export function spawnRebyDrone(game, reby, target) {
     drone.stunned = false;
     drone.ac = 0;
     drone.droneTarget = target;
-    drone.droneDamage = Math.round(reby.stats.atk * damageMultiplier);
+    drone.droneDamage = Math.round(reby.effectiveScalingStats.atk * damageMultiplier);
     drone.droneDamageType = 'magic';
     drone.droneSplashRadius = splashRadius;
     drone.facing = Math.atan2(forward.y, forward.x);
@@ -51,7 +51,7 @@ export function spawnRebyDrone(game, reby, target) {
 
 export function droneTarget(game, drone) {
 
-    const enemies = game.board.enemyTargets(drone.team);
+    const enemies = game.targetsFor(drone);
     if (drone.rushTarget && drone.rushTarget.hp > 0 && enemies.includes(drone.rushTarget)) {
       drone.droneTarget = drone.rushTarget;
       return drone.rushTarget;
@@ -83,10 +83,12 @@ export function finishDroneMovement(game, drone) {
       drone.detonateOnArrival = false;
       return;
     }
-    const enemies = game.board.enemyTargets(drone.team);
-    const blastTargets = enemies.filter(
+    const enemies = game.targetsFor(drone);
+    const dragonTarget = game.neutralDragonTargetFor(drone.team);
+    const blastTargets = [...enemies, ...(dragonTarget && !enemies.includes(dragonTarget) ? [dragonTarget] : [])].filter(
       (enemy) => enemy.hp > 0 && drone.distanceTo(enemy) <= drone.droneSplashRadius + (enemy.radius || enemy.collisionRadius || 0),
     );
+    const alsoHitsAir = blastTargets.some((enemy) => enemy.stats?.movementType === 'air');
     for (const blastTarget of blastTargets) {
       const resistance = blastTarget.stats
         ? drone.droneDamageType === 'magic'
@@ -98,6 +100,7 @@ export function finishDroneMovement(game, drone) {
       const damage = applyResistance(drone.droneDamage, resistance || 0, drone.droneDamageType);
       game.applyDamage(blastTarget, damage, drone, {
         damageType: drone.droneDamageType,
+        alsoHitsAir,
         mitigationRatio: drone.droneDamage > 0 ? Math.max(0, Math.min(1, damage / drone.droneDamage)) : 1,
       });
     }
@@ -209,12 +212,12 @@ export function summonBuilding(game, team, x, y, role, caster, ability, validate
     const template = caster.stats.foundryBuildings[role];
     const stats = {
       ...template,
-      hp: scaleDamage(caster.stats, ability.buildingHealthScaling || {}),
+      hp: scaleDamage(caster.effectiveScalingStats, ability.buildingHealthScaling || {}),
       buildingLifetimeTurns: ability.buildingLifetimeTurns,
       spawnRole: role,
       spawnIntervalTurns: ability.spawnIntervalTurns || 4,
-      spawnedHp: scaleDamage(caster.stats, ability.spawnedHpScaling || {}),
-      spawnedAtk: scaleDamage(caster.stats, ability.spawnedAtkScaling || {}),
+      spawnedHp: scaleDamage(caster.effectiveScalingStats, ability.spawnedHpScaling || {}),
+      spawnedAtk: scaleDamage(caster.effectiveScalingStats, ability.spawnedAtkScaling || {}),
       spawnedUnitStats: caster.stats.foundryUnits,
     };
     const position = validatedPlacement || game.findPlacementPosition(team, x, y, stats);
@@ -246,7 +249,7 @@ export function spawnFoundryTroop(game, building) {
       atk: building.stats.spawnedAtk,
       color: building.team === 0 ? '#55e1dd' : '#ff6978',
     };
-    const enemy = building.selectTarget(game.board.enemyTargets(building.team), {
+    const enemy = building.selectTarget(game.targetsFor(building), {
       maxRange: building.sightRange,
       allowOutOfRangeFallback: true,
     });
@@ -303,7 +306,7 @@ export function onBuildingTurn(game, building) {
   if (building.stats.id !== heroId) return false;
   building.spawnTurns -= 1;
   if (building.spawnTurns <= 0) {
-    const target = building.selectTarget(game.board.enemyTargets(building.team), {
+    const target = building.selectTarget(game.targetsFor(building), {
       maxRange: building.sightRange,
       allowOutOfRangeFallback: true,
     });

@@ -11,6 +11,9 @@ import { applyResistance, scaleDamage } from './units/damage.js';
 import { collisionRadiusOf, edgeDistanceBetween, RADIUS_PER_SIZE } from './units/stats.js';
 import { GAME_PARAMS } from './data/game_parameters.js';
 import { BASE_STATS, TURRET_STATS } from './data/stats/turrets.js';
+import { NEUTRAL_DRAGON_STATS } from './data/stats/neutral_dragon.js';
+import { RESOURCE_STATS } from './engine/player_resources.js';
+import { AcademyPanel } from './ui/academy.js';
 
 const canvas = document.getElementById('battlefield');
 canvas.width = GAME_PARAMS.arena.width;
@@ -35,14 +38,22 @@ let selectedCard = null,
   selectedMode = 'select',
   activeTroop = null,
   activeStructure = null,
+  activeNeutralDragon = null,
+  activeDragonBuff = null,
   hover = { x: GAME_PARAMS.arena.width / 2, y: GAME_PARAMS.arena.height / 2 },
   deploymentPreview = null;
 let redrawMode = false,
   redrawResource = 'elixir',
   selectedRedraw = [];
-const gameLogLines = [[], []];
+const gameLogLines = [];
 window.activeTroop = activeTroop;
 const $ = (id) => document.getElementById(id);
+const academyPanel = new AcademyPanel($('abilityModal'), (heroId, upgradeId) => {
+  if (game.purchaseAcademyUpgrade(heroId, upgradeId)) {
+    renderUI();
+    academyPanel.render();
+  } else toast(game.message);
+});
 const structureStats = (structure) => structure.type === 'base' ? BASE_STATS : TURRET_STATS;
 const structureAttackRange = (structure) => structureStats(structure).range + RADIUS_PER_SIZE * structureStats(structure).size;
 const structureInhibitionRange = (structure) => {
@@ -57,18 +68,22 @@ const toast = (s) => {
 };
 function flushGameEvents() {
   if (!game.events.length) return;
-  const logs = [ $('battleLogBlue'), $('battleLogRed') ];
-  const wasAtBottom = logs.map((log) => log.scrollHeight - log.scrollTop - log.clientHeight < 20);
+  const log = $('battleLog');
+  const wasAtBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 20;
   for (const event of game.events.splice(0)) {
-    const team = event.team === 0 || event.team === 1 ? event.team : game.turns.currentTeam;
-    gameLogLines[team].push(event.message);
-    while (gameLogLines[team].length > 200) gameLogLines[team].shift();
+    const label = event.team === 0 || event.team === 1 ? game.teamName(event.team).toUpperCase() : 'ARENA';
+    gameLogLines.push({ label, team: event.team, message: event.message });
+    while (gameLogLines.length > 250) gameLogLines.shift();
   }
-  logs[0].textContent = gameLogLines[0].join('\n');
-  logs[1].textContent = gameLogLines[1].join('\n');
-  logs.forEach((log, team) => {
-    if (wasAtBottom[team]) log.scrollTop = log.scrollHeight;
-  });
+  log.innerHTML = gameLogLines.map(({ label, team, message }) =>
+    `<div class="battle-log-entry ${team === 0 ? 'blue-entry' : team === 1 ? 'red-entry' : 'arena-entry'}"><b>${label}</b> ${escapeHtml(message)}</div>`,
+  ).join('');
+  if (wasAtBottom) log.scrollTop = log.scrollHeight;
+}
+function escapeHtml(text) {
+  const node = document.createElement('span');
+  node.textContent = text;
+  return node.innerHTML;
 }
 const fieldPoint = (e) => {
   const r = canvas.getBoundingClientRect();
@@ -107,11 +122,12 @@ function abilityTargetAt(p, ability, caster = activeTroop) {
   let target = troopAt(p);
   if (!target && ability.targetTeam === 'enemy' &&
     (ability.damage || ability.damageFraction || ability.targetMaxHpFraction || (ability.scaling && ability.damageType))) {
-    target = turretAt(p) || baseAt(p);
+    target = turretAt(p) || baseAt(p) || game.neutralDragonAt(p, caster.team);
   }
   if (!target || target.hp <= 0 || (target.burrowed && game.board.troops.includes(target))) return null;
   if (!game.board.troops.includes(target) &&
-    !game.board.turrets.includes(target) && !game.board.towers.includes(target)) return null;
+    !game.board.turrets.includes(target) && !game.board.towers.includes(target) &&
+    !(target.isNeutralDragonTarget && target.dragon === game.neutralDragon)) return null;
   if (ability.targetTeam === 'ally' && (target.team !== caster.team || target === caster)) return null;
   if (ability.targetTeam === 'enemy' && target.team === caster.team) return null;
   if (ability.targetRange && edgeDistanceBetween(caster, target) > ability.targetRange) return null;
@@ -120,8 +136,31 @@ function abilityTargetAt(p, ability, caster = activeTroop) {
 
 function showTroopInspector() {
   const el = $('troopInspector');
-  if (!activeTroop && !activeStructure) {
+  if (!activeTroop && !activeStructure && !activeNeutralDragon) {
     el.classList.add('hidden');
+    return;
+  }
+  if (activeNeutralDragon) {
+    const dragon = activeNeutralDragon;
+    const turn = game.turns.turnNumber;
+    const teamStatus = (team) => {
+      const lastHit = dragon.lastDamageTurnByTeam[team];
+      if (!dragon.isEnragedAgainst(team, turn)) return 'CALM';
+      return `ENRAGED · ${Math.max(0, NEUTRAL_DRAGON_STATS.angerDurationTurns - (turn - lastHit))} TURNS`;
+    };
+    const focusName = (team) => dragon.focusByTeam[team]?.stats?.name || 'No target in range';
+    const blueBar = dragon.bars[0];
+    const redBar = dragon.bars[1];
+    el.innerHTML = `<button class="inspector-close" id="closeInspector" aria-label="Close dragon panel">×</button>
+      <div class="inspector-heading"><strong>${dragon.variant.name}</strong><span class="troop-state">NEUTRAL MONSTER · GROUND</span></div>
+      <div class="inspector-metrics"><span>BLUE HP / SHIELD <b>${Math.ceil(blueBar.hp)} / ${Math.ceil(blueBar.shield)}</b></span><span>RED HP / SHIELD <b>${Math.ceil(redBar.hp)} / ${Math.ceil(redBar.shield)}</b></span><span>ARMOR <b>${dragon.armor}</b></span><span>MAGIC RESIST <b>${dragon.magicResist}</b></span><span>RANGE <b>${NEUTRAL_DRAGON_STATS.range}</b></span><span>SPLASH <b>${NEUTRAL_DRAGON_STATS.splashRadius * dragon.variant.zoneRadiusMultiplier}</b></span></div>
+      <div class="inspector-abilities dragon-focus-status"><span class="dragon-blue-focus"><b>BLUE</b> · ${teamStatus(0)} · FOCUS: ${focusName(0)}</span><span class="dragon-red-focus"><b>RED</b> · ${teamStatus(1)} · FOCUS: ${focusName(1)}</span></div>`;
+    el.classList.remove('hidden');
+    $('closeInspector').onclick = () => {
+      activeNeutralDragon = null;
+      el.classList.add('hidden');
+      renderUI();
+    };
     return;
   }
   if (activeStructure) {
@@ -133,17 +172,20 @@ function showTroopInspector() {
     const focusName = structure.focus?.stats?.name ||
       (structure.focus?.layer ? `${structure.focus.layer} turret` : structure.focus?.type === 'base' ? 'King Tower' : structure.focus ? 'Unit' : 'None');
     el.innerHTML = `<button class="inspector-close" id="closeInspector" aria-label="Close structure panel">×</button>
-      <div class="inspector-heading"><strong>${structureName}</strong><span class="troop-state">${structure.team === 0 ? 'BLUE' : 'RED'}</span><span class="troop-hp">HP <b>${structure.hp}/${structure.maxHp}</b></span></div>
+      <div class="inspector-heading"><strong>${structureName}</strong><span class="troop-state">${structure.team === 0 ? 'BLUE' : 'RED'}</span><span class="troop-hp">HP <b>${Math.round(structure.hp)}/${Math.round(structure.maxHp)}</b></span></div>
       <div class="inspector-metrics"><span>TYPE <b>${structure.type === 'base' ? 'KING TOWER' : 'TURRET'}</b></span><span>ATTACK RANGE <b>${stats.range}</b></span><span>INHIBITION RANGE <b>${Math.round(structureInhibitionRange(structure))}</b></span><span>INHIBITION FACTOR <b>×${stats.inhibitionRangeMultiplier}</b></span><span>DAMAGE <b>${stats.damage}</b></span><span>ARMOR <b>${stats.armor}</b></span><span>MAGIC RESIST <b>${stats.magicResist}</b></span><span>SIZE <b>${stats.size}</b></span><span>AGGRO <b>${stats.aggro}</b></span></div>
       <div class="inspector-abilities">FOCUS · ${focusName}</div>`;
     el.classList.remove('hidden');
     $('closeInspector').onclick = () => {
       activeStructure = null;
+      activeNeutralDragon = null;
       el.classList.add('hidden');
     };
     return;
   }
   const s = activeTroop.stats;
+  const attributes = activeTroop.effectiveAttributes;
+  const academyProgress = game.stats[s.id] ? game.players[activeTroop.team].academyProgress(s.id) : null;
   const abilities = Object.values(game.abilities).filter((a) => a.troop === s.id);
   const abilityNames = abilities
     .map((a) => `${a.name} (${a.darkCost} AP / ${a.apCost} AC)`)
@@ -197,17 +239,23 @@ function showTroopInspector() {
   const actions = controllable
     ? `<div class="inspector-actions"><button id="inspectorMove" class="inspector-action move-action ${selectedMode === 'move' ? 'is-selected' : ''} ${canMove ? '' : 'no-budget'}" style="--movement-fill:${movementFill}%" ${!canMove ? 'disabled' : ''}><span>MOVE</span><small>${Math.round(activeTroop.availableMovement)} DIST</small></button><button id="inspectorAttack" class="inspector-action attack-action ${selectedMode === 'attack' ? 'is-selected' : ''} ${canAttack ? '' : 'no-budget'}" ${!canAttack ? 'disabled' : ''} title="${hasTargetInRange ? '' : 'No valid target in attack range'}"><span>ATTACK</span><small>${s.attackCost} AC · ${activeTroop.ac} LEFT</small></button></div>`
     : '';
+  const academyMarkup = academyProgress
+    ? `<button class="inspector-academy-button" id="inspectorAcademy" type="button">ACADEMY UPGRADES · LV ${academyProgress.level}</button>`
+    : '';
   el.innerHTML = `<button class="inspector-close" id="closeInspector" aria-label="Close troop panel">×</button>
     <div class="inspector-heading"><strong>${s.name}</strong><span class="troop-state ${activeTroop.stunned ? 'stunned' : ''}">${activeTroop.burrowed ? 'UNDERGROUND' : activeTroop.stunned ? 'STUNNED' : 'ACTIVE'}</span><span class="troop-hp">HP <b>${activeTroop.hp}/${activeTroop.maxHp}</b></span></div>
-    <div class="inspector-metrics"><span>HP <b>${activeTroop.hp}/${activeTroop.maxHp}</b></span>${s.isBuilding ? '<span>TYPE <b>BUILDING</b></span><span>DECAY <b>Each turn</b></span>' : `<span>FORCE <b>${s.force}</b></span><span>ATTACK <b>${s.atk}</b></span><span>POWER <b>${s.apt}</b></span><span>ARMOR <b>${activeTroop.armor.toFixed(1)}</b></span><span>MAGIC RESIST <b>${activeTroop.magicResist.toFixed(1)}</b></span><span>RANGE <b>${activeTroop.attackRange}</b></span><span>SIGHT <b>${activeTroop.sightRange}</b></span><span>${s.movementType === 'air' ? 'FLY MOVE' : 'MOVE'} <b>${Math.round(activeTroop.availableMovement)}/${s.movement}</b></span>`}${s.flatArmorPen ? `<span>ARMOR PEN <b>${s.flatArmorPen}</b></span>` : ''}${resourceDisplay}<span>AC <b>${activeTroop.ac}</b></span></div>
+    <div class="inspector-metrics"><span>HP <b>${activeTroop.hp}/${activeTroop.maxHp}</b></span>${s.isBuilding ? '<span>TYPE <b>BUILDING</b></span><span>DECAY <b>Each turn</b></span>' : `<span>FORCE <b>${s.force}</b></span><span>ATTACK <b>${Math.round(attributes.atk)}</b></span><span>POWER <b>${Math.round(attributes.apt)}</b></span><span>ARMOR <b>${attributes.armor.toFixed(1)}</b></span><span>MAGIC RESIST <b>${attributes.magicResist.toFixed(1)}</b></span><span>RANGE <b>${activeTroop.attackRange}</b></span><span>SIGHT <b>${activeTroop.sightRange}</b></span><span>${s.movementType === 'air' ? 'FLY MOVE' : 'MOVE'} <b>${Math.round(activeTroop.availableMovement)}/${Math.round(attributes.movement)}</b></span>${attributes.healthRegenPerTurn > 0 ? `<span>TEAM REGEN <b>${Math.round(attributes.healthRegenPerTurn * 100)}% MAX HP / TURN</b></span>` : ''}`}${s.flatArmorPen ? `<span>ARMOR PEN <b>${s.flatArmorPen}</b></span>` : ''}${resourceDisplay}<span>AC <b>${activeTroop.ac}</b></span></div>
     <div class="inspector-abilities">FOCUS · ${focusedName} &nbsp; · &nbsp; ABILITIES · ${abilityNames}</div>
-    <div class="inspector-effects">EFFECTS · ${effectNames}</div>
+    <div class="inspector-effects">EFFECTS · ${effectNames} ${academyMarkup}</div>
     ${actions}`;
   el.classList.remove('hidden');
+  academyPanel.bindInlineInfo(el);
+  $('inspectorAcademy')?.addEventListener('click', () => academyPanel.open(game, s.id, { readOnly: true, team: activeTroop.team }));
   $('closeInspector').onclick = () => {
     el.classList.add('hidden');
     activeTroop = null;
     activeStructure = null;
+    activeNeutralDragon = null;
     window.activeTroop = null;
     selectedMode = 'select';
     renderUI();
@@ -250,15 +298,19 @@ function showCardInfo(card) {
     const hero = game.stats[card.troopId];
     if (!hero) return;
     const abilities = Object.values(game.abilities).filter((ability) => ability.troop === card.troopId);
+    const team = game.turns.currentTeam;
+    const progress = game.players[team].academyProgress(card.troopId);
     el.classList.add('hero-card-modal');
-    el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>HERO CARD</small><h3>${hero.name}</h3><p>${hero.description || 'Hero card.'}</p><div><span>Ink cost: ${hero.elixirCost}</span><span>HP: ${hero.hp}</span><span>Attack range: ${hero.range}</span><span>Sight range: ${hero.sight}</span></div><section class="hero-card-skills"><strong>SKILLS</strong>${abilities.map((ability) => `<article><b>${ability.name}</b><p>${ability.description || 'Hero ability.'}</p></article>`).join('')}</section>`;
+    el.classList.remove('academy-modal');
+    el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>HERO CARD</small><h3>${hero.name}</h3><p>${hero.description || 'Hero card.'}</p><div><span>Ink cost: ${hero.elixirCost}</span><span>HP: ${hero.hp}</span><span>Attack range: ${hero.range}</span><span>Sight range: ${hero.sight}</span></div><section class="hero-card-skills"><strong>SKILLS</strong>${abilities.map((ability) => `<article><b>${ability.name}</b><p>${ability.description || 'Hero ability.'}</p></article>`).join('')}</section><section class="hero-card-skills academy-inline"><strong>ACADEMY · LEVEL ${progress.level}</strong>${academyPanel.upgradeRowsMarkup(card.troopId, team)}</section>`;
     el.classList.remove('hidden');
+    academyPanel.bindInlineInfo(el);
     $('closeAbilityModal').onclick = () => el.classList.add('hidden');
     return;
   }
   const data = game.abilities[card.abilityId];
   if (!data) return;
-  el.classList.remove('hero-card-modal');
+  el.classList.remove('hero-card-modal', 'academy-modal');
   const owner = game.stats[data.troop];
   const scaleText = Object.entries(data.scaling || {})
     .filter(([, ratio]) => ratio)
@@ -340,6 +392,7 @@ function basicAttack(target = null) {
     return;
   }
   const eligible = game.targetsFor(activeTroop);
+  if (target?.isNeutralDragonTarget && !eligible.includes(target)) eligible.push(target);
   activeTroop.validateFocus(eligible);
   if (!activeTroop.focus) activeTroop.updateFocus(eligible);
   const resolvedTarget = target?.team !== undefined ? target : activeTroop.focus;
@@ -377,6 +430,7 @@ function endTurn() {
   game.endTurn();
   activeTroop = null;
   activeStructure = null;
+  activeNeutralDragon = null;
   window.activeTroop = null;
   selectedCard = null;
   selectedMode = 'select';
@@ -432,11 +486,12 @@ canvas.onclick = (e) => {
     if (moveSelected(p)) selectedMode = 'select';
   } else if (selectedMode === 'attack') {
     const troopTarget = troopAt(p);
+    const neutralTarget = !troopTarget && activeTroop ? game.neutralDragonAt(p, activeTroop.team) : null;
     const target = troopTarget && (activeTroop?.stats.targetPreference === 'allies'
       ? troopTarget.team === activeTroop.team
       : troopTarget.team !== game.turns.currentTeam)
       ? troopTarget
-      : activeTroop?.stats.targetPreference === 'allies' ? null : turretAt(p) || baseAt(p);
+      : activeTroop?.stats.targetPreference === 'allies' ? null : neutralTarget || turretAt(p) || baseAt(p);
     if (target && basicAttack(target)) selectedMode = 'select';
     else if (!target) toast('Choose an enemy in attack range');
   } else {
@@ -445,6 +500,7 @@ canvas.onclick = (e) => {
       if (troop.isDrone) {
         activeTroop = troop;
         activeStructure = null;
+        activeNeutralDragon = null;
         window.activeTroop = troop;
         selectedMode = 'select';
         toast('Drones cannot be controlled');
@@ -455,6 +511,7 @@ canvas.onclick = (e) => {
       if (troop.team === game.turns.currentTeam && troop.isClone) {
         activeTroop = troop;
         activeStructure = null;
+        activeNeutralDragon = null;
         window.activeTroop = troop;
         selectedMode = 'select';
         toast('Clones cannot be controlled');
@@ -464,6 +521,7 @@ canvas.onclick = (e) => {
       }
       activeTroop = troop;
       activeStructure = null;
+      activeNeutralDragon = null;
       window.activeTroop = troop;
       if (troop.team === game.turns.currentTeam) {
         activeTroop.validateFocus(game.targetsFor(activeTroop));
@@ -478,8 +536,18 @@ canvas.onclick = (e) => {
         }
         activeStructure = structure;
         activeTroop = null;
+        activeNeutralDragon = null;
         window.activeTroop = null;
         selectedMode = 'select';
+      } else {
+        const dragonTarget = game.neutralDragonAt(p, game.turns.currentTeam);
+        if (dragonTarget) {
+          activeNeutralDragon = game.neutralDragon;
+          activeTroop = null;
+          activeStructure = null;
+          window.activeTroop = null;
+          selectedMode = 'select';
+        }
       }
     }
   }
@@ -491,12 +559,13 @@ canvas.oncontextmenu = (e) => {
   if (game.isMoving() || game.winner !== null) return;
   const point = fieldPoint(e);
   const troopTarget = troopAt(point);
+  const neutralTarget = !troopTarget && activeTroop ? game.neutralDragonAt(point, activeTroop.team) : null;
   const support = activeTroop?.stats.targetPreference === 'allies';
   const target = troopTarget && (support
     ? troopTarget.team === activeTroop?.team
     : troopTarget.team !== activeTroop?.team)
     ? troopTarget
-    : support ? null : turretAt(point) || baseAt(point);
+    : support ? null : neutralTarget || turretAt(point) || baseAt(point);
   if (target) basicAttack(target);
   else basicAttack();
 };
@@ -555,6 +624,41 @@ function drawExtras() {
     c.arc(activeStructure.x, activeStructure.y, structureAttackRange(activeStructure), 0, Math.PI * 2);
     c.stroke();
     c.restore();
+  }
+  if (activeNeutralDragon?.alive) {
+    c.save();
+    c.lineWidth = 4;
+    c.setLineDash([10, 5]);
+    c.strokeStyle = '#ffe36bff';
+    c.shadowColor = '#ffe36bff';
+    c.shadowBlur = 10;
+    c.beginPath();
+    c.arc(activeNeutralDragon.x, activeNeutralDragon.y,
+      NEUTRAL_DRAGON_STATS.range + activeNeutralDragon.collisionRadius, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+    for (const team of [0, 1]) {
+      const focus = activeNeutralDragon.focusByTeam[team];
+      if (!focus || focus.hp <= 0) continue;
+      const color = team === 0 ? '#38e7ef' : '#ff435f';
+      c.save();
+      c.strokeStyle = color;
+      c.fillStyle = `${color}18`;
+      c.lineWidth = 4;
+      c.shadowColor = color;
+      c.shadowBlur = 12;
+      c.beginPath();
+      c.arc(focus.x, focus.y, collisionRadiusOf(focus) + 7, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.setLineDash([8, 5]);
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(activeNeutralDragon.x, activeNeutralDragon.y);
+      c.lineTo(focus.x, focus.y);
+      c.stroke();
+      c.restore();
+    }
   }
   for (const terrain of game.board.terrains) {
     c.save();
@@ -726,6 +830,34 @@ function drawExtras() {
   for (const impact of game.board.impacts) {
     const progress = 1 - impact.remainingSeconds / impact.duration;
     c.save();
+    if (impact.kind === 'dragon-wave') {
+      const alpha = Math.max(0, 1 - progress * 0.82);
+      const waveRadius = impact.radius * progress;
+      c.globalAlpha = alpha;
+      c.fillStyle = `${impact.color}12`;
+      c.strokeStyle = `${impact.color}e8`;
+      c.lineWidth = 8;
+      c.beginPath();
+      c.arc(impact.x, impact.y, waveRadius, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.strokeStyle = `${impact.color}88`;
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(impact.x, impact.y, Math.max(0, waveRadius - 13), 0, Math.PI * 2);
+      c.stroke();
+      c.font = 'bold 20px Segoe UI';
+      c.textAlign = 'center';
+      const messageWidth = c.measureText(impact.message).width + 32;
+      c.fillStyle = '#080b10d9';
+      c.fillRect(game.board.width / 2 - messageWidth / 2, 22, messageWidth, 36);
+      c.fillStyle = impact.color;
+      c.shadowColor = impact.color;
+      c.shadowBlur = 14;
+      c.fillText(impact.message, game.board.width / 2, 47);
+      c.restore();
+      continue;
+    }
     if (impact.kind === 'skyfall') {
       const alpha = Math.max(0, 1 - progress);
       const expansion = 0.35 + progress;
@@ -834,7 +966,7 @@ function drawExtras() {
     c.font = `bold ${11 * Math.sqrt(turret.size)}px Segoe UI`;
     c.textAlign = 'center';
     c.textBaseline = 'bottom';
-    c.fillText(String(turret.hp), 0, barY - 3);
+    c.fillText(String(Math.round(turret.hp)), 0, barY - 3);
     c.restore();
   }
   for (const tower of game.board.towers) {
@@ -870,9 +1002,10 @@ function drawExtras() {
     c.font = `bold ${11 * Math.sqrt(tower.size)}px Segoe UI`;
     c.textAlign = 'center';
     c.textBaseline = 'bottom';
-    c.fillText(String(tower.hp), 0, barY - 3);
+    c.fillText(String(Math.round(tower.hp)), 0, barY - 3);
     c.restore();
   }
+  renderer.drawNeutralDragon(game.neutralDragon, game.turns.turnNumber);
   for (const structure of [...game.board.turrets, ...game.board.towers]) {
     if (structure.hp <= 0) continue;
     c.save();
@@ -1040,6 +1173,71 @@ function drawExtras() {
   c.restore();
 }
 
+function updateNeutralHud() {
+  const team = game.turns.currentTeam;
+  const teamName = team === 0 ? 'BLUE' : 'RED';
+  const level = game.players[team].huntLevel;
+  const slider = $('huntLevel');
+  slider.value = String(level);
+  slider.style.setProperty('--hunt-color', team === 0 ? 'var(--cyan)' : 'var(--red)');
+  $('huntHeading').textContent = `${teamName} HUNTING STRATEGY`;
+  $('huntValue').textContent = level.toFixed(1);
+  $('huntAp').textContent = `${game.activePlayer().ap} AP`;
+  const dragonIndex = game.neutralDragon?.alive
+    ? game.neutralDragon.variantIndex
+    : game.neutralDragonNextVariantIndex;
+  const upcomingDragon = NEUTRAL_DRAGON_STATS.variants[dragonIndex];
+  const dragonStatus = $('dragonSpawnStatus');
+  dragonStatus.textContent = game.neutralDragon?.alive
+    ? `${game.neutralDragon.variant.name.toUpperCase()} DRAGON · ACTIVE`
+    : game.board.centralHazard.phase !== 'dormant'
+      ? `NEXT · ${upcomingDragon.name.toUpperCase()} · NEST CLOSING`
+      : `NEXT · ${upcomingDragon.name.toUpperCase()} · ${Math.max(0, game.neutralDragonRespawnAt - game.turns.turnNumber)} TURNS`;
+  dragonStatus.style.color = upcomingDragon.waveColor;
+  const bluePlayer = game.players[0];
+  const redPlayer = game.players[1];
+  for (const buff of NEUTRAL_DRAGON_STATS.teamBuffs) {
+    const button = document.querySelector(`[data-dragon-buff="${buff.id}"]`);
+    const blueStacks = bluePlayer.dragonStacks[buff.id];
+    const redStacks = redPlayer.dragonStacks[buff.id];
+    button.querySelector('.dragon-symbol').textContent = buff.symbol;
+    $(`dragonStack-${buff.id}-blue`).textContent = String(blueStacks);
+    $(`dragonStack-${buff.id}-red`).textContent = String(redStacks);
+    button.setAttribute('aria-label', `${buff.name} permanent stacks: Blue ${blueStacks}, Red ${redStacks}. View buff details.`);
+    button.setAttribute('aria-pressed', String(activeDragonBuff === buff.id));
+    button.setAttribute('aria-expanded', String(activeDragonBuff === buff.id));
+  }
+  const details = $('dragonBuffDetails');
+  const selectedBuff = NEUTRAL_DRAGON_STATS.teamBuffs.find((buff) => buff.id === activeDragonBuff);
+  details.classList.toggle('hidden', !selectedBuff);
+  if (selectedBuff) {
+    const totalEffect = (stacks) => {
+      if (selectedBuff.damagePerStack)
+        return `+${Math.round(stacks * selectedBuff.damagePerStack * 100)}% damage`;
+      if (selectedBuff.movementSpeedPerStack)
+        return `+${Math.round(stacks * selectedBuff.movementSpeedPerStack * 100)}% movement speed (doubled inside enemy turret range)`;
+      if (selectedBuff.maxHealthRegenPerStack)
+        return `${Math.round(stacks * selectedBuff.maxHealthRegenPerStack * 100)}% max HP restored per turn`;
+      return `+${stacks * selectedBuff.armorPerStack} armor and magic resistance`;
+    };
+    const blueStacks = bluePlayer.dragonStacks[selectedBuff.id];
+    const redStacks = redPlayer.dragonStacks[selectedBuff.id];
+    $('dragonBuffTitle').textContent = `${selectedBuff.name.toUpperCase()} · BLUE ${blueStacks} / RED ${redStacks}`;
+    $('dragonBuffDescription').textContent = `${selectedBuff.description} Blue: ${totalEffect(blueStacks)}. Red: ${totalEffect(redStacks)}. Stacks are permanent.`;
+    details.style.setProperty('--dragon-buff-color', selectedBuff.color);
+  }
+  for (const xpTeam of [0, 1]) {
+    const label = xpTeam === 0 ? 'BLUE' : 'RED';
+    const xp = game.players[xpTeam].huntXp;
+    $(`huntXp${label}`).textContent = `${xp} XP`;
+    $(`huntXpFill${label}`).style.width = `${Math.min(100, xp / RESOURCE_STATS.teamXpBarMaximum * 100)}%`;
+    $(`huntXpRow${label}`).classList.toggle('active-xp', xpTeam === team);
+    $(`huntXpRow${label}`).classList.toggle('hidden', xpTeam !== team);
+  }
+  $('teamXpHeading').textContent = `${teamName} TEAM XP`;
+  slider.disabled = game.winner !== null || game.phase !== 'battle';
+}
+
 function renderUI() {
   renderedPhase = game.phase;
   flushGameEvents();
@@ -1047,6 +1245,7 @@ function renderUI() {
   draftPanel.render(game);
   matchSummary.render(game);
   hud.update(game);
+  updateNeutralHud();
   draftPanel.update(game);
   bottom.render(game, selectCard, activeTroop, showCardInfo, selectedRedraw);
   updateDeploymentPreview();
@@ -1056,6 +1255,19 @@ function renderUI() {
 }
 
 $('endTurn').onclick = endTurn;
+$('academyButton').onclick = () => academyPanel.open(game);
+$('huntLevel').addEventListener('change', () => {
+  const team = game.turns.currentTeam;
+  if (!game.setHuntLevel(team, Number($('huntLevel').value))) toast(game.message);
+  renderUI();
+});
+for (const button of document.querySelectorAll('[data-dragon-buff]')) {
+  button.addEventListener('click', () => {
+    const element = button.dataset.dragonBuff;
+    activeDragonBuff = activeDragonBuff === element ? null : element;
+    updateNeutralHud();
+  });
+}
 const completeSurrender = () => {
   $('surrenderModal').classList.add('hidden');
   if (!game.surrender()) return;
@@ -1064,6 +1276,7 @@ const completeSurrender = () => {
   deploymentPreview = null;
   activeTroop = null;
   activeStructure = null;
+  activeNeutralDragon = null;
   window.activeTroop = null;
   redrawMode = false;
   selectedRedraw = [];
@@ -1167,6 +1380,7 @@ document.addEventListener('keydown', (e) => {
 let wasMoving = false;
 let lastTime = performance.now();
 let renderedPhase = game.phase;
+let lastDragonInspectorUpdate = 0;
 
 function loop(timestamp = performance.now()) {
   const dt = Math.max(0, Math.min((timestamp - lastTime) / 1000, 0.1));
@@ -1181,6 +1395,10 @@ function loop(timestamp = performance.now()) {
   } else canvas.style.transform = '';
   flushGameEvents();
   hud.update(game);
+  if (activeNeutralDragon && timestamp - lastDragonInspectorUpdate >= 200) {
+    showTroopInspector();
+    lastDragonInspectorUpdate = timestamp;
+  }
   const draftChanged = draftPanel.update(game);
   if (renderedPhase !== game.phase) {
     renderedPhase = game.phase;

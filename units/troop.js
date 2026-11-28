@@ -1,5 +1,6 @@
 import { EffectSystem } from '../engine/effect_system.js';
 import { edgeDistanceBetween, isBuildingTarget, RADIUS_PER_SIZE } from './stats.js';
+import { NEUTRAL_DRAGON_STATS } from '../data/stats/neutral_dragon.js';
 
 let nextUnitId = 1;
 
@@ -63,16 +64,10 @@ export class Troop {
     return Math.max(0, Math.min(100, (this.stats.magicPenPercent || 0) + bonus));
   }
   get armor() {
-    const armor = this.stats.armor + this.effects
-      .filter((effect) => effect.type === 'defense')
-      .reduce((bonus, effect) => bonus + effect.armor, 0);
-    return armor * (1 + this.energy * (this.stats.energyDefenseMultiplier || 0));
+    return this.effectiveAttributes.armor;
   }
   get magicResist() {
-    const resist = this.stats.magicResist + this.effects
-      .filter((effect) => effect.type === 'defense')
-      .reduce((bonus, effect) => bonus + effect.magicResist, 0);
-    return resist * (1 + this.energy * (this.stats.energyDefenseMultiplier || 0));
+    return this.prePassiveAttributes.magicResist;
   }
   get acGenerationMultiplier() {
     return this.effects
@@ -80,9 +75,7 @@ export class Troop {
       .reduce((multiplier, effect) => multiplier * effect.multiplier, 1);
   }
   get movementSpeedMultiplier() {
-    const speedEffects = this.effects
-      .filter((effect) => effect.type === 'move-speed')
-      .reduce((multiplier, effect) => multiplier * effect.multiplier, 1);
+    const speedEffects = this.skillStatMultiplier('movement');
     const momentumBonus = this.effects
       .filter((effect) => effect.type === 'momentum-shield')
       .reduce((bonus, effect) => {
@@ -91,7 +84,80 @@ export class Troop {
         const maxDistance = effect.maxSpeedMomentum || 272;
         return Math.max(bonus, Math.min(maxBonus, (distance / maxDistance) * maxBonus));
       }, 0);
-    return speedEffects * (1 + momentumBonus);
+    const teamSpeedBonus = this.game?.teamMovementSpeedMultiplier?.(this) ?? 1;
+    return speedEffects * (1 + momentumBonus) * teamSpeedBonus;
+  }
+  get effectiveAttributes() {
+    const buffs = NEUTRAL_DRAGON_STATS.teamBuffs;
+    const teamStacks = this.game?.players?.[this.team]?.dragonStacks || {};
+    const fire = buffs.find((buff) => buff.id === 'fire');
+    const fireMultiplier = 1 + (teamStacks.fire || 0) * (fire?.damagePerStack || 0);
+    const damageMultiplier = fireMultiplier * this.skillStatMultiplier('damage');
+    const water = buffs.find((buff) => buff.id === 'water');
+    const prePassive = this.prePassiveAttributes;
+    const attributes = { ...prePassive };
+    const passives = [...(this.stats.academyModifiers?.derivedPassives || [])];
+    const aptPassiveMultiplier = this.stats.academyModifiers?.passiveAptMultiplier || 1;
+    if (aptPassiveMultiplier !== 1)
+      passives.push({ attribute: 'apt', source: 'apt', ratio: aptPassiveMultiplier - 1 });
+    const armorFromAptRatio = this.stats.academyModifiers?.armorFromAptRatio || 0;
+    if (armorFromAptRatio)
+      passives.push({ attribute: 'armor', source: 'apt', ratio: armorFromAptRatio });
+    // Derived passives read a shared pre-passive snapshot and cannot amplify
+    // one another based on iteration order.
+    for (const passive of passives) {
+      if (Number.isFinite(attributes[passive.attribute]) && Number.isFinite(prePassive[passive.source]))
+        attributes[passive.attribute] += prePassive[passive.source] * passive.ratio;
+    }
+    return {
+      ...this.stats,
+      ...attributes,
+      atk: attributes.atk * damageMultiplier,
+      apt: attributes.apt * damageMultiplier,
+      damageMultiplier,
+      healthRegenPerTurn: (teamStacks.water || 0) * (water?.maxHealthRegenPerStack || 0),
+      airStacks: teamStacks.air || 0,
+    };
+  }
+  get prePassiveAttributes() {
+    const earthStacks = this.game?.players?.[this.team]?.dragonStacks?.earth || 0;
+    const earthBuff = NEUTRAL_DRAGON_STATS.teamBuffs.find((buff) => buff.id === 'earth');
+    const defense = this.effects.filter((effect) => effect.type === 'defense');
+    const energyMultiplier = 1 + this.energy * (this.stats.energyDefenseMultiplier || 0);
+    return {
+      hp: this.stats.hp * this.skillStatMultiplier('hp'),
+      atk: this.stats.atk * this.skillStatMultiplier('atk'),
+      apt: this.stats.apt * this.skillStatMultiplier('apt'),
+      force: this.stats.force * this.skillStatMultiplier('force'),
+      movement: this.stats.movement * this.movementSpeedMultiplier,
+      armor: (this.stats.armor + defense.reduce((sum, effect) => sum + (effect.armor || 0), 0) + earthStacks * (earthBuff?.armorPerStack || 0)) * energyMultiplier,
+      magicResist: (this.stats.magicResist + defense.reduce((sum, effect) => sum + (effect.magicResist || 0), 0) + earthStacks * (earthBuff?.magicResistPerStack || 0)) * energyMultiplier,
+    };
+  }
+  get effectiveScalingStats() {
+    const attributes = this.effectiveAttributes;
+    const damageMultiplier = attributes.damageMultiplier || 1;
+    return {
+      ...this.stats,
+      atk: attributes.atk / damageMultiplier,
+      apt: attributes.apt / damageMultiplier,
+      hp: attributes.hp,
+      force: attributes.force,
+    };
+  }
+  skillStatMultiplier(attribute) {
+    const groups = new Map();
+    for (const effect of this.effects) {
+      const value = effect.statModifiers?.[attribute] ??
+        (attribute === 'movement' && effect.type === 'move-speed' ? effect.multiplier : null);
+      if (!Number.isFinite(value)) continue;
+      const key = effect.modifierKey || effect.id || effect.type;
+      const stacks = Math.max(1, Number(effect.stacks) || 1);
+      groups.set(key, (groups.get(key) || 0) + (value - 1) * stacks);
+    }
+    let multiplier = 1;
+    for (const bonus of groups.values()) multiplier *= Math.max(0, 1 + bonus);
+    return multiplier;
   }
   get availableMovement() {
     return this.movementRemaining * this.movementSpeedMultiplier;
@@ -110,12 +176,26 @@ export class Troop {
     if (preferredType === 'units') return !isBuildingTarget(target);
     return true;
   }
+  huntingStrategyTarget(enemies, maxRange = this.sightRange) {
+    if ((this.game?.players?.[this.team]?.huntLevel ?? 0) < 2 || this.stats.targetPreference === 'allies')
+      return null;
+    return (enemies || [])
+      .filter((enemy) =>
+        (enemy.isNeutralDragonTarget || enemy.stats?.isNeutralMonster) &&
+        enemy.hp > 0 &&
+        this.canTarget(enemy) &&
+        this.distanceToEdge(enemy) <= maxRange,
+      )
+      .sort((a, b) => aggroAdjustedDistance(this, a) - aggroAdjustedDistance(this, b))[0] || null;
+  }
   eligibleTargets(enemies) {
     if (this.stats.targetPreference === 'allies') {
       const allies = enemies.filter((unit) => unit.team === this.team && unit !== this && unit.hp > 0 && !unit.stats?.isBuilding);
       return allies.filter((unit) => unit.hp < unit.maxHp);
     }
     const attackable = enemies.filter((enemy) => this.canTarget(enemy));
+    const huntingTarget = this.huntingStrategyTarget(enemies);
+    if (huntingTarget) return [huntingTarget];
     const preferredType = this.stats.preferredTargetTag || 'any';
     if (preferredType === 'any') return attackable;
     const preferred = attackable.filter((enemy) => this.matchesPreferredTarget(enemy));
@@ -129,6 +209,8 @@ export class Troop {
     allowOutOfRangeFallback = false,
     preferredOnly = false,
   } = {}) {
+    const huntingTarget = this.huntingStrategyTarget(enemies, maxRange);
+    if (huntingTarget) return huntingTarget;
     let candidates = this.eligibleTargets(enemies).filter((enemy) => enemy.hp > 0);
     if (preferredOnly && (this.stats.preferredTargetTag || 'any') !== 'any')
       candidates = candidates.filter((enemy) => this.matchesPreferredTarget(enemy));
@@ -238,12 +320,22 @@ export class Troop {
     const hadFocus = Boolean(this.focus);
     if (
       this.focus &&
+      (this.game?.players?.[this.team]?.huntLevel ?? 0) === 0 &&
+      (this.focus.isNeutralDragonTarget || this.focus.stats?.isNeutralMonster)
+    ) this.focus = null;
+    if (
+      this.focus &&
       (!enemies.includes(this.focus) ||
         this.focus.hp <= 0 ||
         this.attackDistanceTo(this.focus) > this.attackRange ||
         !this.eligibleTargets(enemies).includes(this.focus))
     )
       this.focus = null;
+    const huntingTarget = this.huntingStrategyTarget(enemies);
+    if (huntingTarget) {
+      this.focus = huntingTarget;
+      return;
+    }
     const preferredType = this.stats.preferredTargetTag || 'any';
     if (hadFocus && !this.focus && preferredType !== 'any') {
       this.focus = this.selectTarget(enemies, {

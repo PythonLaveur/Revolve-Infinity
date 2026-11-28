@@ -24,8 +24,8 @@
 
       <section class="arena-layout">
         <aside class="team-panel">
-          <div class="battle-log-heading blue-log-heading">BLUE BATTLE LOG</div>
-          <div class="battle-log blue" id="battleLogBlue" aria-label="Blue team event log"></div>
+          <div class="battle-log-heading blue-log-heading">ARENA BATTLE LOG</div>
+          <div class="battle-log" id="battleLog" aria-label="Combined battle log for both teams"></div>
           <div id="squadList" class="squad-list"></div>
         </aside>
 
@@ -48,8 +48,28 @@
         </section>
 
         <aside class="enemy-panel">
-          <div class="battle-log-heading red-log-heading">RED BATTLE LOG</div>
-          <div class="battle-log red" id="battleLogRed" aria-label="Red team event log"></div>
+          <div class="hunt-panel">
+            <div class="hunt-heading"><strong id="huntHeading">BLUE HUNTING STRATEGY</strong><b id="huntValue">1.0</b></div>
+            <input id="huntLevel" type="range" min="0" max="2" step="0.5" value="1" aria-label="Hunting strategy priority for neutral monsters" />
+            <div class="hunt-scale"><span>0</span><span>0.5</span><span>1</span><span>1.5</span><span>2</span></div>
+            <small class="hunt-help">Higher strategy makes allies favor neutral monsters.</small>
+            <small>25 AP per 0.5 · <span id="huntAp">200 AP</span></small>
+            <div class="dragon-spawn-status" id="dragonSpawnStatus"></div>
+            <div class="dragon-stack-legend"><span>DRAGON STACKS</span><span><b>BLUE</b> / <b>RED</b></span></div>
+            <div class="dragon-buff-row" aria-label="Permanent dragon team buffs">
+              <button class="dragon-buff fire-buff" data-dragon-buff="fire" type="button" aria-pressed="false" aria-expanded="false" aria-controls="dragonBuffDetails"><span class="dragon-symbol">♨</span><span class="dragon-stack-counts"><b class="dragon-stack-blue" id="dragonStack-fire-blue">0</b><b class="dragon-stack-red" id="dragonStack-fire-red">0</b></span></button>
+              <button class="dragon-buff air-buff" data-dragon-buff="air" type="button" aria-pressed="false" aria-expanded="false" aria-controls="dragonBuffDetails"><span class="dragon-symbol">≋</span><span class="dragon-stack-counts"><b class="dragon-stack-blue" id="dragonStack-air-blue">0</b><b class="dragon-stack-red" id="dragonStack-air-red">0</b></span></button>
+              <button class="dragon-buff water-buff" data-dragon-buff="water" type="button" aria-pressed="false" aria-expanded="false" aria-controls="dragonBuffDetails"><span class="dragon-symbol">◉</span><span class="dragon-stack-counts"><b class="dragon-stack-blue" id="dragonStack-water-blue">0</b><b class="dragon-stack-red" id="dragonStack-water-red">0</b></span></button>
+              <button class="dragon-buff earth-buff" data-dragon-buff="earth" type="button" aria-pressed="false" aria-expanded="false" aria-controls="dragonBuffDetails"><span class="dragon-symbol">⬟</span><span class="dragon-stack-counts"><b class="dragon-stack-blue" id="dragonStack-earth-blue">0</b><b class="dragon-stack-red" id="dragonStack-earth-red">0</b></span></button>
+            </div>
+            <div id="dragonBuffDetails" class="dragon-buff-details hidden" aria-live="polite"><strong id="dragonBuffTitle"></strong><span id="dragonBuffDescription"></span></div>
+          </div>
+          <div class="team-xp-panel">
+            <div class="battle-log-heading" id="teamXpHeading">TEAM XP</div>
+            <div id="huntXpRowBLUE" class="team-xp-row blue-xp"><b>BLUE</b><span id="huntXpBLUE">0 XP</span><i><em id="huntXpFillBLUE"></em></i></div>
+            <div id="huntXpRowRED" class="team-xp-row red-xp"><b>RED</b><span id="huntXpRED">0 XP</span><i><em id="huntXpFillRED"></em></i></div>
+          </div>
+          <button id="academyButton" class="academy-launch" type="button"><span>✦</span> ACADEMY <small>UPGRADE YOUR HEROES</small></button>
           <div id="enemyList" class="enemy-list"></div>
         </aside>
       </section>

@@ -5,7 +5,7 @@ import { Troop } from '../units/troop.js';
 export const heroId = 'ninja';
 
 export function onBasicAttack(game, troop, target) {
-  if (target?.stats && target.hp > 0) {
+  if (target?.stats && target.hp > 0 && !target.isNeutralDragonTarget) {
     const marking = troop.effects.find((effect) => effect.type === 'mark-on-hit');
     if (marking) {
       const marksId = `ninja-marks-${troop.squadId || troop.team}`;

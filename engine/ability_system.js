@@ -43,6 +43,7 @@ export function cast(game, card, caster, x, y, target = null) {
       const isAlly = target?.team === caster.team && target !== caster;
       const isEnemy = target?.team !== caster.team;
       const isArenaStructure = [...game.board.turrets, ...game.board.towers].includes(target);
+      const isNeutralDragon = target?.isNeutralDragonTarget && target.dragon === game.neutralDragon;
       const teamAllowed =
         data.targetTeam === 'ally'
           ? isAlly
@@ -51,7 +52,7 @@ export function cast(game, card, caster, x, y, target = null) {
             : isAlly || isEnemy;
       const targetAllowed = game.board.troops.includes(target)
         ? !target.burrowed
-        : isArenaStructure && hasDirectAbilityDamage(data) && data.targetTeam !== 'ally';
+        : (isArenaStructure || isNeutralDragon) && hasDirectAbilityDamage(data) && data.targetTeam !== 'ally';
       const valid =
         target &&
         !target.isUntargetable &&
@@ -227,19 +228,23 @@ export function applyAbilityArea(game, data, caster, x, y) {
             Math.hypot(structure.x - x, structure.y - y) <= data.radius + collisionRadiusOf(structure),
         ),
       );
+      const dragon = game.neutralDragonTargetFor(caster.team);
+      if (dragon && Math.hypot(dragon.x - x, dragon.y - y) <= data.radius + collisionRadiusOf(dragon))
+        targets.push(dragon);
     }
-    for (const target of targets) game.applyAbilityToTarget(data, caster, target);
+    const alsoHitsAir = targets.some((target) => target.stats?.movementType === 'air');
+    for (const target of targets) game.applyAbilityToTarget(data, caster, target, null, { alsoHitsAir });
   
 }
 
-export function applyAbilityToTarget(game, data, caster, target, teleportDestination = null) {
+export function applyAbilityToTarget(game, data, caster, target, teleportDestination = null, damageFlags = {}) {
     if (game.applyHeroHook(caster, 'activateAbility', data, target, teleportDestination)) return;
     if (data.domeHealth || data.domeHealthScaling) {
       caster.addEffect({
         id: `${data.id}-dome`,
         type: 'protective-dome',
         radius: data.domeRadius,
-        remainingAmount: data.domeHealth || scaleDamage(caster.stats, data.domeHealthScaling || {}),
+        remainingAmount: data.domeHealth || scaleDamage(caster.effectiveScalingStats, data.domeHealthScaling || {}),
         remainingTurns: data.duration,
       });
       return;
@@ -265,7 +270,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
       caster.x = teleportDestination.x;
       caster.y = teleportDestination.y;
       caster.waypoints = [];
-      caster.validateFocus(game.board.enemyTargets(caster.team));
+      caster.validateFocus(game.targetsFor(caster));
       for (const troop of [caster, target]) {
         const speedMultiplier =
           1 + (data.moveSpeedMultiplier - 1) * game.allyBonusMultiplier(troop);
@@ -279,7 +284,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
     }
     const buffMultiplier = target.team === caster.team ? game.allyBonusMultiplier(target) : 1;
     const healing =
-      ((data.heal || 0) + scaleDamage(caster.stats, data.healScaling || {})) * buffMultiplier;
+      ((data.heal || 0) + scaleDamage(caster.effectiveScalingStats, data.healScaling || {})) * buffMultiplier;
     if (healing > 0) {
       const before = target.hp;
       target.hp = Math.min(target.maxHp, target.hp + healing);
@@ -301,7 +306,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
         multiplier: data.rangeMultiplier,
         remainingTurns: data.duration,
       });
-      target.updateFocus(game.board.enemyTargets(target.team));
+      target.updateFocus(game.targetsFor(target));
     }
     if (data.defenseArmor || data.defenseMagicResist) {
       target.addEffect({
@@ -313,7 +318,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
       });
     }
     const shieldAmount =
-      (data.shieldAmount || scaleDamage(caster.stats, data.shieldScaling || {})) * buffMultiplier;
+      (data.shieldAmount || scaleDamage(caster.effectiveScalingStats, data.shieldScaling || {})) * buffMultiplier;
     if (shieldAmount > 0) {
       target.addEffect({
         id: `${data.id}-shield`,
@@ -354,10 +359,11 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
         remainingTurns: data.duration,
       });
     }
-    const knockbackForce = (data.knockbackForce || 0) + scaleDamage(caster.stats, data.knockbackScaling || {});
-    if (knockbackForce > 0 && target.stats) game.knockbackTarget(caster, target, knockbackForce);
+    const knockbackForce = (data.knockbackForce || 0) + scaleDamage(caster.effectiveScalingStats, data.knockbackScaling || {});
+    if (knockbackForce > 0 && target.stats && !target.isNeutralDragonTarget)
+      game.knockbackTarget(caster, target, knockbackForce);
     if (data.damage || data.damageFraction || data.targetMaxHpFraction || data.scaling)
-      return game.damageWithAbility(data, caster, target);
+      return game.damageWithAbility(data, caster, target, damageFlags);
   
 }
 
@@ -392,14 +398,14 @@ export function teleportDestination(game, caster, target) {
   
 }
 
-export function damageWithAbility(game, data, caster, target) {
+export function damageWithAbility(game, data, caster, target, damageFlags = {}) {
 
     const type = data.damageType || 'physical';
     const hpFractionDamage = Math.round(
       (target.maxHp || 0) * ((data.damageFraction || 0) + (data.targetMaxHpFraction || 0)),
     );
     const raw = Math.round(
-      (data.damage || 0) + scaleDamage(caster.stats, data.scaling || {}) + hpFractionDamage,
+      (data.damage || 0) + scaleDamage(caster.effectiveScalingStats, data.scaling || {}) + hpFractionDamage,
     );
     const resistance =
       type === 'magic'
@@ -416,6 +422,7 @@ export function damageWithAbility(game, data, caster, target) {
     const dealt = game.applyDamage(target, mitigatedDamage, caster, {
       ranged: ['area', 'direction', 'unit'].includes(data.targeting),
       damageType: type,
+      ...damageFlags,
       mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, applyResistance(raw, resistance, type, armorPen, percentPen) / raw)) : 1,
     });
     game.applyHeroHook(caster, 'onAbilityHit', data, target, dealt);
@@ -438,7 +445,7 @@ export function directionalAbilityTargets(game, data, caster, x, y) {
       data.targetTeam === 'ally'
         ? game.board.troops
         : hasDirectAbilityDamage(data)
-          ? [...game.board.troops, ...game.board.turrets, ...game.board.towers]
+          ? [...game.board.troops, ...game.board.turrets, ...game.board.towers, ...(game.neutralDragonTargetFor(caster.team) ? [game.neutralDragonTargetFor(caster.team)] : [])]
           : game.board.troops;
     const hits = candidates
       .filter((target) => {
@@ -501,8 +508,7 @@ export function applyDirectionalAbility(game, data, caster, targets, x, y) {
     const chain = targets.length ? [targets[0]] : [];
     while (chain.length && chain.length < (data.ricochetCount || 0) + 1) {
       const previous = chain[chain.length - 1];
-      const next = game.board
-        .enemyTargets(caster.team)
+      const next = game.targetsFor(caster)
         .filter(
           (enemy) =>
             !enemy.burrowed &&
@@ -534,8 +540,9 @@ export function applyDirectionalAbility(game, data, caster, targets, x, y) {
         remainingSeconds: 0.85,
       });
     }
+    const alsoHitsAir = targets.some((target) => target.stats?.movementType === 'air');
     for (const target of chain) {
-      const damage = game.applyAbilityToTarget(data, caster, target) || 0;
+      const damage = game.applyAbilityToTarget(data, caster, target, null, { alsoHitsAir }) || 0;
       if (
         data.bleedFraction &&
         target.stats &&
@@ -554,6 +561,7 @@ export function applyDirectionalAbility(game, data, caster, targets, x, y) {
 }
 
 export function knockbackTarget(game, caster, target, distance) {
+    if (target?.isNeutralDragonTarget) return false;
 
     // Explicit knockback is a forced displacement: target force does not
     // resist it. Mass alone determines travel distance.

@@ -9,13 +9,37 @@ const CONTACT_SLOP = 0.25;
 
 const effectiveMass = (unit) => {
   const mass = Math.max(0.1, Number(unit.stats.mass) || 1);
-  const force = Math.max(0, Number(unit.stats.force) || 0);
+  const force = Math.max(0, Number(unit.effectiveScalingStats?.force ?? unit.stats.force) || 0);
   return mass / (1 + force / 100);
 };
 
 function directionForCoincident(aIndex, bIndex, team = 0) {
   const angle = ((aIndex * 37 + bIndex * 71 + team * 19) % 360) * Math.PI / 180;
   return { x: Math.cos(angle), y: Math.sin(angle) };
+}
+
+function constrainToTerrainSegment(game, unit, from, to) {
+  if (unit.stats.movementType === 'air' ||
+    game.isPathSegmentClear(from, to, unit, [unit])) return to;
+
+  // Crowd displacement can push a ground unit off a bridge or the central
+  // island even when its planned path was legal. Keep it at the last legal
+  // point along that displacement instead of letting it cross fixed terrain.
+  let low = 0;
+  let high = 1;
+  for (let iteration = 0; iteration < 16; iteration++) {
+    const middle = (low + high) / 2;
+    const candidate = {
+      x: from.x + (to.x - from.x) * middle,
+      y: from.y + (to.y - from.y) * middle,
+    };
+    if (game.isPathSegmentClear(from, candidate, unit, [unit])) low = middle;
+    else high = middle;
+  }
+  return {
+    x: from.x + (to.x - from.x) * low,
+    y: from.y + (to.y - from.y) * low,
+  };
 }
 
 function staticRectangles(game) {
@@ -65,6 +89,12 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
     ...game.board.turrets.filter((obstacle) => obstacle.hp > 0),
     ...game.board.towers.filter((obstacle) => obstacle.hp > 0),
     ...units.filter((obstacle) => obstacle.stats.isBuilding && obstacle.hp > 0),
+    ...(game.neutralDragon?.alive ? [{
+      x: game.neutralDragon.x,
+      y: game.neutralDragon.y,
+      radius: game.neutralDragon.collisionRadius,
+      blocksAllMovementTypes: true,
+    }] : []),
     ...game.board.terrains.filter((obstacle) => obstacle.type === 'rock')
       .map((obstacle) => ({ ...obstacle, radius: obstacle.r })),
   ];
@@ -74,8 +104,14 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
   for (let substep = 0; substep < SUBSTEPS; substep++) {
     for (const unit of movable) {
       const intent = intents.get(unit);
-      unit.x += intent.x / SUBSTEPS;
-      unit.y += intent.y / SUBSTEPS;
+      const from = { x: unit.x, y: unit.y };
+      const to = {
+        x: unit.x + intent.x / SUBSTEPS,
+        y: unit.y + intent.y / SUBSTEPS,
+      };
+      const safe = constrainToTerrainSegment(game, unit, from, to);
+      unit.x = safe.x;
+      unit.y = safe.y;
     }
 
     for (let iteration = 0; iteration < CONTACT_ITERATIONS; iteration++) {
@@ -118,7 +154,8 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
         const unit = movable[i];
         for (let oi = 0; oi < obstacles.length; oi++) {
           const obstacle = obstacles[oi];
-          if ((obstacle.stats?.movementType || 'ground') !== (unit.stats.movementType || 'ground')) continue;
+          if (!obstacle.blocksAllMovementTypes &&
+            (obstacle.stats?.movementType || 'ground') !== (unit.stats.movementType || 'ground')) continue;
           let dx = unit.x - obstacle.x;
           let dy = unit.y - obstacle.y;
           let distance = Math.hypot(dx, dy);
@@ -133,7 +170,8 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
 
         // Rectangular fixed terrain (including river banks) uses its closest
         // point; if a center is inside, choose the least-penetrating exit.
-        const blockers = unit.stats.movementType === 'air'
+        const centralPassage = game.isOnCentralPassage?.(unit.x, unit.y) || false;
+        const blockers = unit.stats.movementType === 'air' || centralPassage
           ? rectangles
           : [...rectangles, ...riverCenterObstacles(game, unit.collisionRadius)];
         for (const rect of blockers) {
@@ -188,8 +226,15 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
         if (!correction?.count) continue;
         // Averaging simultaneous contacts prevents a crowded unit from being
         // over-corrected by several neighbors in one iteration.
-        unit.x += correction.x / Math.max(1, Math.sqrt(correction.count));
-        unit.y += correction.y / Math.max(1, Math.sqrt(correction.count));
+        const from = { x: unit.x, y: unit.y };
+        const divisor = Math.max(1, Math.sqrt(correction.count));
+        const to = {
+          x: unit.x + correction.x / divisor,
+          y: unit.y + correction.y / divisor,
+        };
+        const safe = constrainToTerrainSegment(game, unit, from, to);
+        unit.x = safe.x;
+        unit.y = safe.y;
       }
     }
   }
@@ -212,4 +257,19 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
     game.recordMovementDiagnostic?.('crowd-contact-iteration-limit', null, {
       maxOverlap: Number(maximumRemainingOverlap.toFixed(2)),
     });
+
+  const hardBlockedMovers = new Set();
+  for (const unit of movable) {
+    if (!movingUnits?.has(unit) || unit.knockbackWaypoints?.length) continue;
+    const start = startPositions?.get(unit);
+    const intent = intents.get(unit);
+    if (!start || !intent) continue;
+    const intendedDistance = Math.hypot(intent.x, intent.y);
+    if (intendedDistance < 0.5) continue;
+    const actualX = unit.x - start.x;
+    const actualY = unit.y - start.y;
+    const progress = (actualX * intent.x + actualY * intent.y) / intendedDistance;
+    if (progress < Math.min(0.5, intendedDistance * 0.05)) hardBlockedMovers.add(unit);
+  }
+  return hardBlockedMovers;
 }
