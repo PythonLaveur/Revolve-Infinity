@@ -555,12 +555,15 @@ export class Renderer {
     game.damageNumbers = game.damageNumbers.filter((number) => now - number.createdAt < 1800);
     for (const number of game.damageNumbers) {
       const progress = Math.max(0, Math.min(1, (now - number.createdAt) / 1800));
-      const height = -132 * progress + 132 * progress * progress;
-      const horizontal = number.direction * 28 * progress;
+      const healing = number.kind === 'healing';
+      const height = healing ? -58 * progress : -132 * progress + 132 * progress * progress;
+      const horizontal = healing ? 0 : number.direction * 28 * progress;
       const alpha = progress < 0.72 ? 1 : Math.max(0, (1 - progress) / 0.28);
-      const vivid = number.damageType === 'magic' ? [77, 157, 255] : number.damageType === 'mixed' ? [197, 178, 255] : [255, 74, 72];
+      const vivid = healing
+        ? [80, 255, 130]
+        : number.damageType === 'magic' ? [77, 157, 255] : number.damageType === 'mixed' ? [197, 178, 255] : [255, 74, 72];
       const dull = [142, 148, 158];
-      const intensity = Math.max(0, Math.min(1, number.intensity));
+      const intensity = healing ? 1 : Math.max(0, Math.min(1, number.intensity));
       const rgb = vivid.map((channel, index) => Math.round(dull[index] + (channel - dull[index]) * intensity));
       c.save();
       const arenaScale = arenaTransformScale(this.canvas.width, this.canvas.height);
@@ -572,13 +575,13 @@ export class Renderer {
       c.textBaseline = 'middle';
       c.lineWidth = 3;
       c.strokeStyle = '#11151dcc';
-      const text = String(number.amount);
-      const textX = horizontal + (number.shield ? 7 : 0);
+      const text = `${healing ? '+' : ''}${number.amount}`;
+      const textX = horizontal + (!healing && number.shield ? 7 : 0);
       const textY = height;
       c.strokeText(text, textX, textY);
       c.fillStyle = `rgb(${rgb.join(',')})`;
       c.fillText(text, textX, textY);
-      if (number.shield) {
+      if (!healing && number.shield) {
         const shieldX = textX - c.measureText(text).width / 2 - 9;
         c.fillStyle = '#bdeaff';
         c.strokeStyle = '#152333';

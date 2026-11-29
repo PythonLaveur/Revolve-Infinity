@@ -35,8 +35,8 @@ export class AcademyPanel {
     this.element.classList.remove('hero-card-modal', 'academy-modal');
   }
 
-  upgradeRowsMarkup(heroId, team) {
-    const progress = this.progress(heroId, team);
+  upgradeRowsMarkup(heroId, team, game = this.game) {
+    const progress = game.players[team].academyProgress(heroId);
     return ACADEMY_UPGRADES.map((upgrade) => {
       const owned = progress.upgradeIds.includes(upgrade.id);
       return `<article class="academy-upgrade-row ${owned ? 'owned' : ''}">

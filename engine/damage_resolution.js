@@ -3,6 +3,28 @@ import { applyResistance } from '../units/damage.js';
 import { NEUTRAL_DRAGON_STATS } from '../data/stats/neutral_dragon.js';
 
 export const DamageResolutionSystem = (Base) => class DamageResolutionSystem extends Base {
+  applyHealing(target, amount, source = null) {
+    if (!target || target.hp <= 0 || target.isNeutralDragonTarget) return 0;
+    const requestedHealing = Math.max(0, Number(amount) || 0);
+    if (!requestedHealing) return 0;
+    const hpBefore = target.hp;
+    target.hp = Math.min(target.maxHp, hpBefore + requestedHealing);
+    const healed = Math.max(0, target.hp - hpBefore);
+    if (!healed) return 0;
+    this.history.healing(source, target, healed);
+    if (Number.isFinite(target?.x) && Number.isFinite(target?.y)) {
+      this.damageNumbers.push({
+        kind: 'healing',
+        x: target.x,
+        y: target.y - (target.radius || target.collisionRadius || RADIUS_PER_SIZE),
+        amount: Math.max(1, Math.round(healed)),
+        createdAt: Date.now(),
+      });
+      if (this.damageNumbers.length > 80) this.damageNumbers.splice(0, this.damageNumbers.length - 80);
+    }
+    return healed;
+  }
+
   recordDamageNumber(target, amount, damageType, shield, intensity = 1) {
     const displayedDamage = Math.round(amount);
     if (displayedDamage <= 0 || !Number.isFinite(target?.x) || !Number.isFinite(target?.y)) return;

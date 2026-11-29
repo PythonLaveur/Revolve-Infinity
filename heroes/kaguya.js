@@ -20,14 +20,12 @@ export function healAllies(game, kaguya, resolvedTarget, allies, profile) {
   );
   let totalHealed = 0;
   for (const ally of recipients) {
-    const before = ally.hp;
-    ally.hp = Math.min(
-      ally.maxHp,
-      ally.hp + Math.round(healAmount * game.allyBonusMultiplier(ally)),
+    const healed = game.applyHealing(
+      ally,
+      Math.round(healAmount * game.allyBonusMultiplier(ally)),
+      kaguya,
     );
-    const healed = ally.hp - before;
     totalHealed += healed;
-    game.history.healing(kaguya, ally, healed);
   }
   kaguya.focus = resolvedTarget;
   return totalHealed;

@@ -33,6 +33,19 @@ export const GAME_PARAMS = {
     summonFallbackBudgetMs: 1000,
     summonFallbackInitialFailures: 3,
   },
+  aiming: {
+    amplitude: 0.25,
+    decayHalfLifeSeconds: 3,
+    deploymentDistance: 140,
+    frequencyProcess: {
+      type: 'vasicek',
+      meanHz: 0.9,
+      meanReversion: 1.8,
+      volatility: 0.65,
+      minHz: 0.2,
+      maxHz: 2.4,
+    },
+  },
   economy: {
     startingElixir: 1200,
     elixirPerTurn: 100,

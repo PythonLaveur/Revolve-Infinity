@@ -285,11 +285,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
     const buffMultiplier = target.team === caster.team ? game.allyBonusMultiplier(target) : 1;
     const healing =
       ((data.heal || 0) + scaleDamage(caster.effectiveScalingStats, data.healScaling || {})) * buffMultiplier;
-    if (healing > 0) {
-      const before = target.hp;
-      target.hp = Math.min(target.maxHp, target.hp + healing);
-      game.history.healing(caster, target, target.hp - before);
-    }
+    if (healing > 0) game.applyHealing(target, healing, caster);
     if (data.acGenerationMultiplier) {
       const multiplier = 1 + (data.acGenerationMultiplier - 1) * buffMultiplier;
       target.addEffect({
@@ -300,13 +296,18 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
       });
     }
     if (data.rangeMultiplier) {
-      target.addEffect({
+      const rangeEffect = target.addEffect({
         id: `${data.id}-range`,
         type: 'attack-range',
         multiplier: data.rangeMultiplier,
         remainingTurns: data.duration,
       });
-      target.updateFocus(game.targetsFor(target));
+      if (
+        rangeEffect &&
+        target.focus &&
+        typeof target.attackDistanceTo === 'function' &&
+        target.attackDistanceTo(target.focus) > target.attackRange
+      ) target.focus = null;
     }
     if (data.defenseArmor || data.defenseMagicResist) {
       target.addEffect({

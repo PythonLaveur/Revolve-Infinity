@@ -4,6 +4,7 @@ export const HERO_STATS = {
   criticalChance: 0,
   criticalDamage: 0,
   tenacity: 0,
+  precision: 1,
   aggro: 1, preferredTargetTag: 'units', buildingDamageModifier: 1,
   size: 2,
   name: 'Rayka',

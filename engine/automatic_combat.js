@@ -8,11 +8,8 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
     let totalHealed = 0;
     for (const unit of player.units) {
       if (unit.hp <= 0) continue;
-      const before = unit.hp;
-      unit.hp = Math.min(unit.maxHp, unit.hp + unit.maxHp * perStack * stacks);
-      const healed = unit.hp - before;
+      const healed = this.applyHealing(unit, unit.maxHp * perStack * stacks);
       if (healed > 0) {
-        this.history.healing(null, unit, healed);
         totalHealed += healed;
       }
     }

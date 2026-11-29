@@ -14,6 +14,8 @@ import { BASE_STATS, TURRET_STATS } from './data/stats/turrets.js';
 import { NEUTRAL_DRAGON_STATS } from './data/stats/neutral_dragon.js';
 import { RESOURCE_STATS } from './engine/player_resources.js';
 import { AcademyPanel } from './ui/academy.js';
+import { AimNoise } from './ui/aim_noise.js';
+import { UNIT_ICON_IMAGES } from './data/unit_icons.js';
 
 const canvas = document.getElementById('battlefield');
 canvas.width = GAME_PARAMS.arena.width;
@@ -54,6 +56,8 @@ const academyPanel = new AcademyPanel($('abilityModal'), (heroId, upgradeId) => 
     academyPanel.render();
   } else toast(game.message);
 });
+const aimNoise = new AimNoise(GAME_PARAMS.aiming);
+let aimPoint = { ...hover };
 const structureStats = (structure) => structure.type === 'base' ? BASE_STATS : TURRET_STATS;
 const structureAttackRange = (structure) => structureStats(structure).range + RADIUS_PER_SIZE * structureStats(structure).size;
 const structureInhibitionRange = (structure) => {
@@ -93,10 +97,29 @@ const fieldPoint = (e) => {
   };
   return screenToArena(raw, GAME_PARAMS.arena.width, GAME_PARAMS.arena.height);
 };
-function updateDeploymentPreview() {
-  deploymentPreview = selectedMode === 'deploy' && selectedCard
-    ? game.getDeploymentPlan(selectedCard, hover.x, hover.y)
-    : null;
+function updateTargetingPreview(now = performance.now()) {
+  if (selectedMode === 'deploy' && selectedCard) {
+    const stats = game.stats[selectedCard.troopId];
+    aimPoint = aimNoise.sample(
+      hover,
+      { x: 0, y: 0 },
+      stats?.precision ?? 1,
+      GAME_PARAMS.aiming.deploymentDistance,
+      now,
+    );
+    deploymentPreview = game.getDeploymentPlan(selectedCard, aimPoint.x, aimPoint.y);
+    return;
+  }
+  if (selectedMode === 'ability' && selectedCard && activeTroop) {
+    const ability = game.abilities[selectedCard.abilityId];
+    if (ability && ['area', 'direction'].includes(ability.targeting)) {
+      aimPoint = aimNoise.sample(hover, activeTroop, ability.precision ?? 1, null, now);
+      deploymentPreview = null;
+      return;
+    }
+  }
+  aimPoint = { ...hover };
+  deploymentPreview = null;
 }
 
 function troopAt(p) {
@@ -302,7 +325,7 @@ function showCardInfo(card) {
     const progress = game.players[team].academyProgress(card.troopId);
     el.classList.add('hero-card-modal');
     el.classList.remove('academy-modal');
-    el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>HERO CARD</small><h3>${hero.name}</h3><p>${hero.description || 'Hero card.'}</p><div><span>Ink cost: ${hero.elixirCost}</span><span>HP: ${hero.hp}</span><span>Attack range: ${hero.range}</span><span>Sight range: ${hero.sight}</span></div><section class="hero-card-skills"><strong>SKILLS</strong>${abilities.map((ability) => `<article><b>${ability.name}</b><p>${ability.description || 'Hero ability.'}</p></article>`).join('')}</section><section class="hero-card-skills academy-inline"><strong>ACADEMY · LEVEL ${progress.level}</strong>${academyPanel.upgradeRowsMarkup(card.troopId, team)}</section>`;
+    el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>HERO CARD</small><h3>${hero.name}</h3><p>${hero.description || 'Hero card.'}</p><div><span>Ink cost: ${hero.elixirCost}</span><span>HP: ${hero.hp}</span><span>Attack range: ${hero.range}</span><span>Sight range: ${hero.sight}</span></div><section class="hero-card-skills"><strong>SKILLS</strong>${abilities.map((ability) => `<article><b>${ability.name}</b><p>${ability.description || 'Hero ability.'}</p></article>`).join('')}</section><section class="hero-card-skills academy-inline"><strong>ACADEMY · LEVEL ${progress.level}</strong>${academyPanel.upgradeRowsMarkup(card.troopId, team, game)}</section>`;
     el.classList.remove('hidden');
     academyPanel.bindInlineInfo(el);
     $('closeAbilityModal').onclick = () => el.classList.add('hidden');
@@ -345,7 +368,7 @@ function showCardInfo(card) {
   const duration = data.durationSeconds
     ? `Duration: ${data.durationSeconds} seconds`
     : data.duration ? `Duration: ${data.duration} turn ends` : '';
-  el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>ABILITY CARD</small><h3>${data.name}</h3><p>${description}</p><div><span>Owner: ${owner.name}</span><span>AP cost: ${data.darkCost}</span><span>AC cost: ${data.apCost}</span><span>${targetText}</span><span>${damage}</span><span>${heal}</span><span>${duration}</span><span>Scaling: ${formula}</span></div>`;
+  el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>ABILITY CARD</small><h3>${data.name}</h3><p>${description}</p><div><span>Owner: ${owner.name}</span><span>AP cost: ${data.darkCost}</span><span>AC cost: ${data.apCost}</span><span>${targetText}</span>${['area', 'direction'].includes(targeting) ? `<span>Aim precision: ${data.precision ?? 1}</span>` : ''}<span>${damage}</span><span>${heal}</span><span>${duration}</span><span>Scaling: ${formula}</span></div>`;
   el.classList.remove('hidden');
   $('closeAbilityModal').onclick = () => el.classList.add('hidden');
 }
@@ -365,7 +388,8 @@ function selectCard(card) {
   }
   selectedCard = card;
   selectedMode = card.kind === 'troop' ? 'deploy' : 'ability';
-  updateDeploymentPreview();
+  aimNoise.reset(performance.now());
+  updateTargetingPreview();
   if (card.kind === 'ability' && (!activeTroop || activeTroop.team !== game.turns.currentTeam || activeTroop.stats.id !== card.troopId)) {
     toast('Select your matching troop on the battlefield');
     selectedCard = null;
@@ -457,25 +481,28 @@ function moveSelected(p) {
 }
 canvas.onmousemove = (e) => {
   hover = fieldPoint(e);
-  updateDeploymentPreview();
+  updateTargetingPreview();
 };
 canvas.onclick = (e) => {
   if (game.isMoving() || game.winner !== null) return;
   const p = fieldPoint(e);
+  hover = p;
+  updateTargetingPreview(performance.now());
   if (selectedMode === 'deploy' && selectedCard) {
-    if (game.deploy(selectedCard, p.x, p.y)) {
+    if (game.deploy(selectedCard, aimPoint.x, aimPoint.y)) {
       toast(`${selectedCard.name} deployed`);
       selectedCard = null;
       selectedMode = 'select';
       deploymentPreview = null;
     } else {
       toast(game.message);
-      updateDeploymentPreview();
+      updateTargetingPreview();
     }
   } else if (selectedMode === 'ability' && selectedCard && activeTroop) {
     const ability = game.abilities[selectedCard.abilityId];
     const target = ability.targeting === 'unit' ? abilityTargetAt(p, ability, activeTroop) : null;
-    if (game.cast(selectedCard, activeTroop, p.x, p.y, target)) {
+    const targetPoint = ['area', 'direction'].includes(ability.targeting) ? aimPoint : p;
+    if (game.cast(selectedCard, activeTroop, targetPoint.x, targetPoint.y, target)) {
       toast(`${selectedCard.name} cast`);
       selectedCard = null;
       selectedMode = 'select';
@@ -575,29 +602,69 @@ function drawExtras() {
   c.save();
   applyArenaTransform(c, game.board.width, game.board.height);
   if (deploymentPreview && selectedCard) {
-    const color = deploymentPreview.valid ? '#78f0ac' : '#ff6978';
-    const radius = game.collisionRadiusForStats(game.stats[selectedCard.troopId]);
+    const stats = game.stats[selectedCard.troopId];
+    const color = deploymentPreview.valid ? '#55aaff' : '#ff4d64';
+    const size = stats?.size ?? 1;
     const positions = deploymentPreview.positions.length
       ? deploymentPreview.positions
-      : [{ x: hover.x, y: hover.y, radius }];
-    c.save();
-    c.globalAlpha = 0.68;
-    c.fillStyle = deploymentPreview.valid ? '#55e1dd35' : '#ff697835';
-    c.strokeStyle = color;
-    c.lineWidth = 2;
-    c.setLineDash(deploymentPreview.valid ? [] : [5, 4]);
+      : [{ x: aimPoint.x, y: aimPoint.y }];
+    const icon = UNIT_ICON_IMAGES[selectedCard.troopId];
+    const arenaScale = arenaTransformScale(canvas.width, canvas.height);
     for (const position of positions) {
-      const unitRadius = position.radius || radius;
+      const unitRadius = RADIUS_PER_SIZE;
+      c.save();
+      c.translate(position.x, position.y);
+      c.scale(1 / arenaScale.x, 1 / arenaScale.y);
+      c.scale(size, size);
+      c.globalAlpha = 0.96;
+      c.shadowColor = color;
+      c.shadowBlur = 12;
+      c.fillStyle = '#10141beF';
+      c.strokeStyle = color;
+      c.lineWidth = 2.5 / size;
+      c.setLineDash(deploymentPreview.valid ? [] : [5 / size, 3 / size]);
       c.beginPath();
-      c.arc(position.x, position.y, unitRadius, 0, Math.PI * 2);
+      if (stats?.isBuilding) c.rect(-unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
+      else c.arc(0, 0, unitRadius, 0, Math.PI * 2);
       c.fill();
+      c.shadowBlur = 0;
+      if (icon?.complete && icon.naturalWidth > 0) {
+        c.save();
+        c.beginPath();
+        if (stats?.isBuilding) c.rect(-unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
+        else c.arc(0, 0, unitRadius, 0, Math.PI * 2);
+        c.clip();
+        c.drawImage(icon, -unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
+        c.restore();
+      } else {
+        c.fillStyle = color;
+        c.font = '900 15px Segoe UI';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(stats?.icon || stats?.name?.[0] || '?', 0, 0);
+      }
+      c.strokeStyle = color;
+      c.beginPath();
+      if (stats?.isBuilding) c.rect(-unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
+      else c.arc(0, 0, unitRadius, 0, Math.PI * 2);
       c.stroke();
-      c.beginPath();
-      c.arc(position.x, position.y, 3, 0, Math.PI * 2);
-      c.fillStyle = color;
-      c.fill();
-      c.fillStyle = deploymentPreview.valid ? '#55e1dd35' : '#ff697835';
+      c.setLineDash([]);
+      c.restore();
     }
+  }
+  const targetingAbility = selectedMode === 'ability' && selectedCard
+    ? game.abilities[selectedCard.abilityId]
+    : null;
+  if ((selectedMode === 'deploy' && selectedCard || targetingAbility && ['area', 'direction'].includes(targetingAbility.targeting)) &&
+    Math.hypot(aimPoint.x - hover.x, aimPoint.y - hover.y) > 0.5) {
+    c.save();
+    c.strokeStyle = '#f4f7ff99';
+    c.lineWidth = 1.5;
+    c.setLineDash([4, 4]);
+    c.beginPath();
+    c.moveTo(hover.x, hover.y);
+    c.lineTo(aimPoint.x, aimPoint.y);
+    c.stroke();
     c.restore();
   }
   if (activeTroop && activeTroop.hp > 0 && !activeTroop.burrowed) {
@@ -1080,7 +1147,7 @@ function drawExtras() {
       c.lineWidth = 2;
       c.setLineDash([8, 6]);
       c.beginPath();
-      c.arc(hover.x, hover.y, ability.radius || (ability.burrowTurns ? 22 : ability.summonBuilding ? 26 : 0), 0, Math.PI * 2);
+      c.arc(aimPoint.x, aimPoint.y, ability.radius || (ability.burrowTurns ? 22 : ability.summonBuilding ? 26 : 0), 0, Math.PI * 2);
       c.fill();
       c.stroke();
       if (ability.castRange) {
@@ -1119,7 +1186,7 @@ function drawExtras() {
       c.save();
       c.strokeStyle = '#c0afffbb';
       if (ability.arcAngle) {
-        const center = Math.atan2(hover.y - activeTroop.y, hover.x - activeTroop.x);
+        const center = Math.atan2(aimPoint.y - activeTroop.y, aimPoint.x - activeTroop.x);
         const halfArc = ability.arcAngle * Math.PI / 360;
         c.fillStyle = '#c0afff22';
         c.beginPath();
@@ -1131,8 +1198,8 @@ function drawExtras() {
       } else {
         c.lineWidth = (ability.lineWidth || 24) * 2;
         c.lineCap = 'round';
-        const dx = hover.x - activeTroop.x;
-        const dy = hover.y - activeTroop.y;
+        const dx = aimPoint.x - activeTroop.x;
+        const dy = aimPoint.y - activeTroop.y;
         const distance = Math.hypot(dx, dy);
         const maxDistance = ability.range + activeTroop.collisionRadius;
         const scale = ability.range && distance > maxDistance ? maxDistance / distance : 1;
@@ -1142,7 +1209,7 @@ function drawExtras() {
         c.stroke();
       }
       c.restore();
-      const targets = game.directionalAbilityTargets(ability, activeTroop, hover.x, hover.y);
+      const targets = game.directionalAbilityTargets(ability, activeTroop, aimPoint.x, aimPoint.y);
       for (const target of targets) {
         c.save();
         c.strokeStyle = '#70f0a8';
@@ -1248,7 +1315,7 @@ function renderUI() {
   updateNeutralHud();
   draftPanel.update(game);
   bottom.render(game, selectCard, activeTroop, showCardInfo, selectedRedraw);
-  updateDeploymentPreview();
+  updateTargetingPreview();
   renderer.draw(game, hover, selectedMode, selectedCard);
   drawExtras();
   showTroopInspector();
@@ -1385,6 +1452,7 @@ let lastDragonInspectorUpdate = 0;
 function loop(timestamp = performance.now()) {
   const dt = Math.max(0, Math.min((timestamp - lastTime) / 1000, 0.1));
   lastTime = timestamp;
+  updateTargetingPreview(timestamp);
 
   const isMovingNow = game.isMoving();
   game.update(dt);

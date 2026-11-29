@@ -4,6 +4,7 @@ export const HERO_STATS = {
   criticalChance: 0,
   criticalDamage: 0,
   tenacity: 0,
+  precision: 1,
   aggro: 1, preferredTargetTag: 'any', buildingDamageModifier: 1,
   size: 2,
   droneStats: {
@@ -101,6 +102,7 @@ export const ABILITIES = [
     darkCost: 400,
     apCost: 0,
     targeting: 'area',
+    precision: 1,
     castRange: 108.8,
     summonBuilding: 'ranged',
     buildingHealthScaling: { hp: 0.885 },
@@ -118,6 +120,7 @@ export const ABILITIES = [
     darkCost: 500,
     apCost: 0,
     targeting: 'area',
+    precision: 1,
     castRange: 108.8,
     summonBuilding: 'melee',
     buildingHealthScaling: { hp: 0.885 },

@@ -4,6 +4,7 @@ export const HERO_STATS = {
   criticalChance: 0,
   criticalDamage: 0,
   tenacity: 0,
+  precision: 1,
   aggro: 0.8, preferredTargetTag: 'any', buildingDamageModifier: 1,
   size: 0.7,
   cloneSize: 0.5,

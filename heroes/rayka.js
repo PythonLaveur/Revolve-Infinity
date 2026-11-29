@@ -107,9 +107,7 @@ export function onZoneHit(game, rayka, zone, target, healthDamage) {
     (effect) => effect.type === 'rayka-aegis' && effect.remainingTurns > 0,
   );
   if (!aegis) return;
-  const before = rayka.hp;
-  rayka.hp = Math.min(rayka.maxHp, rayka.hp + healthDamage * aegis.healMultiplier);
-  game.history.healing(rayka, rayka, rayka.hp - before);
+  game.applyHealing(rayka, healthDamage * aegis.healMultiplier, rayka);
   rayka.energy += aegis.energyPerHit;
   rayka.energyGeneratedThisTurn = true;
 }
