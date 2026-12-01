@@ -3,7 +3,10 @@ import { applyResistance, scaleDamage } from '../units/damage.js';
 
 export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem extends Base {
   tickZones() {
-    for (const zone of [...this.board.zones]) {
+    // Iterate the live list: zone hooks may create chained zones while this
+    // pass is resolving. Those zones must resolve their first tick now too.
+    for (let zoneIndex = 0; zoneIndex < this.board.zones.length; zoneIndex++) {
+      const zone = this.board.zones[zoneIndex];
       const ability = this.abilities[zone.abilityId];
       if (zone.effects?.length) {
         const dragonTarget = this.neutralDragonTargetFor(zone.team);
@@ -12,6 +15,7 @@ export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem e
           if (
             target.hp <= 0 ||
             target.burrowed ||
+            target.isUntargetable ||
             Math.hypot(target.x - zone.x, target.y - zone.y) > zone.radius + collisionRadiusOf(target)
           )
             continue;
@@ -42,6 +46,7 @@ export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem e
         if (
           target.hp <= 0 ||
           target.burrowed ||
+          target.isUntargetable ||
           target.team === zone.team ||
           Math.hypot(target.x - zone.x, target.y - zone.y) > zone.radius + collisionRadiusOf(target)
         )
@@ -89,17 +94,18 @@ export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem e
       strike.remainingTurns -= 1;
       if (strike.remainingTurns > 0) continue;
       const data = this.abilities[strike.abilityId];
+      const radius = strike.radius ?? data.radius;
       const targets = [...this.board.troops, ...this.board.turrets, ...this.board.towers];
       const dragonTarget = this.neutralDragonTargetFor(strike.team);
       if (dragonTarget) targets.push(dragonTarget);
       const alsoHitsAir = this.board.troops.some((unit) =>
         unit.team !== strike.team && unit.hp > 0 && unit.stats?.movementType === 'air' &&
-        Math.hypot(unit.x - strike.x, unit.y - strike.y) <= data.radius + unit.collisionRadius,
+        Math.hypot(unit.x - strike.x, unit.y - strike.y) <= radius + unit.collisionRadius,
       );
       for (const target of targets) {
-        if (target.hp <= 0 || target.burrowed || target.team === strike.team) continue;
+        if (target.hp <= 0 || target.burrowed || target.isUntargetable || target.team === strike.team) continue;
         const distance = Math.hypot(target.x - strike.x, target.y - strike.y);
-        if (distance > data.radius + collisionRadiusOf(target)) continue;
+        if (distance > radius + collisionRadiusOf(target)) continue;
         const atCenter = distance <= data.centerRadius;
         const raw = Math.round(
           ((data.damage || 0) + scaleDamage(strike.caster.effectiveScalingStats, data.scaling || {})) *
@@ -125,7 +131,7 @@ export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem e
         kind: data.impactEffect?.kind || 'strike',
         x: strike.x,
         y: strike.y,
-        radius: data.radius,
+        radius,
         innerRadius: data.centerRadius,
         duration: data.impactEffect?.duration || 2,
         remainingSeconds: data.impactEffect?.duration || 2,

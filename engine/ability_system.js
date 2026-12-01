@@ -141,6 +141,7 @@ export function cast(game, card, caster, x, y, target = null) {
         team: caster.team,
         x,
         y,
+        radius: data.radius * (caster.skillStatMultiplier?.('areaRadius') || 1),
         remainingTurns: data.delayTurns,
       });
     } else if (targeting === 'unit' && data.projectile) {
@@ -179,13 +180,14 @@ export function cast(game, card, caster, x, y, target = null) {
         progress: 0,
       });
     } else if (targeting === 'area' && data.createsZone) {
+      const radius = data.radius * (caster.skillStatMultiplier?.('areaRadius') || 1);
       game.board.zones.push({
         abilityId: data.id,
         caster,
         team: caster.team,
         x,
         y,
-        radius: data.radius,
+        radius,
         remainingTurns: data.duration,
       });
     } else if (targeting === 'area') {
@@ -203,6 +205,8 @@ export function cast(game, card, caster, x, y, target = null) {
 
 export function applyAbilityArea(game, data, caster, x, y) {
 
+    const radius = (data.radius || 0) * (caster.skillStatMultiplier?.('areaRadius') || 1);
+
     if (
       data.damage ||
       data.damageFraction ||
@@ -211,12 +215,13 @@ export function applyAbilityArea(game, data, caster, x, y) {
       data.damagePerTurnScaling ||
       data.scaling
     )
-      game.showDamageArea({ x, y, radius: data.radius || 0, team: caster.team });
+      game.showDamageArea({ x, y, radius, team: caster.team });
     const targets = game.board.troops.filter(
       (troop) =>
         !troop.burrowed &&
+        !troop.isUntargetable &&
         troop.team !== caster.team &&
-        Math.hypot(troop.x - x, troop.y - y) <= data.radius + collisionRadiusOf(troop),
+        Math.hypot(troop.x - x, troop.y - y) <= radius + collisionRadiusOf(troop),
     );
     // Delayed Skyfall Bomb remains troop-only until its turret interaction is designed.
     if (hasDirectAbilityDamage(data) && !data.delayedStrike) {
@@ -225,11 +230,11 @@ export function applyAbilityArea(game, data, caster, x, y) {
           (structure) =>
             structure.hp > 0 &&
             structure.team !== caster.team &&
-            Math.hypot(structure.x - x, structure.y - y) <= data.radius + collisionRadiusOf(structure),
+            Math.hypot(structure.x - x, structure.y - y) <= radius + collisionRadiusOf(structure),
         ),
       );
       const dragon = game.neutralDragonTargetFor(caster.team);
-      if (dragon && Math.hypot(dragon.x - x, dragon.y - y) <= data.radius + collisionRadiusOf(dragon))
+      if (dragon && Math.hypot(dragon.x - x, dragon.y - y) <= radius + collisionRadiusOf(dragon))
         targets.push(dragon);
     }
     const alsoHitsAir = targets.some((target) => target.stats?.movementType === 'air');

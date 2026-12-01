@@ -11,7 +11,7 @@ import { applyResistance, scaleDamage } from './units/damage.js';
 import { collisionRadiusOf, edgeDistanceBetween, RADIUS_PER_SIZE } from './units/stats.js';
 import { GAME_PARAMS } from './data/game_parameters.js';
 import { BASE_STATS, TURRET_STATS } from './data/stats/turrets.js';
-import { NEUTRAL_DRAGON_STATS } from './data/stats/neutral_dragon.js';
+import { NEUTRAL_DRAGON_STATS } from './data/jungle/monsters/dragon.js';
 import { RESOURCE_STATS } from './engine/player_resources.js';
 import { AcademyPanel } from './ui/academy.js';
 import { AimNoise } from './ui/aim_noise.js';
@@ -41,6 +41,7 @@ let selectedCard = null,
   activeTroop = null,
   activeStructure = null,
   activeNeutralDragon = null,
+  activeJungleCamp = null,
   activeDragonBuff = null,
   hover = { x: GAME_PARAMS.arena.width / 2, y: GAME_PARAMS.arena.height / 2 },
   deploymentPreview = null;
@@ -88,6 +89,123 @@ function escapeHtml(text) {
   const node = document.createElement('span');
   node.textContent = text;
   return node.innerHTML;
+}
+const EFFECT_ICONS = {
+  'jungle-buff': '✦',
+  'jungle-basic-slow': '❄',
+  'jungle-damage-delay': '◷',
+  'jungle-delayed-damage': '⌛',
+  'jungle-death-explosion': '☠',
+  'move-speed': '➤',
+  'attack-range': '⌖',
+  'sight-range': '◉',
+  'ac-generation': '⚡',
+  'magic-penetration': '✧',
+  'armor-penetration': '⚔',
+  defense: '⬟',
+  shield: '⛨',
+  'momentum-shield': '⛨',
+  stun: '✹',
+  confused: '?',
+  silence: '⊘',
+  bleed: '🩸',
+  fragile: '◇',
+  airborne: '↑',
+  'knock-up': '↑',
+  'knockup': '↑',
+  'protective-dome': '⬡',
+  'damage-reflect': '↗',
+};
+function effectDurationText(effect) {
+  if (Number.isFinite(effect.remainingSeconds)) return `${Math.max(0, effect.remainingSeconds).toFixed(1)}s`;
+  if (Number.isFinite(effect.remainingTurns)) return String(Math.max(0, Math.ceil(effect.remainingTurns)));
+  return 'P';
+}
+function effectDurationLabel(effect) {
+  if (Number.isFinite(effect.remainingSeconds)) return `${Math.max(0, effect.remainingSeconds).toFixed(1)} seconds`;
+  if (Number.isFinite(effect.remainingTurns)) {
+    const turns = Math.max(0, Math.ceil(effect.remainingTurns));
+    return `${turns} turn${turns === 1 ? '' : 's'}`;
+  }
+  return 'Permanent';
+}
+function effectTitle(effect) {
+  if (effect.displayLabel) return effect.displayLabel;
+  const labels = {
+    'jungle-delayed-damage': 'Borrowed damage',
+    'jungle-buff': 'Jungle reward',
+    'jungle-basic-slow': 'Basic attack slow',
+    'jungle-damage-delay': 'Borrowed time',
+    'jungle-death-explosion': 'Death explosion',
+    'move-speed': 'Movement speed',
+    'attack-range': 'Attack range',
+    'sight-range': 'Sight range',
+    'ac-generation': 'AC generation',
+    'magic-penetration': 'Magic penetration',
+    defense: 'Defense',
+    shield: 'Shield',
+    'momentum-shield': 'Momentum shield',
+    'damage-reflect': 'Damage reflection',
+    'protective-dome': 'Protective dome',
+  };
+  return labels[effect.type] || String(effect.type || effect.id || 'Effect').replaceAll('-', ' ');
+}
+function effectDetailLines(effect) {
+  const details = [];
+  const percent = (value) => `${Math.round(Number(value) * 100)}%`;
+  if (effect.type === 'jungle-damage-delay')
+    details.push(`Defers ${percent(effect.fraction)} of incoming damage over ${effect.duration} turns.`);
+  if (effect.type === 'jungle-basic-slow') details.push(`Basic attacks slow by ${percent(effect.amount)}.`);
+  if (effect.type === 'jungle-death-explosion')
+    details.push(`${percent(effect.damageFractionPerStack)} of maximum HP as true area damage per stack, within ${effect.radius} range.`);
+  if (effect.type === 'jungle-delayed-damage')
+    details.push(`${Number(effect.tickDamage || 0).toFixed(1)} true damage per turn; ${Math.max(0, effect.remainingTurns || 0)} ticks remain.`);
+  if (effect.type === 'move-speed') details.push(`Movement speed multiplier: ×${Number(effect.multiplier || 0).toFixed(2)}.`);
+  if (effect.type === 'attack-range') details.push(`Attack range multiplier: ×${Number(effect.multiplier || 0).toFixed(2)}.`);
+  if (effect.type === 'sight-range') details.push(`Sight range multiplier: ×${Number(effect.multiplier || 0).toFixed(2)}.`);
+  if (effect.type === 'ac-generation') details.push(`AC generation multiplier: ×${Number(effect.multiplier || 0).toFixed(2)}.`);
+  if (effect.type === 'defense') details.push(`Armor ${Number(effect.armor || 0) >= 0 ? '+' : ''}${effect.armor || 0}; magic resist ${Number(effect.magicResist || 0) >= 0 ? '+' : ''}${effect.magicResist || 0}.`);
+  if (effect.type === 'shield' || effect.type === 'momentum-shield') details.push(`${Math.ceil(effect.remainingAmount || 0)} shield HP remain.`);
+  if (effect.type === 'magic-penetration') details.push(`Magic penetration +${effect.amount || 0}%.`);
+  if (effect.type === 'jungle-buff' && effect.displayLabel) details.push(effect.displayLabel);
+  if (!details.length) {
+    const hiddenFields = new Set([
+      'id', 'type', 'displayLabel', 'icon', 'isJungleBuff', 'remainingTurns', 'remainingSeconds',
+      'sourceUnit', 'statModifiers', 'momentumX', 'momentumY', 'maxSpeedBonus', 'maxSpeedMomentum',
+    ]);
+    for (const [key, value] of Object.entries(effect)) {
+      if (hiddenFields.has(key) || key === 'stacks' || value === null || typeof value === 'object') continue;
+      if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
+        const label = key.replace(/([A-Z])/g, ' $1').replaceAll('-', ' ').toLowerCase();
+        details.push(`${label}: ${value}.`);
+      }
+    }
+  }
+  if (effect.stacks !== undefined) details.push(`Stacks: ${effect.stacks}${effect.maxStacks ? ` / ${effect.maxStacks}` : ''}.`);
+  if (Number.isFinite(effect.remainingSeconds)) details.push(`${Math.max(0, effect.remainingSeconds).toFixed(1)} seconds remain.`);
+  else if (Number.isFinite(effect.remainingTurns)) details.push(`${Math.max(0, effect.remainingTurns)} turn${effect.remainingTurns === 1 ? '' : 's'} remain.`);
+  else details.push('Permanent while this unit remains in the match.');
+  return [...new Set(details)];
+}
+function showEffectDetails(troop, selectedEffect) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'effect-detail-dialog';
+  const title = effectTitle(selectedEffect);
+  const lines = effectDetailLines(selectedEffect);
+  let delayedTable = '';
+  if (selectedEffect.type === 'jungle-damage-delay' || selectedEffect.type === 'jungle-delayed-damage') {
+    const entries = troop.effects.filter((effect) => effect.type === 'jungle-delayed-damage');
+    delayedTable = entries.length
+      ? `<table><thead><tr><th>Source</th><th>Stored damage</th><th>Damage / turn</th><th>Turns left</th></tr></thead><tbody>${entries.map((entry) => `<tr><td>${escapeHtml(entry.sourceUnit?.stats?.name || 'Unknown')}</td><td>${(entry.tickDamage * entry.remainingTurns).toFixed(1)}</td><td>${Number(entry.tickDamage || 0).toFixed(1)}</td><td>${Math.max(0, entry.remainingTurns || 0)}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="effect-empty">No delayed damage is currently stored.</p>';
+  }
+  dialog.innerHTML = `<form method="dialog" class="effect-detail-card"><button class="effect-detail-close" aria-label="Close">×</button><div class="effect-detail-heading"><span class="effect-detail-icon">${escapeHtml(selectedEffect.icon || EFFECT_ICONS[selectedEffect.type] || '✦')}</span><div><h2>${escapeHtml(title)}</h2><small>${escapeHtml(effectDurationLabel(selectedEffect))} · ${escapeHtml(selectedEffect.type || 'effect')}</small></div></div><ul>${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>${delayedTable}</form>`;
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.showModal();
 }
 const fieldPoint = (e) => {
   const r = canvas.getBoundingClientRect();
@@ -140,9 +258,14 @@ function structureAt(p) {
     (structure) => structure.hp > 0 && Math.hypot(structure.x - p.x, structure.y - p.y) <= structure.radius + 8,
   );
 }
+function jungleCampAt(p) {
+  return (game.jungleCamps || []).find((camp) =>
+    Math.hypot(camp.x - p.x, camp.y - p.y) <= camp.visualRadius,
+  ) || null;
+}
 
 function abilityTargetAt(p, ability, caster = activeTroop) {
-  let target = troopAt(p);
+  let target = troopAt(p) || game.jungleMonsterAt(p);
   if (!target && ability.targetTeam === 'enemy' &&
     (ability.damage || ability.damageFraction || ability.targetMaxHpFraction || (ability.scaling && ability.damageType))) {
     target = turretAt(p) || baseAt(p) || game.neutralDragonAt(p, caster.team);
@@ -159,7 +282,7 @@ function abilityTargetAt(p, ability, caster = activeTroop) {
 
 function showTroopInspector() {
   const el = $('troopInspector');
-  if (!activeTroop && !activeStructure && !activeNeutralDragon) {
+  if (!activeTroop && !activeStructure && !activeNeutralDragon && !activeJungleCamp) {
     el.classList.add('hidden');
     return;
   }
@@ -181,6 +304,30 @@ function showTroopInspector() {
     el.classList.remove('hidden');
     $('closeInspector').onclick = () => {
       activeNeutralDragon = null;
+      el.classList.add('hidden');
+      renderUI();
+    };
+    return;
+  }
+  if (activeJungleCamp) {
+    const camp = activeJungleCamp;
+    const monsters = camp.aliveMonsters;
+    const focus = [...new Set(monsters.map((monster) => monster.focus?.stats?.name).filter(Boolean))];
+    const state = camp.isSpawned
+      ? camp.isEnraged ? 'ENRAGED' : 'ACTIVE'
+      : camp.respawnScheduled
+        ? `RESPAWNS IN ${Math.max(0, camp.respawnAtTurn - game.turns.turnNumber)} TURNS`
+        : 'WAITING FOR SPAWN';
+    const composition = camp.archetype
+      ? `${camp.archetype.name} · ${monsters.length}/${camp.monsters.length} alive`
+      : 'Not spawned';
+    el.innerHTML = `<button class="inspector-close" id="closeInspector" aria-label="Close jungle camp panel">×</button>
+      <div class="inspector-heading"><strong>Jungle Camp ${camp.index + 1}</strong><span class="troop-state">${state}</span></div>
+      <div class="inspector-metrics"><span>SPECIES <b>${composition}</b></span><span>CAMP RANGE <b>${camp.radius}</b></span><span>VISUAL RADIUS <b>${camp.visualRadius}</b></span><span>AGGRO <b>${camp.isEnraged ? 'ACTIVE' : 'CALM'}</b></span></div>
+      <div class="inspector-abilities">FOCUS · ${focus.length ? focus.join(', ') : 'None'}</div>`;
+    el.classList.remove('hidden');
+    $('closeInspector').onclick = () => {
+      activeJungleCamp = null;
       el.classList.add('hidden');
       renderUI();
     };
@@ -208,40 +355,25 @@ function showTroopInspector() {
   }
   const s = activeTroop.stats;
   const attributes = activeTroop.effectiveAttributes;
+  const distanceLinkMarkup = activeTroop.camp?.archetype?.id === 'distance_entity'
+    ? (() => {
+      const reduction = activeTroop.camp.distanceEntityDamageReduction(activeTroop);
+      const partner = activeTroop.camp.aliveMonsters.find((monster) => monster !== activeTroop);
+      return `<span class="distance-link-metric">LINK REDUCTION <b>${Math.round(reduction * 100)}%</b>${partner ? ` · PARTNER ${escapeHtml(partner.stats.name)}` : ' · LINK BROKEN'}</span>`;
+    })()
+    : '';
   const academyProgress = game.stats[s.id] ? game.players[activeTroop.team].academyProgress(s.id) : null;
   const abilities = Object.values(game.abilities).filter((a) => a.troop === s.id);
   const abilityNames = abilities
     .map((a) => `${a.name} (${a.darkCost} AP / ${a.apCost} AC)`)
     .join('  •  ');
-  const effectNames = activeTroop.effects.map((effect) => {
-    const duration = effect.remainingSeconds !== undefined
-      ? `${effect.remainingSeconds.toFixed(1)}s`
-      : `${effect.remainingTurns} turn ends`;
-    const turns = duration;
-    if (effect.stacks !== undefined) return `${effect.displayLabel || 'Stacks'} ${effect.stacks}/${effect.maxStacks || '∞'} (${turns})`;
-    if (effect.displayLabel) return `${effect.displayLabel} (${turns})`;
-    if (effect.type === 'attack-range') return `Attack range ×${effect.multiplier} (${turns})`;
-    if (effect.type === 'defense') return `Defense +${effect.armor} / +${effect.magicResist} (${turns})`;
-    if (effect.type === 'ac-generation') return `AC generation ×${effect.multiplier} (${turns})`;
-    if (effect.type === 'shield') return `Shield ${effect.remainingAmount} HP (${turns})`;
-    if (effect.type === 'momentum-shield') {
-      const momentum = Math.hypot(effect.momentumX || 0, effect.momentumY || 0);
-      const speedBonus = Math.min(effect.maxSpeedBonus || 0.5, momentum / (effect.maxSpeedMomentum || 272) * (effect.maxSpeedBonus || 0.5));
-      return `Momentum Shield ${effect.remainingAmount} HP · ${Math.round(momentum)} momentum · +${Math.round(speedBonus * 100)}% move speed (${turns})`;
-    }
-    if (effect.type === 'fragile') return `Fragile (${turns})`;
-    if (effect.type === 'move-speed') return `Move speed ×${effect.multiplier} (${turns})`;
-    if (effect.type === 'damage-to-shield') return `Nearby enemy damage → ${Math.round(effect.multiplier * 100)}% shield (${turns})`;
-    if (effect.type === 'silence') return `Silenced (${turns})`;
-    if (effect.type === 'launch-next-hit') return `Next troop hit launches target (${turns})`;
-    if (effect.type === 'airborne') return `Airborne (${turns})`;
-    if (effect.type === 'magic-penetration') return `Magic penetration +${effect.amount}% (${turns})`;
-    if (effect.type === 'protective-dome') return `Dome ${Math.ceil(effect.remainingAmount)} / ${effect.radius} range (${turns})`;
-    if (effect.type === 'bleed') return `Bleed ${effect.intensity} raw damage per AC spend (${turns})`;
-    if (effect.type === 'damage-reflect') return `Reflect ${Math.round(effect.multiplier * 100)}% within ${effect.radius} (${turns})`;
-    if (effect.type === 'stun') return `Stunned (${turns})`;
-    return `${effect.id} (${turns})`;
-  }).join(' · ') || 'None';
+  const effectIcons = activeTroop.effects.length
+    ? activeTroop.effects.map((effect, index) => {
+      const icon = effect.icon || EFFECT_ICONS[effect.type] || '✦';
+      const title = `${effectTitle(effect)} · ${effectDurationLabel(effect)}`;
+      return `<button type="button" class="effect-status-icon ${effect.isJungleBuff ? 'jungle-buff-icon' : ''}" data-effect-index="${index}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"><span>${escapeHtml(icon)}</span><small>${escapeHtml(effectDurationText(effect))}</small></button>`;
+    }).join('')
+    : '<span class="effect-empty-inline">None</span>';
   const resourceDisplay = s.resourceLabel
     ? `<span>${s.resourceLabel.toUpperCase()} <b>${activeTroop.energy.toFixed(1)}${s.resourceMaximum ? `/${s.resourceMaximum}` : ''}</b></span>${s.resourceDecayGraceTurns !== undefined ? `<span>DECAY GRACE <b>${Math.max(0, s.resourceDecayGraceTurns - activeTroop.energyIdleTurns)} turns</b></span>` : ''}`
     : '';
@@ -267,18 +399,25 @@ function showTroopInspector() {
     : '';
   el.innerHTML = `<button class="inspector-close" id="closeInspector" aria-label="Close troop panel">×</button>
     <div class="inspector-heading"><strong>${s.name}</strong><span class="troop-state ${activeTroop.stunned ? 'stunned' : ''}">${activeTroop.burrowed ? 'UNDERGROUND' : activeTroop.stunned ? 'STUNNED' : 'ACTIVE'}</span><span class="troop-hp">HP <b>${activeTroop.hp}/${activeTroop.maxHp}</b></span></div>
-    <div class="inspector-metrics"><span>HP <b>${activeTroop.hp}/${activeTroop.maxHp}</b></span>${s.isBuilding ? '<span>TYPE <b>BUILDING</b></span><span>DECAY <b>Each turn</b></span>' : `<span>FORCE <b>${s.force}</b></span><span>ATTACK <b>${Math.round(attributes.atk)}</b></span><span>POWER <b>${Math.round(attributes.apt)}</b></span><span>ARMOR <b>${attributes.armor.toFixed(1)}</b></span><span>MAGIC RESIST <b>${attributes.magicResist.toFixed(1)}</b></span><span>CRIT CHANCE <b>${attributes.criticalChance.toFixed(1)}%</b></span><span>CRIT DAMAGE <b>${150 + attributes.criticalDamage}%</b></span><span>TENACITY <b>${attributes.tenacity.toFixed(1)}%</b></span><span>RANGE <b>${activeTroop.attackRange}</b></span><span>SIGHT <b>${activeTroop.sightRange}</b></span><span>${s.movementType === 'air' ? 'FLY MOVE' : 'MOVE'} <b>${Math.round(activeTroop.availableMovement)}/${Math.round(attributes.movement)}</b></span>${attributes.healthRegenPerTurn > 0 ? `<span>TEAM REGEN <b>${Math.round(attributes.healthRegenPerTurn * 100)}% MAX HP / TURN</b></span>` : ''}`}${s.flatArmorPen ? `<span>ARMOR PEN <b>${s.flatArmorPen}</b></span>` : ''}${resourceDisplay}<span>AC <b>${activeTroop.ac}</b></span></div>
+    <div class="inspector-metrics"><span>HP <b>${activeTroop.hp}/${activeTroop.maxHp}</b></span>${s.isNeutralMonster && activeTroop.camp ? `<span>CAMP RANGE <b>${activeTroop.camp.radius}</b></span><span>CAMP VISUAL RADIUS <b>${activeTroop.camp.visualRadius}</b></span>` : ''}${distanceLinkMarkup}${s.isBuilding ? '<span>TYPE <b>BUILDING</b></span><span>DECAY <b>Each turn</b></span>' : `<span>FORCE <b>${s.force}</b></span><span>ATTACK <b>${Math.round(attributes.atk)}</b></span><span>POWER <b>${Math.round(attributes.apt)}</b></span><span>ARMOR <b>${attributes.armor.toFixed(1)}</b></span><span>MAGIC RESIST <b>${attributes.magicResist.toFixed(1)}</b></span><span>CRIT CHANCE <b>${attributes.criticalChance.toFixed(1)}%</b></span><span>CRIT DAMAGE <b>${150 + attributes.criticalDamage}%</b></span><span>TENACITY <b>${attributes.tenacity.toFixed(1)}%</b></span><span>RANGE <b>${activeTroop.attackRange}</b></span><span>SIGHT <b>${activeTroop.sightRange}</b></span><span>${s.movementType === 'air' ? 'FLY MOVE' : 'MOVE'} <b>${Math.round(activeTroop.availableMovement)}/${Math.round(attributes.movement)}</b></span>${attributes.healthRegenPerTurn > 0 ? `<span>TEAM REGEN <b>${Math.round(attributes.healthRegenPerTurn * 100)}% MAX HP / TURN</b></span>` : ''}`}${s.flatArmorPen ? `<span>ARMOR PEN <b>${s.flatArmorPen}</b></span>` : ''}${resourceDisplay}<span>AC <b>${activeTroop.ac}</b></span></div>
     <div class="inspector-abilities">FOCUS · ${focusedName} &nbsp; · &nbsp; ABILITIES · ${abilityNames}</div>
-    <div class="inspector-effects">EFFECTS · ${effectNames} ${academyMarkup}</div>
+    <div class="inspector-effects"><span class="effects-label">EFFECTS</span><div class="effect-status-list">${effectIcons}</div>${academyMarkup}</div>
     ${actions}`;
   el.classList.remove('hidden');
   academyPanel.bindInlineInfo(el);
+  el.querySelectorAll('[data-effect-index]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const effect = activeTroop?.effects[Number(button.dataset.effectIndex)];
+      if (effect && activeTroop) showEffectDetails(activeTroop, effect);
+    });
+  });
   $('inspectorAcademy')?.addEventListener('click', () => academyPanel.open(game, s.id, { readOnly: true, team: activeTroop.team }));
   $('closeInspector').onclick = () => {
     el.classList.add('hidden');
     activeTroop = null;
     activeStructure = null;
     activeNeutralDragon = null;
+    activeJungleCamp = null;
     window.activeTroop = null;
     selectedMode = 'select';
     renderUI();
@@ -417,6 +556,7 @@ function basicAttack(target = null) {
   }
   const eligible = game.targetsFor(activeTroop);
   if (target?.isNeutralDragonTarget && !eligible.includes(target)) eligible.push(target);
+  if (target?.stats?.isNeutralMonster && !eligible.includes(target)) eligible.push(target);
   activeTroop.validateFocus(eligible);
   if (!activeTroop.focus) activeTroop.updateFocus(eligible);
   const resolvedTarget = target?.team !== undefined ? target : activeTroop.focus;
@@ -455,6 +595,7 @@ function endTurn() {
   activeTroop = null;
   activeStructure = null;
   activeNeutralDragon = null;
+  activeJungleCamp = null;
   window.activeTroop = null;
   selectedCard = null;
   selectedMode = 'select';
@@ -513,12 +654,13 @@ canvas.onclick = (e) => {
     if (moveSelected(p)) selectedMode = 'select';
   } else if (selectedMode === 'attack') {
     const troopTarget = troopAt(p);
+    const jungleTarget = !troopTarget && activeTroop ? game.jungleMonsterAt(p) : null;
     const neutralTarget = !troopTarget && activeTroop ? game.neutralDragonAt(p, activeTroop.team) : null;
     const target = troopTarget && (activeTroop?.stats.targetPreference === 'allies'
       ? troopTarget.team === activeTroop.team
       : troopTarget.team !== game.turns.currentTeam)
       ? troopTarget
-      : activeTroop?.stats.targetPreference === 'allies' ? null : neutralTarget || turretAt(p) || baseAt(p);
+      : activeTroop?.stats.targetPreference === 'allies' ? null : jungleTarget || neutralTarget || turretAt(p) || baseAt(p);
     if (target && basicAttack(target)) selectedMode = 'select';
     else if (!target) toast('Choose an enemy in attack range');
   } else {
@@ -528,6 +670,7 @@ canvas.onclick = (e) => {
         activeTroop = troop;
         activeStructure = null;
         activeNeutralDragon = null;
+        activeJungleCamp = null;
         window.activeTroop = troop;
         selectedMode = 'select';
         toast('Drones cannot be controlled');
@@ -539,6 +682,7 @@ canvas.onclick = (e) => {
         activeTroop = troop;
         activeStructure = null;
         activeNeutralDragon = null;
+        activeJungleCamp = null;
         window.activeTroop = troop;
         selectedMode = 'select';
         toast('Clones cannot be controlled');
@@ -549,31 +693,44 @@ canvas.onclick = (e) => {
       activeTroop = troop;
       activeStructure = null;
       activeNeutralDragon = null;
+      activeJungleCamp = null;
       window.activeTroop = troop;
       if (troop.team === game.turns.currentTeam) {
         activeTroop.validateFocus(game.targetsFor(activeTroop));
         if (!activeTroop.focus) activeTroop.updateFocus(game.targetsFor(activeTroop));
       }
     } else {
-      const structure = structureAt(p);
-      if (structure) {
-        if (activeTroop && activeTroop.team === game.turns.currentTeam && structure.team !== activeTroop.team) {
-          if (activeTroop.attackDistanceTo(structure) <= activeTroop.attackRange) activeTroop.focus = structure;
-          else toast('Structure is outside attack range');
-        }
-        activeStructure = structure;
+      const camp = jungleCampAt(p);
+      if (camp) {
+        activeJungleCamp = camp;
         activeTroop = null;
+        activeStructure = null;
         activeNeutralDragon = null;
         window.activeTroop = null;
         selectedMode = 'select';
       } else {
-        const dragonTarget = game.neutralDragonAt(p, game.turns.currentTeam);
-        if (dragonTarget) {
-          activeNeutralDragon = game.neutralDragon;
+        const structure = structureAt(p);
+        if (structure) {
+          if (activeTroop && activeTroop.team === game.turns.currentTeam && structure.team !== activeTroop.team) {
+            if (activeTroop.attackDistanceTo(structure) <= activeTroop.attackRange) activeTroop.focus = structure;
+            else toast('Structure is outside attack range');
+          }
+          activeStructure = structure;
           activeTroop = null;
-          activeStructure = null;
+          activeNeutralDragon = null;
+          activeJungleCamp = null;
           window.activeTroop = null;
           selectedMode = 'select';
+        } else {
+          const dragonTarget = game.neutralDragonAt(p, game.turns.currentTeam);
+          if (dragonTarget) {
+            activeNeutralDragon = game.neutralDragon;
+            activeTroop = null;
+            activeStructure = null;
+            activeJungleCamp = null;
+            window.activeTroop = null;
+            selectedMode = 'select';
+          }
         }
       }
     }
@@ -586,13 +743,14 @@ canvas.oncontextmenu = (e) => {
   if (game.isMoving() || game.winner !== null) return;
   const point = fieldPoint(e);
   const troopTarget = troopAt(point);
+  const jungleTarget = !troopTarget && activeTroop ? game.jungleMonsterAt(point) : null;
   const neutralTarget = !troopTarget && activeTroop ? game.neutralDragonAt(point, activeTroop.team) : null;
   const support = activeTroop?.stats.targetPreference === 'allies';
   const target = troopTarget && (support
     ? troopTarget.team === activeTroop?.team
     : troopTarget.team !== activeTroop?.team)
     ? troopTarget
-    : support ? null : neutralTarget || turretAt(point) || baseAt(point);
+    : support ? null : jungleTarget || neutralTarget || turretAt(point) || baseAt(point);
   if (target) basicAttack(target);
   else basicAttack();
 };
@@ -679,6 +837,28 @@ function drawExtras() {
     c.arc(activeTroop.x, activeTroop.y, activeTroop.attackRange + activeTroop.collisionRadius, 0, Math.PI * 2);
     c.stroke();
     c.setLineDash([]);
+    if (activeTroop.stats.isNeutralMonster && activeTroop.camp) {
+      c.save();
+      c.strokeStyle = '#e8c568aa';
+      c.lineWidth = 2;
+      c.setLineDash([6, 6]);
+      c.beginPath();
+      c.arc(activeTroop.camp.x, activeTroop.camp.y, activeTroop.camp.radius, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+    }
+  }
+  if (activeJungleCamp) {
+    c.save();
+    c.strokeStyle = '#e8c568dd';
+    c.lineWidth = 3;
+    c.setLineDash([10, 7]);
+    c.shadowColor = '#e8c568aa';
+    c.shadowBlur = 7;
+    c.beginPath();
+    c.arc(activeJungleCamp.x, activeJungleCamp.y, activeJungleCamp.radius, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
   }
   if (activeStructure && activeStructure.hp > 0) {
     c.save();
@@ -745,7 +925,7 @@ function drawExtras() {
     c.restore();
   }
   for (const troop of game.board.troops) {
-    if (troop.hp <= 0 || troop.burrowed || !troop.isMoving()) continue;
+    if (troop.stats.isNeutralMonster || troop.hp <= 0 || troop.burrowed || !troop.isMoving()) continue;
     c.save();
     c.strokeStyle = troop.team === 0 ? '#55e1dd99' : '#ff697899';
     c.lineWidth = 2;
@@ -766,7 +946,7 @@ function drawExtras() {
     c.restore();
   }
   for (const troop of game.board.troops) {
-    if (troop.hp <= 0 || troop.burrowed) continue;
+    if (troop.stats.isNeutralMonster || troop.hp <= 0 || troop.burrowed) continue;
     renderer.drawTroop(troop);
   }
   for (const troop of game.board.troops) {
@@ -1344,6 +1524,7 @@ const completeSurrender = () => {
   activeTroop = null;
   activeStructure = null;
   activeNeutralDragon = null;
+  activeJungleCamp = null;
   window.activeTroop = null;
   redrawMode = false;
   selectedRedraw = [];
@@ -1463,7 +1644,7 @@ function loop(timestamp = performance.now()) {
   } else canvas.style.transform = '';
   flushGameEvents();
   hud.update(game);
-  if (activeNeutralDragon && timestamp - lastDragonInspectorUpdate >= 200) {
+  if ((activeNeutralDragon || activeJungleCamp || activeTroop?.stats?.isNeutralMonster) && timestamp - lastDragonInspectorUpdate >= 200) {
     showTroopInspector();
     lastDragonInspectorUpdate = timestamp;
   }

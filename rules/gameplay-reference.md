@@ -20,7 +20,7 @@ Les structures ennemies créent une zone d’interdiction qui empêche le déplo
 
 Chaque joueur commence avec 1200 Elixir et 0 AP. Au début de son tour, il gagne 100 Elixir et 50 AP, chacun plafonné à 2000. L’Elixir sert au déploiement des héros ; les AP paient leurs capacités. Les compétences jouées reviennent au fond de leur deck après le tirage de remplacement. Le joueur peut défausser jusqu’à trois compétences de sa main pour 100 AP ou 100 Elixir ; chaque carte défaussée est remplacée par la prochaine de son deck.
 
-L’AC est la ressource d’action propre à chaque unité. Une attaque de base ou une capacité peut en coûter. Une unité peut effectuer plusieurs actions si elle dispose d’assez d’AC. L’AC est réinitialisé ou conservé selon sa cible focale et les règles de l’unité ; les bâtiments suivent leurs propres valeurs de génération.
+L’AC est la ressource d’action propre à chaque unité. Une attaque de base ou une capacité peut en coûter. Une unité peut effectuer plusieurs actions si elle dispose d’assez d’AC. L’AC est réinitialisé ou conservé selon sa cible focale et les règles de l’unité. Les héros, sbires, monstres de jungle et tourelles utilisent ce système ; les monstres neutres ne peuvent attaquer qu’à la fin du tour de l’équipe qu’ils ciblent. Le dragon neutre conserve son propre déclenchement en fin de tour.
 
 Une unité fraîchement déployée est étourdie jusqu’au prochain début de tour de son équipe. Pendant cet état, elle ne peut ni attaquer, ni lancer de capacité, ni se déplacer.
 
@@ -38,7 +38,7 @@ Les capacités peuvent viser soi-même, une unité, une zone ou une direction. L
 
 ## Déroulement d’un tour
 
-À la fin du tour, les attaques automatiques des unités actives se résolvent, puis les structures tirent et les zones, effets et frappes différées évoluent. Le joueur suivant reçoit ses ressources ; ses unités récupèrent leur mouvement et leur AC selon leurs règles, puis préparent leurs déplacements automatiques.
+À la fin du tour, les attaques automatiques disponibles des héros, sbires, monstres de jungle et structures de l’équipe active se résolvent ensemble, par AC restante après chaque attaque. Une tourelle ne tire donc qu’à la fin du tour de son équipe. Les zones, effets et frappes différées évoluent ensuite. Le joueur suivant reçoit ses ressources ; ses unités récupèrent leur mouvement et leur AC selon leurs règles, puis préparent leurs déplacements automatiques. Le dragon neutre garde sa résolution distincte en fin de tour.
 
 Les déplacements automatiques cherchent une route autour du terrain et des structures. Les unités ne sont pas des obstacles de navigation : elles sont déplacées par les collisions. Le déplacement de contact est involontaire et ne remplace pas le trajet en cours. Les effets de contrôle dur, tels que l’étourdissement, la projection ou le knockback, peuvent interrompre l’action ou le déplacement selon leur effet.
 

@@ -1,5 +1,5 @@
-import { GAME_PARAMS } from '../data/game_parameters.js';
-import { NeutralDragon } from './neutral_dragon.js';
+import { GAME_PARAMS } from '../../data/game_parameters.js';
+import { NeutralDragon } from './monsters/dragon.js';
 
 export const NeutralDragonSystem = (Base) => class NeutralDragonSystem extends Base {
   neutralDragonTargetFor(team) {
@@ -64,7 +64,17 @@ export const NeutralDragonSystem = (Base) => class NeutralDragonSystem extends B
     if (!this.neutralDragon?.alive) return;
     this.neutralDragon.selectFocus(0);
     this.neutralDragon.selectFocus(1);
+    for (const team of [0, 1]) {
+      if (this.neutralDragon.isEnragedAgainst(team) && !this.neutralDragon.focusByTeam[team])
+        this.neutralDragon.lastDamageTurnByTeam[team] = null;
+    }
     if (endingTeam === null) return;
+    for (const team of [0, 1]) {
+      const bar = this.neutralDragon.bars[team];
+      if (!this.neutralDragon.isEnragedAgainst(team) && bar.hp > 0) {
+        bar.hp = Math.min(bar.maxHp, bar.hp + bar.maxHp * GAME_PARAMS.neutralHealthRegenPerTurn);
+      }
+    }
     const targetTeam = 1 - endingTeam;
     if (this.neutralDragon.isEnragedAgainst(targetTeam)) this.neutralDragon.damageTeamAtIsland(targetTeam, this);
   }

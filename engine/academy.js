@@ -2,7 +2,7 @@ import { arcaneConduit } from './academy/upgrades/arcane_conduit.js';
 import { spellPiercer } from './academy/upgrades/spell_piercer.js';
 import { overchargeCore } from './academy/upgrades/overcharge_core.js';
 
-export const ACADEMY_LEVEL_COSTS = Object.freeze([100, 130, 160, 200]);
+export const ACADEMY_LEVEL_COSTS = Object.freeze([600, 780, 960, 1200]);
 export const ACADEMY_MAX_LEVEL = ACADEMY_LEVEL_COSTS.length + 1;
 export const ACADEMY_UPGRADES = Object.freeze([
   arcaneConduit,

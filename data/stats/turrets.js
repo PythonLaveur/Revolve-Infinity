@@ -13,6 +13,9 @@ export const BASE_STATS = {
   range: 224,
   inhibitionRangeMultiplier: 1.1,
   attackStyle: 'ranged',
+  attackCost: 15,
+  initialAC: 15,
+  acPerTurn: 15,
   damage: 18,
 };
 export const TURRET_STATS = {
@@ -27,6 +30,9 @@ export const TURRET_STATS = {
   range: 210,
   inhibitionRangeMultiplier: 1.2,
   attackStyle: 'ranged',
+  attackCost: 15,
+  initialAC: 15,
+  acPerTurn: 15,
   damage: 14.4,
 };
 const {

@@ -1,14 +1,74 @@
 import { UNIT_ICON_IMAGES } from '../data/unit_icons.js';
-import { NEUTRAL_DRAGON_STATS } from '../data/stats/neutral_dragon.js';
+import { NEUTRAL_DRAGON_STATS } from '../data/jungle/monsters/dragon.js';
 import { RADIUS_PER_SIZE } from '../units/stats.js';
 import { applyArenaTransform, arenaTransformScale } from './arena_coordinates.js';
+import { GAME_PARAMS } from '../data/game_parameters.js';
+import { JUNGLE_MONSTER_TYPES } from '../data/jungle/monsters/index.js';
+
+const spriteAlphaBounds = new WeakMap();
+
+function getSpriteAlphaBounds(image) {
+  if (spriteAlphaBounds.has(image)) return spriteAlphaBounds.get(image);
+
+  let bounds = { x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight };
+  try {
+    const scan = document.createElement('canvas');
+    scan.width = image.naturalWidth;
+    scan.height = image.naturalHeight;
+    const context = scan.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, scan.width, scan.height).data;
+    let minX = scan.width;
+    let minY = scan.height;
+    let maxX = -1;
+    let maxY = -1;
+    for (let y = 0; y < scan.height; y++) {
+      for (let x = 0; x < scan.width; x++) {
+        if (pixels[(y * scan.width + x) * 4 + 3] < 12) continue;
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+      }
+    }
+    if (maxX >= minX && maxY >= minY) {
+      bounds = { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
+    }
+  } catch {
+    // Keep the full image bounds if an asset cannot be inspected.
+  }
+  spriteAlphaBounds.set(image, bounds);
+  return bounds;
+}
 
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.arenaBackground = new Image();
-    this.arenaBackground.src = new URL('../data/game-icons/rec_legends_arena_1512x560_bridge_aligned.png', import.meta.url).href;
+    this.arenaBackground.src = new URL('../data/game-icons/arena-background-no-bridges-expanded.png', import.meta.url).href;
+    this.bridgeImages = new Map();
+    for (const bridge of GAME_PARAMS.arena.bridges) {
+      if (this.bridgeImages.has(bridge.sprite)) continue;
+      const image = new Image();
+      image.src = new URL(`../data/game-icons/${bridge.sprite}`, import.meta.url).href;
+      this.bridgeImages.set(bridge.sprite, image);
+    }
+    this.jungleCampImages = new Map();
+    for (let index = 1; index <= 4; index++) {
+      const image = new Image();
+      image.src = new URL(`../data/game-icons/jungle_sprites/jungle-camp${index}.png`, import.meta.url).href;
+      this.jungleCampImages.set(`jungle-camp${index}.png`, image);
+    }
+    this.jungleMonsterImages = new Map();
+    for (const monster of JUNGLE_MONSTER_TYPES) {
+      for (const sprite of monster.sprites || [monster.sprite]) {
+        if (!sprite || this.jungleMonsterImages.has(sprite)) continue;
+        const image = new Image();
+        image.src = new URL(`../data/game-icons/jungle_sprites/${sprite}`, import.meta.url).href;
+        this.jungleMonsterImages.set(sprite, image);
+      }
+    }
     this.centralLakeImage = new Image();
     this.centralLakeImage.src = new URL('../data/game-icons/central-vortex.png', import.meta.url).href;
     this.dragonIslandImage = new Image();
@@ -27,7 +87,8 @@ export class Renderer {
       h = this.canvas.height;
     c.clearRect(0, 0, w, h);
     if (this.arenaBackground.complete && this.arenaBackground.naturalWidth > 0) {
-      // Contain the full illustration without cropping its decorative border.
+      // Show the full illustration. The expanded asset now matches the arena
+      // aspect ratio, so this uniform scale neither crops nor distorts it.
       const scale = Math.min(w / this.arenaBackground.naturalWidth, h / this.arenaBackground.naturalHeight);
       const imageWidth = this.arenaBackground.naturalWidth * scale;
       const imageHeight = this.arenaBackground.naturalHeight * scale;
@@ -44,6 +105,8 @@ export class Renderer {
     }
     c.save();
     applyArenaTransform(c, game.board.width, game.board.height);
+    this.drawBridges(c, game.board.bridges);
+    this.drawJungle(c, game);
     this.drawCentralHazard(c, game.board.centralHazard);
     for (const patch of game.board.grassPatches) {
       c.fillStyle = patch.team === 0 ? '#70b85a45' : '#8dcc5545';
@@ -126,6 +189,184 @@ export class Renderer {
       c.restore();
     }
     c.restore();
+  }
+  drawBridges(c, bridges) {
+    for (const bridge of bridges) {
+      const image = this.bridgeImages.get(bridge.sprite);
+      if (!image?.complete || image.naturalWidth <= 0) continue;
+      const visualWidth = bridge.w * (bridge.visualWidthMultiplier || 1);
+      const crop = bridge.spriteCrop || { x: 0, y: 0, width: 1, height: 1 };
+      const sourceX = image.naturalWidth * crop.x;
+      const sourceY = image.naturalHeight * crop.y;
+      const sourceWidth = image.naturalWidth * crop.width;
+      const sourceHeight = image.naturalHeight * crop.height;
+      c.drawImage(
+        image,
+        sourceX, sourceY, sourceWidth, sourceHeight,
+        bridge.x + (bridge.w - visualWidth) / 2, bridge.y, visualWidth, bridge.h,
+      );
+    }
+  }
+  drawJungle(c, game) {
+    const scale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    for (const camp of game.jungleCamps || []) {
+      const image = this.jungleCampImages.get(camp.sprite);
+      if (image?.complete && image.naturalWidth > 0) {
+        const size = camp.visualRadius * 2;
+        const radius = camp.visualRadius;
+        c.save();
+        c.globalAlpha = camp.isSpawned ? 0.98 : 0.62;
+        c.shadowColor = '#10242a';
+        c.shadowBlur = 4;
+        c.fillStyle = '#101821';
+        c.beginPath();
+        c.arc(camp.x, camp.y, radius + 1, 0, Math.PI * 2);
+        c.fill();
+        c.shadowBlur = 0;
+        c.beginPath();
+        c.arc(camp.x, camp.y, radius, 0, Math.PI * 2);
+        c.clip();
+        c.filter = 'saturate(1.3) contrast(1.14) brightness(1.06)';
+        c.drawImage(image, camp.x - size / 2, camp.y - size / 2, size, size);
+        c.filter = 'none';
+        c.globalAlpha = camp.isSpawned ? 0.96 : 0.74;
+        c.strokeStyle = camp.isSpawned ? '#83e7d4' : '#78929b';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.arc(camp.x, camp.y, radius - 1, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      }
+      if (camp.archetype?.id === 'distance_entity') {
+        const [first, second] = camp.aliveMonsters;
+        if (first && second) {
+          const dx = second.x - first.x;
+          const dy = second.y - first.y;
+          const distance = Math.hypot(dx, dy);
+          const reduction = camp.distanceEntityDamageReduction(first);
+          const maxReduction = camp.archetype.link?.maxDamageReduction || 1;
+          const intensity = Math.max(0, Math.min(1, reduction / maxReduction));
+          if (distance > 0) {
+            const angle = Math.atan2(dy, dx);
+            c.save();
+            c.lineCap = 'round';
+            c.shadowColor = '#ff183b';
+            c.shadowBlur = 3 + intensity * 17;
+            c.strokeStyle = `rgba(111, 0, 20, ${0.72 + intensity * 0.28})`;
+            c.lineWidth = 5;
+            c.beginPath();
+            c.moveTo(first.x, first.y);
+            c.lineTo(second.x, second.y);
+            c.stroke();
+            c.shadowBlur = 2 + intensity * 12;
+            c.strokeStyle = `rgba(255, ${Math.round(80 - intensity * 45)}, ${Math.round(92 - intensity * 45)}, ${0.5 + intensity * 0.5})`;
+            c.lineWidth = 2;
+            c.beginPath();
+            c.moveTo(first.x, first.y);
+            c.lineTo(second.x, second.y);
+            c.stroke();
+            const linkCount = Math.max(2, Math.floor(distance / 16));
+            for (let index = 1; index < linkCount; index++) {
+              const along = index / linkCount;
+              const x = first.x + dx * along;
+              const y = first.y + dy * along;
+              c.save();
+              c.translate(x, y);
+              c.rotate(angle);
+              c.shadowBlur = 3 + intensity * 15;
+              c.strokeStyle = '#ff334d';
+              c.lineWidth = 2.2;
+              c.beginPath();
+              c.ellipse(0, 0, 5.5, 2.6, 0, 0, Math.PI * 2);
+              c.stroke();
+              c.restore();
+            }
+            c.restore();
+          }
+        }
+      }
+      for (const monster of camp.aliveMonsters) {
+        const monsterImage = this.jungleMonsterImages.get(monster.sprite || monster.monsterConfig.sprite);
+        c.save();
+        c.translate(monster.x, monster.y);
+        c.scale(1 / scale.x, 1 / scale.y);
+        c.globalAlpha = monster.isUntargetable ? 0.18 : 1;
+        const radius = Math.max(12, monster.collisionRadius * 1.15);
+        const hasSprite = monsterImage?.complete && monsterImage.naturalWidth > 0;
+        const bounds = hasSprite ? getSpriteAlphaBounds(monsterImage) : null;
+        const zoom = 1.35;
+        const cropSize = bounds ? Math.max(bounds.width, bounds.height) / zoom : 0;
+        const centerX = bounds ? bounds.x + bounds.width / 2 : 0;
+        const centerY = bounds ? bounds.y + bounds.height / 2 : 0;
+        const cropX = bounds
+          ? Math.max(0, Math.min(monsterImage.naturalWidth - cropSize, centerX - cropSize / 2))
+          : 0;
+        const cropY = bounds
+          ? Math.max(0, Math.min(monsterImage.naturalHeight - cropSize, centerY - cropSize / 2))
+          : 0;
+        const spriteScale = bounds ? radius * 2 / cropSize : 0;
+        c.fillStyle = '#070c13f0';
+        c.shadowColor = '#36d9c477';
+        c.shadowBlur = monster.isUntargetable ? 0 : 3;
+        c.beginPath();
+        c.arc(0, 0, radius + 2, 0, Math.PI * 2);
+        c.fill();
+        if (hasSprite) {
+          c.filter = 'saturate(1.4) contrast(1.18) brightness(1.08)';
+          // Fill the circular body with a zoomed crop centered on the opaque
+          // part of the art, then let transparent appendages extend beyond it.
+          c.save();
+          c.beginPath();
+          c.arc(0, 0, radius, 0, Math.PI * 2);
+          c.clip();
+          c.drawImage(monsterImage, cropX, cropY, cropSize, cropSize, -radius, -radius, radius * 2, radius * 2);
+          c.restore();
+
+          const spriteWidth = monsterImage.naturalWidth * spriteScale;
+          const spriteHeight = monsterImage.naturalHeight * spriteScale;
+          const spriteX = -centerX * spriteScale;
+          const spriteY = -centerY * spriteScale;
+          const clipExtent = Math.max(spriteWidth, spriteHeight, radius * 2) + radius * 2;
+          c.save();
+          c.beginPath();
+          c.rect(-clipExtent, -clipExtent, clipExtent * 2, clipExtent * 2);
+          c.arc(0, 0, radius, 0, Math.PI * 2, true);
+          c.clip('evenodd');
+          c.drawImage(monsterImage, spriteX, spriteY, spriteWidth, spriteHeight);
+          c.restore();
+          c.filter = 'none';
+        } else {
+          c.fillStyle = '#c99a53';
+          c.beginPath();
+          c.arc(0, 0, radius, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.globalAlpha = 1;
+        c.strokeStyle = monster.isUntargetable ? '#bcbcbcaa' : '#82f5e1';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.arc(0, 0, radius, 0, Math.PI * 2);
+        c.stroke();
+        if (monster.isUntargetable) {
+          c.fillStyle = '#e6e9ef';
+          c.font = 'bold 10px Segoe UI';
+          c.textAlign = 'center';
+          c.fillText('HIDDEN', 0, radius + 13);
+        }
+        const barWidth = Math.max(28, radius * 1.5);
+        this.drawHealthBar(monster, -barWidth / 2, -radius - 10, barWidth, 4, '#e8c568');
+        c.restore();
+      }
+      const storage = camp.archetype?.apStorage && camp.apStored > 0;
+      if (storage && camp.isSpawned) {
+        c.fillStyle = '#161a21dd';
+        c.fillRect(camp.x - 26, camp.y + camp.radius * 0.58, 52, 16);
+        c.fillStyle = '#f0d477';
+        c.font = 'bold 10px Segoe UI';
+        c.textAlign = 'center';
+        c.fillText(`${Math.floor(camp.apStored)} / 300 AP`, camp.x, camp.y + camp.radius * 0.58 + 11);
+      }
+    }
   }
   drawTower(t) {
     if (t.hp <= 0) return;
@@ -336,6 +577,36 @@ export class Renderer {
     const gap = 4 * Math.sqrt(t.size);
     const barY = -bodyRadius - gap / t.size - barHeight;
     this.drawHealthBar(t, -barWidth / 2, barY, barWidth, barHeight, color);
+    const jungleBuffs = t.effects.filter((effect) => effect.isJungleBuff);
+    if (jungleBuffs.length) {
+      c.save();
+      c.scale(1 / t.size, 1 / t.size);
+      const iconY = barY - 13;
+      const visibleBuffs = jungleBuffs.slice(0, 6);
+      visibleBuffs.forEach((effect, index) => {
+        const x = (index - (visibleBuffs.length - 1) / 2) * 17;
+        c.fillStyle = '#111923eF';
+        c.strokeStyle = '#ffd88a';
+        c.lineWidth = 1.4;
+        c.beginPath();
+        c.arc(x, iconY, 7, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#fff3d4';
+        c.font = 'bold 9px Segoe UI';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(effect.icon || '✦', x, iconY + 0.5);
+        const duration = effect.remainingTurns === undefined ? '∞' : `${Math.max(0, effect.remainingTurns)}t`;
+        c.font = 'bold 7px Segoe UI';
+        c.lineWidth = 2;
+        c.strokeStyle = '#111923';
+        c.strokeText(duration, x + 5, iconY + 6);
+        c.fillStyle = '#fff';
+        c.fillText(duration, x + 5, iconY + 6);
+      });
+      c.restore();
+    }
     c.restore();
   }
   drawHealthBar(target, x, y, width, height, color) {
@@ -398,11 +669,37 @@ export class Renderer {
       c.save();
       c.shadowColor = variant.waveColor;
       c.shadowBlur = 20;
-      const aspect = image.naturalWidth / image.naturalHeight;
-      const spriteScale = 1.7;
-      const imageWidth = aspect >= 1 ? radius * 2 * spriteScale : radius * 2 * spriteScale * aspect;
-      const imageHeight = aspect >= 1 ? radius * 2 * spriteScale / aspect : radius * 2 * spriteScale;
-      c.drawImage(image, -imageWidth / 2, -imageHeight / 2, imageWidth, imageHeight);
+      c.filter = 'saturate(1.35) contrast(1.15) brightness(1.08)';
+      const bounds = getSpriteAlphaBounds(image);
+      const zoom = 1.35;
+      const cropSize = Math.max(bounds.width, bounds.height) / zoom;
+      const centerX = bounds.x + bounds.width / 2;
+      const centerY = bounds.y + bounds.height / 2;
+      const cropX = Math.max(0, Math.min(image.naturalWidth - cropSize, centerX - cropSize / 2));
+      const cropY = Math.max(0, Math.min(image.naturalHeight - cropSize, centerY - cropSize / 2));
+      const spriteScale = radius * 2 / cropSize;
+
+      // Use a zoomed central crop as the circular body, then expose the
+      // transparent wings, tail, and other silhouette details beyond it.
+      c.save();
+      c.beginPath();
+      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.clip();
+      c.drawImage(image, cropX, cropY, cropSize, cropSize, -radius, -radius, radius * 2, radius * 2);
+      c.restore();
+
+      const imageWidth = image.naturalWidth * spriteScale;
+      const imageHeight = image.naturalHeight * spriteScale;
+      const imageX = -centerX * spriteScale;
+      const imageY = -centerY * spriteScale;
+      const clipExtent = Math.max(imageWidth, imageHeight, radius * 2) + radius * 2;
+      c.save();
+      c.beginPath();
+      c.rect(-clipExtent, -clipExtent, clipExtent * 2, clipExtent * 2);
+      c.arc(0, 0, radius, 0, Math.PI * 2, true);
+      c.clip('evenodd');
+      c.drawImage(image, imageX, imageY, imageWidth, imageHeight);
+      c.restore();
       c.restore();
     } else {
       c.fillStyle = '#b87743';

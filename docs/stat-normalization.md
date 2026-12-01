@@ -54,6 +54,8 @@ Basic attack costs are set from the unmitigated damage of one basic attack again
 
 Physical attacks use ATK as the DPS stat; magical attacks use APT, even when the profile's damage happens to scale from the other attribute. This keeps the example `40 damage / 25 ATK * 10 = 16 AC` consistent. For Rayka, the raw damage across the base two-turn storm is counted as one attack. Kaguya's basic action heals rather than damages, so its cost remains a separate healing balance value. Splash and resistance do not change the per-target AC calculation.
 
+Minion and jungle-monster basic attacks use that ratio directly as their primary stat scaling: `scaling = attackCost / 10`. Their stat sheets store the source attribute explicitly as `atk` or `apt`, matching the attribute named by `basicAttack.scaling`; for example, an attack costing 14 AC uses 1.4 ATK or APT scaling against that attribute's value. Special summons that do not make a basic attack, such as Reby's zero-AC kamikaze drones, keep their dedicated effect damage.
+
 | Hero | Raw damage per attack used | DPS stat | AC cost |
 | --- | ---: | ---: | ---: |
 | Alchemist | 13 | ATK 16 | 8 |
@@ -78,3 +80,5 @@ Physical attacks use ATK as the DPS stat; magical attacks use APT, even when the
 Inner and outer turrets use 30 armor and 30 magic resistance. The king tower uses 40 / 40. Their CR level 9 references are 2,534 HP / 90 damage per shot for a Princess Tower and 4,008 HP / 90 damage per shot for the King Tower. Converted damage is divided by 5: King 18, inner/outer 14.4 (80%).
 
 Arena towers do not receive the tank, squishy-DPS, resistance, or specialist HP bonuses. Their raw HP is set directly from the CR reference after the 1:5 scale conversion and the requested cut: King `4,008 / 5 * 0.90 = 721` HP; inner/outer `2,534 / 5 * 0.70 = 355` HP. Their resistances still mitigate incoming damage normally, but do not alter this HP calculation. Ranges and inhibition multipliers are unchanged.
+
+Turrets and the king tower use the common AC attack schedule: 15 AC per shot, 15 starting AC, and 15 AC generation per focused turn. They fire at the end of their owner's turn and share attack ordering by post-attack AC with heroes and minions. Jungle monsters use their stat-sheet `attackCost`, `initialAC`, and `acPerTurn` values instead of a separate attack cooldown. The elemental dragon retains its dedicated turn-end attack system.

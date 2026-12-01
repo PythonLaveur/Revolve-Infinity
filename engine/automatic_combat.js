@@ -1,4 +1,4 @@
-import { NEUTRAL_DRAGON_STATS } from '../data/stats/neutral_dragon.js';
+import { NEUTRAL_DRAGON_STATS } from '../data/jungle/monsters/dragon.js';
 
 export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem extends Base {
   restoreDragonWaterBuff(player) {
@@ -35,25 +35,45 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
   }
   autoAttack(player) {
     const attacks = [];
-    const unitOrder = new Map(player.units.map((unit, index) => [unit, index]));
+    const structures = [...this.board.turrets, ...this.board.towers].filter((structure) => structure.team === player.team);
+    const jungleMonsters = this.jungleStarted
+      ? this.jungleCamps.flatMap((camp) => camp.isEnraged ? camp.aliveMonsters : [])
+      : [];
+    const attackers = [...player.units, ...structures, ...jungleMonsters];
+    const unitOrder = new Map(attackers.map((unit, index) => [unit, index]));
+    const targetFor = (attacker) => {
+      if (attacker.isArenaStructure) return this.turretAttackTarget(attacker);
+      if (attacker.stats.isNeutralMonster)
+        return attacker.camp?.attackTargetForTeam(attacker, player.team) || null;
+
+      const enemies = this.targetsFor(attacker);
+      attacker.validateFocus(enemies);
+      if (!attacker.focus || attacker.attackDistanceTo(attacker.focus) > attacker.attackRange)
+        attacker.updateFocus(enemies);
+      const eligible = attacker.eligibleTargets(enemies);
+      return attacker.focus && eligible.includes(attacker.focus) &&
+        attacker.attackDistanceTo(attacker.focus) <= attacker.attackRange
+        ? attacker.focus
+        : null;
+    };
     while (true) {
-      // Resolve one attack per unit per pass. Rank by AC that would remain
-      // after that attack, then begin another pass for units with AC left.
+      // Resolve one attack per actor per pass. Heroes, minions, neutral
+      // monsters, and arena structures share the same AC ordering.
       const candidates = [];
-      for (const troop of player.units) {
-        if (troop.hp <= 0 || troop.stunned || troop.burrowed || troop.stats.isBuilding || troop.isDrone) continue;
-        if (troop.ac < troop.stats.attackCost) continue;
-        const enemies = this.targetsFor(troop);
-        troop.validateFocus(enemies);
-        if (!troop.focus || troop.attackDistanceTo(troop.focus) > troop.attackRange)
-          troop.updateFocus(enemies);
-        const eligible = troop.eligibleTargets(enemies);
-        if (!troop.focus || !eligible.includes(troop.focus) ||
-          troop.attackDistanceTo(troop.focus) > troop.attackRange) continue;
+      for (const attacker of attackers) {
+        const attackCost = attacker.isArenaStructure ? attacker.attackCost : attacker.stats.attackCost;
+        const disabled = attacker.stunned || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
+        if (attacker.hp <= 0 || disabled || attacker.burrowed ||
+          (attacker.stats?.isBuilding && !attacker.stats.isNeutralMonster) || attacker.isDrone ||
+          attacker.ac < attackCost) continue;
+        const target = targetFor(attacker);
+        if (!target) continue;
         candidates.push({
-          troop,
-          remainingAfterAttack: troop.ac - troop.stats.attackCost,
-          order: unitOrder.get(troop),
+          attacker,
+          target,
+          attackCost,
+          remainingAfterAttack: attacker.ac - attackCost,
+          order: unitOrder.get(attacker),
         });
       }
       if (!candidates.length) break;
@@ -62,25 +82,32 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
       );
 
       let attacksThisPass = 0;
-      for (const { troop } of candidates) {
-        if (troop.hp <= 0 || troop.stunned || troop.burrowed || troop.ac < troop.stats.attackCost) continue;
-        const enemies = this.targetsFor(troop);
-        troop.validateFocus(enemies);
-        const eligible = troop.eligibleTargets(enemies);
-        if (!troop.focus || !eligible.includes(troop.focus) ||
-          troop.attackDistanceTo(troop.focus) > troop.attackRange)
-          troop.focus = troop.selectTarget(enemies, { maxRange: troop.attackRange });
-        if (!troop.focus || troop.attackDistanceTo(troop.focus) > troop.attackRange) continue;
-
-        const target = troop.focus;
+      for (const { attacker } of candidates) {
+        const target = targetFor(attacker);
+        const attackCost = attacker.isArenaStructure ? attacker.attackCost : attacker.stats.attackCost;
+        const disabled = attacker.stunned || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
+        if (attacker.hp <= 0 || disabled || attacker.burrowed || attacker.ac < attackCost || !target) continue;
+        const isMonster = Boolean(attacker.stats?.isNeutralMonster);
+        const isStructure = Boolean(attacker.isArenaStructure);
+        const troop = attacker;
         const targetName = target.stats
           ? target.stats.name
           : target.layer
             ? `${target.layer} turret`
             : 'base';
-        const result = this.attack(troop, target);
+        const result = isStructure
+          ? this.attackTurret(attacker, target)
+          : isMonster
+            ? attacker.camp?.attack(attacker, target)
+            : this.attack(troop, target);
         if (result === false) continue;
         attacksThisPass += 1;
+        if (isStructure) {
+          const structureName = attacker.type === 'base' ? 'king tower' : `${attacker.layer} turret`;
+          this.addEvent(`${this.teamName(player.team)} ${structureName} fired at ${targetName}.`, player.team);
+          continue;
+        }
+        if (isMonster) continue;
         const heroMessage = this.applyHeroHook(troop, 'attackLog', targetName, result);
         if (heroMessage) {
           attacks.push(heroMessage);

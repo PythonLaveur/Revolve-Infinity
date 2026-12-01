@@ -3,53 +3,71 @@ import { applyResistance, scaleDamage } from '../units/damage.js';
 import { aggroAdjustedDistance } from '../units/troop.js';
 
 export const CombatSystem = (Base) => class CombatSystem extends Base {
-  fireTurrets() {
-    const structures = [...this.board.turrets, ...this.board.towers];
-    for (const turret of structures) {
-      if (turret.hp <= 0) continue;
-      if (
-        turret.focus &&
-        (!this.board.troops.includes(turret.focus) ||
-          turret.focus.burrowed ||
-          turret.focus.hp <= 0 ||
-          edgeDistanceBetween(turret, turret.focus) > turret.range)
-      )
-        turret.focus = null;
-      if (!turret.focus) {
-        const targets = this.board.troops
-          .filter(
-            (t) =>
-              t.team !== turret.team &&
-              t.hp > 0 &&
-              !t.burrowed &&
-              !this.isOnBridge(t.x, t.y) &&
-            edgeDistanceBetween(turret, t) <= turret.range,
-          )
-          .sort(
-            (a, b) =>
-              aggroAdjustedDistance(turret, a) - aggroAdjustedDistance(turret, b),
-          );
-        turret.focus = targets[0] || null;
+  turretAttackRange(turret) {
+    return turret.effects
+      .filter((effect) => effect.type === 'attack-range')
+      .reduce((range, effect) => range * effect.multiplier, turret.range);
+  }
+  turretAttackTarget(turret) {
+    const range = this.turretAttackRange(turret);
+    const canTarget = (target) => this.board.troops.includes(target) &&
+      target.team !== turret.team && !target.stats?.isNeutralMonster && target.hp > 0 &&
+      !target.burrowed && !target.isUntargetable && !this.isOnBridge(target.x, target.y) &&
+      edgeDistanceBetween(turret, target) <= range;
+    if (turret.focus && !canTarget(turret.focus)) turret.focus = null;
+    if (!turret.focus) {
+      turret.focus = this.board.troops
+        .filter(canTarget)
+        .sort((a, b) => aggroAdjustedDistance(turret, a) - aggroAdjustedDistance(turret, b))[0] || null;
+    }
+    return turret.focus;
+  }
+  attackTurret(turret, target) {
+    const disabled = turret.stunned || turret.effects.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
+    if (!target || turret.hp <= 0 || disabled || turret.ac < turret.attackCost) return false;
+    this.spendAC(turret, turret.attackCost);
+    if (turret.hp <= 0) return false;
+    this.board.projectiles.push({
+      from: { x: turret.x, y: turret.y },
+      to: target,
+      source: turret,
+      damage: turret.damage,
+      damageType: 'mixed',
+      team: turret.team,
+      progress: 0,
+    });
+    return true;
+  }
+  prepareArenaStructuresForTurn(team) {
+    for (const structure of [...this.board.turrets, ...this.board.towers]) {
+      if (structure.team !== team || structure.hp <= 0) continue;
+      const target = this.turretAttackTarget(structure);
+      structure.stunned = structure.effects.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
+      if (structure.stunned) {
+        structure.ac = structure.initialAC;
+      } else if (target) {
+        structure.ac = Math.round((structure.acPerTurn ?? 15) * structure.acGenerationMultiplier) +
+          Math.min(structure.ac, structure.attackCost);
+      } else {
+        structure.ac = structure.initialAC;
       }
-      if (turret.focus)
-        this.board.projectiles.push({
-          from: { x: turret.x, y: turret.y },
-          to: turret.focus,
-          source: turret,
-          damage: turret.damage,
-          damageType: 'mixed',
-          team: turret.team,
-          progress: 0,
-        });
+    }
+  }
+  finishArenaStructuresTurn(team) {
+    for (const structure of [...this.board.turrets, ...this.board.towers]) {
+      if (structure.team !== team || structure.hp <= 0) continue;
+      if (this.turretAttackTarget(structure)) structure.ac = Math.min(structure.ac, structure.attackCost);
+      else structure.ac = structure.initialAC;
     }
   }
   attack(troop, target = null) {
     if (this.winner !== null || this.phase !== 'battle') return false;
-    if (troop.stats.isBuilding || troop.isDrone) return false;
+    if ((troop.stats.isBuilding && !troop.stats.isNeutralMonster) || troop.isDrone) return false;
     if (troop.stunned || troop.burrowed) return false;
     const enemies = this.targetsFor(troop);
     if (target?.isNeutralDragonTarget && target.dragon === this.neutralDragon && !enemies.includes(target))
       enemies.push(target);
+    if (target?.stats?.isNeutralMonster && !enemies.includes(target)) enemies.push(target);
     troop.validateFocus(enemies);
     if (!troop.focus && !target) troop.updateFocus(enemies);
     const resolvedTarget = target || troop.focus;
@@ -124,6 +142,16 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       alsoHitsAir: hitsAir,
       mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, applyResistance(raw, resistance, profile.damageType, armorPen, percentPen) / raw)) : 1,
     });
+    const jungleSlow = troop.effects.find((effect) => effect.type === 'jungle-basic-slow');
+    if (totalDamage > 0 && jungleSlow && resolvedTarget.addEffect)
+      resolvedTarget.addEffect({
+        id: `monument-killer-slow-${troop.id}`,
+        type: 'move-speed',
+        multiplier: 1 - jungleSlow.amount,
+        remainingTurns: 2,
+        isNegative: true,
+        displayLabel: 'Slowed by a jungle hunter',
+      });
     if (splashRadius > 0) {
       this.showDamageArea({
         x: resolvedTarget.x,

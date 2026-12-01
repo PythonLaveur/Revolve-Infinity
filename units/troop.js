@@ -1,6 +1,6 @@
 import { EffectSystem } from '../engine/effect_system.js';
 import { edgeDistanceBetween, isBuildingTarget, RADIUS_PER_SIZE } from './stats.js';
-import { NEUTRAL_DRAGON_STATS } from '../data/stats/neutral_dragon.js';
+import { NEUTRAL_DRAGON_STATS } from '../data/jungle/monsters/dragon.js';
 import { academyDerivedAttributeModifiers } from '../engine/academy.js';
 
 let nextUnitId = 1;
@@ -57,9 +57,12 @@ export class Troop {
       .reduce((range, effect) => range * effect.multiplier, this.stats.range);
   }
   get sightRange() {
+    const baseSight = this.stats.isNeutralMonster && this.camp
+      ? this.camp.radius
+      : this.stats.sight;
     return this.effects
       .filter((effect) => effect.type === 'sight-range')
-      .reduce((range, effect) => range * effect.multiplier, this.stats.sight);
+      .reduce((range, effect) => range * effect.multiplier, baseSight);
   }
   get magicPenPercent() {
     const bonus = this.effects
@@ -232,20 +235,40 @@ export class Troop {
   tickTimedEffects(seconds) {
     EffectSystem.tickTime(this, seconds);
   }
-  takeDamage(amount) {
+  takeDamage(amount, source = null, flags = {}) {
     let remaining = amount;
+    let shieldAbsorbed = 0;
     for (const shield of this.effects.filter((effect) => effect.type === 'shield' || effect.type === 'momentum-shield')) {
       const absorbed = Math.min(shield.remainingAmount, remaining);
       shield.remainingAmount -= absorbed;
       remaining -= absorbed;
+      shieldAbsorbed += absorbed;
       if (remaining <= 0) break;
     }
     this.effects = this.effects.filter(
       (effect) =>
         (effect.type !== 'shield' && effect.type !== 'momentum-shield') || effect.remainingAmount > 0,
     );
+    let deferredDamage = 0;
+    const delay = this.effects.find((effect) => effect.type === 'jungle-damage-delay');
+    if (remaining > 0 && delay && !flags.skipDamageDelay) {
+      const duration = Math.max(1, Math.floor(delay.duration));
+      deferredDamage = remaining * Math.max(0, Math.min(1, delay.fraction));
+      remaining -= deferredDamage;
+      if (deferredDamage > 0) {
+        this._delayedDamageSequence = (this._delayedDamageSequence || 0) + 1;
+        this.addEffect({
+          id: `borrowed-damage-${this.id}-${this._delayedDamageSequence}`,
+          type: 'jungle-delayed-damage',
+          tickDamage: deferredDamage / duration,
+          remainingTurns: duration,
+          sourceUnit: source,
+          displayLabel: 'Borrowed damage',
+        });
+      }
+    }
     this.hp -= remaining;
-    return remaining;
+    return { healthDamage: remaining, shieldAbsorbed, deferredDamage };
   }
   updateMovement(maxDistance) {
     const waypoints = this.knockbackWaypoints?.length ? this.knockbackWaypoints : this.waypoints;
@@ -292,7 +315,7 @@ export class Troop {
   reset(enemies = null) {
     this.waypoints = [];
     if (enemies) this.validateFocus(enemies);
-    if (this.stats.isBuilding) {
+    if (this.stats.isBuilding && !this.stats.isNeutralMonster) {
       this.stunned = this.effects.some((effect) => effect.type === 'airborne' || effect.type === 'stun');
       this.ac += this.stats.acPerTurn || 0;
       return;
@@ -305,7 +328,7 @@ export class Troop {
       this.ac = this.initialAC;
     } else {
       this.ac = this.focus
-        ? Math.round(15 * this.acGenerationMultiplier) + Math.min(this.ac, this.stats.attackCost)
+        ? Math.round((this.stats.acPerTurn ?? 15) * this.acGenerationMultiplier) + Math.min(this.ac, this.stats.attackCost)
         : this.initialAC;
     }
     this.movementRemaining = this.stats.movement;

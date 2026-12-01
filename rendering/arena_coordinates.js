@@ -3,10 +3,12 @@
 // stone field. These are visual asset coordinates; gameplay dimensions remain
 // defined by data/game_parameters.js.
 export const ARENA_FIELD_IN_IMAGE = Object.freeze({
+  // Map the logical board to the inside edge of the top and bottom walls.
+  // The decorative wall strips remain outside the playable/deployable field.
   x: 56,
   y: 64,
   width: 1400,
-  height: 410,
+  height: 488,
 });
 
 export function arenaTransformScale(width, height) {

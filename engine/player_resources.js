@@ -1,12 +1,12 @@
 import { GAME_PARAMS } from '../data/game_parameters.js';
-import { NEUTRAL_DRAGON_STATS } from '../data/stats/neutral_dragon.js';
+import { NEUTRAL_DRAGON_STATS } from '../data/jungle/monsters/dragon.js';
 import { Deck } from '../cards/deck.js';
 import { Hand } from '../cards/hand.js';
 import { ACADEMY_LEVEL_COSTS, ACADEMY_MAX_LEVEL, academyUpgradeById } from './academy.js';
 
 export const RESOURCE_STATS = {
   hunt: { min: 0, max: 2, step: 0.5, startingValue: 1, apPerStep: 25 },
-  teamXpBarMaximum: 1000,
+  teamXpBarMaximum: 2000,
 };
 
 // Owns one team's spendable resources, card hands, and Hunt progression.
@@ -14,7 +14,7 @@ export class Player {
   constructor(team) {
     this.team = team;
     this.elixir = GAME_PARAMS.economy.startingElixir;
-    this.ap = GAME_PARAMS.economy.startingAP;
+    this._ap = GAME_PARAMS.economy.startingAP;
     this.heroDeck = new Deck([]);
     this.abilityDeck = new Deck([]);
     this.heroHand = new Hand(this.heroDeck, GAME_PARAMS.hands.heroCards);
@@ -26,6 +26,14 @@ export class Player {
     this.dragonKillsByElement = Object.fromEntries(NEUTRAL_DRAGON_STATS.teamBuffs.map(({ id }) => [id, 0]));
     this.dragonStacks = Object.fromEntries(NEUTRAL_DRAGON_STATS.teamBuffs.map(({ id }) => [id, 0]));
     this.completedDragonSets = 0;
+  }
+
+  get ap() { return this._ap; }
+  set ap(value) {
+    const previous = this._ap || 0;
+    this._ap = Math.max(0, Number(value) || 0);
+    const spent = Math.max(0, previous - this._ap);
+    if (spent > 0) this.game?.onAPSpent?.(this.team, spent);
   }
 
   generate() {
@@ -45,7 +53,7 @@ export class Player {
   }
 
   awardHuntXp(amount) {
-    this.huntXp += amount;
+    this.huntXp = Math.min(RESOURCE_STATS.teamXpBarMaximum, this.huntXp + Math.max(0, amount));
     return this.huntXp;
   }
 

@@ -1,5 +1,5 @@
 import { GAME_PARAMS } from '../data/game_parameters.js';
-import { NEUTRAL_DRAGON_STATS } from '../data/stats/neutral_dragon.js';
+import { NEUTRAL_DRAGON_STATS } from '../data/jungle/monsters/dragon.js';
 import { RADIUS_PER_SIZE } from '../units/stats.js';
 
 export const ArenaSystem = (Base) => class ArenaSystem extends Base {

@@ -21,6 +21,7 @@ export class Game extends GameSystems {
     this.stats = Object.fromEntries(TROOPS.map((t) => [t.id, new TroopStats(t)]));
     this.abilities = Object.fromEntries(ABILITIES.map((a) => [a.id, a]));
     this.players = [new Player(0), new Player(1)];
+    for (const player of this.players) player.game = this;
     this.phase = 'menu';
     this.draft = new Draft(TROOPS.map((hero) => hero.id), {
       onPick: (team, heroId) => this.addDraftedHero(team, heroId),
@@ -28,6 +29,7 @@ export class Game extends GameSystems {
     });
     this.board = new Board();
     this.board.game = this;
+    for (const structure of [...this.board.turrets, ...this.board.towers]) structure.game = this;
     this.turns = new TurnManager();
     this.score = [0, 0];
     this.winner = null;
@@ -48,6 +50,7 @@ export class Game extends GameSystems {
     this.neutralDragonRespawnAt = GAME_PARAMS.neutralDragon.initialSpawnAfterTurns + 1;
     this.neutralDragonNextVariantIndex = 0;
     this.neutralDragonCollapseDelayLogged = false;
+    this.initializeJungle();
   }
   teamName(team) {
     return team === 0 ? 'Blue' : 'Red';
@@ -96,6 +99,7 @@ export class Game extends GameSystems {
       }
       this.phase = 'battle';
       this.turns.currentTeam = 0;
+      this.startJungle();
       if (failures.length) {
         console.error('Failed to load selected hero behavior modules:', failures.map((result) => result.reason));
         this.addEvent(`${failures.length} hero behavior module(s) failed to load; the match will continue with generic behavior.`, null);
@@ -185,6 +189,12 @@ export class Game extends GameSystems {
     return this.players[this.turns.currentTeam];
   }
   targetsFor(troop) {
+    if (troop.stats.isNeutralMonster) {
+      return this.board.troops.filter((unit) =>
+        (unit.team === 0 || unit.team === 1) && unit.hp > 0 && !unit.burrowed &&
+        troop.camp?.contains(unit, unit.collisionRadius),
+      );
+    }
     if (troop.stats.targetPreference === 'allies')
       return this.board.troops.filter(
         (unit) =>
@@ -198,6 +208,7 @@ export class Game extends GameSystems {
     if ((this.players[troop.team]?.huntLevel || 0) > 0) {
       const dragonTarget = this.neutralDragon?.targetFor(troop.team);
       if (dragonTarget) targets.push(dragonTarget);
+      targets.push(...this.jungleTargetsFor(troop.team));
     }
     return targets;
   }
@@ -234,17 +245,20 @@ export class Game extends GameSystems {
     const autoAttacks = this.autoAttack(ending);
     if (this.winner !== null) return;
     ending.units.forEach((t) => t.prepareEndTurn(this.targetsFor(t)));
-    this.fireTurrets();
+    this.finishArenaStructuresTurn(ending.team);
+    this.finishJungleTeamTurn(ending.team);
     this.tickZones();
     for (const troop of this.board.troops) this.applyHeroHook(troop, 'onTurnEnd');
     this.tickStrikes();
     for (const troop of this.board.troops) {
+      this.tickDelayedDamage(troop);
       const effectsBeforeTick = [...troop.effects];
       troop.tickEffects();
       for (const effect of effectsBeforeTick)
         if (!troop.effects.includes(effect))
           this.applyHeroHook(effect.sourceUnit || troop, 'onEffectExpired', troop, effect);
     }
+    for (const structure of [...this.board.turrets, ...this.board.towers]) structure.tickEffects();
     this.tickGrassPatches();
     for (const troop of this.board.troops) this.applyHeroHook(troop, 'onAfterTurnResolution');
     this.tickBuildings();
@@ -256,9 +270,12 @@ export class Game extends GameSystems {
     this.turns.end();
     this.tickCentralHazard();
     this.tickNeutralDragon(ending.team);
+    this.tickJungle(ending.team);
     const next = this.activePlayer();
     next.generate();
     next.units.forEach((t) => t.reset(this.targetsFor(t)));
+    this.prepareArenaStructuresForTurn(next.team);
+    this.prepareJungleTeamTurn(next.team);
     this.executeBeginningMovement(next);
     const turnMsg = `${this.teamName(next.team)}'s turn; ${next.elixir} Elixir and ${next.ap} AP available`;
     this.message = autoAttacks.length > 0 ? `${autoAttacks.join('; ')}. ${turnMsg}` : turnMsg;

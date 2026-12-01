@@ -1,7 +1,7 @@
-import { NEUTRAL_DRAGON_STATS } from '../data/stats/neutral_dragon.js';
-import { GAME_PARAMS } from '../data/game_parameters.js';
-import { RADIUS_PER_SIZE } from '../units/stats.js';
-import { applyResistance } from '../units/damage.js';
+import { NEUTRAL_DRAGON_STATS } from '../../../data/jungle/monsters/dragon.js';
+import { GAME_PARAMS } from '../../../data/game_parameters.js';
+import { RADIUS_PER_SIZE } from '../../../units/stats.js';
+import { applyResistance } from '../../../units/damage.js';
 
 export class NeutralDragon {
   constructor(game, variantIndex = 0) {
