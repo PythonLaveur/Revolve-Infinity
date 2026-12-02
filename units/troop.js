@@ -66,9 +66,14 @@ export class Troop {
   }
   get magicPenPercent() {
     const bonus = this.effects
-      .filter((effect) => effect.type === 'magic-penetration')
-      .reduce((total, effect) => total + effect.amount, 0);
+      .filter((effect) => effect.type === 'magic-penetration' || effect.type === 'jungle-penetration')
+      .reduce((total, effect) => total + (effect.amount || effect.magicPenPercent || 0), 0);
     return Math.max(0, Math.min(100, (this.stats.magicPenPercent || 0) + bonus));
+  }
+  get armorPenPercent() {
+    return Math.max(0, Math.min(100, (this.stats.percentPen || 0) + this.effects
+      .filter((effect) => effect.type === 'jungle-penetration')
+      .reduce((total, effect) => total + (effect.armorPenPercent || 0), 0)));
   }
   get armor() {
     return this.effectiveAttributes.armor;
@@ -124,6 +129,16 @@ export class Troop {
     const earthStacks = this.game?.players?.[this.team]?.dragonStacks?.earth || 0;
     const earthBuff = NEUTRAL_DRAGON_STATS.teamBuffs.find((buff) => buff.id === 'earth');
     const defense = this.effects.filter((effect) => effect.type === 'defense');
+    const defenseValue = (effect, attribute) => {
+      const base = effect[attribute] || 0;
+      if (!effect.conditionalRadius || !effect.isolatedMultiplier) return base;
+      const nearbyAlly = this.game?.board?.troops?.some((unit) =>
+        unit !== this && unit.team === this.team && unit.hp > 0 &&
+        !unit.stats?.isBuilding && !unit.stats?.isMinion && !unit.stats?.isNeutralMonster &&
+        Math.hypot(unit.x - this.x, unit.y - this.y) <= effect.conditionalRadius,
+      );
+      return base * (nearbyAlly ? 1 : effect.isolatedMultiplier);
+    };
     const energyMultiplier = 1 + this.energy * (this.stats.energyDefenseMultiplier || 0);
     return {
       hp: this.stats.hp * this.skillStatMultiplier('hp'),
@@ -131,11 +146,13 @@ export class Troop {
       apt: this.stats.apt * this.skillStatMultiplier('apt'),
       force: this.stats.force * this.skillStatMultiplier('force'),
       movement: this.stats.movement * this.movementSpeedMultiplier,
-      armor: (this.stats.armor + defense.reduce((sum, effect) => sum + (effect.armor || 0), 0) + earthStacks * (earthBuff?.armorPerStack || 0)) * energyMultiplier,
-      magicResist: (this.stats.magicResist + defense.reduce((sum, effect) => sum + (effect.magicResist || 0), 0) + earthStacks * (earthBuff?.magicResistPerStack || 0)) * energyMultiplier,
+      armor: (this.stats.armor + defense.reduce((sum, effect) => sum + defenseValue(effect, 'armor'), 0) + earthStacks * (earthBuff?.armorPerStack || 0)) * energyMultiplier,
+      magicResist: (this.stats.magicResist + defense.reduce((sum, effect) => sum + defenseValue(effect, 'magicResist'), 0) + earthStacks * (earthBuff?.magicResistPerStack || 0)) * energyMultiplier,
       criticalChance: (this.stats.criticalChance || 0) * this.skillStatMultiplier('criticalChance'),
       criticalDamage: (this.stats.criticalDamage || 0) * this.skillStatMultiplier('criticalDamage'),
-      tenacity: (this.stats.tenacity || 0) * this.skillStatMultiplier('tenacity'),
+      tenacity: ((this.stats.tenacity || 0) * this.skillStatMultiplier('tenacity')) +
+        this.effects.filter((effect) => effect.type === 'jungle-tenacity')
+          .reduce((total, effect) => total + (effect.amount || 0), 0),
     };
   }
   get effectiveScalingStats() {

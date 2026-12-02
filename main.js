@@ -96,6 +96,10 @@ const EFFECT_ICONS = {
   'jungle-damage-delay': '◷',
   'jungle-delayed-damage': '⌛',
   'jungle-death-explosion': '☠',
+  'jungle-tenacity': '⌁',
+  'jungle-authenticity': '✧',
+  'jungle-penetration': '⌖',
+  'jungle-death-heal': '✚',
   'move-speed': '➤',
   'attack-range': '⌖',
   'sight-range': '◉',
@@ -165,6 +169,12 @@ function effectDetailLines(effect) {
   if (effect.type === 'sight-range') details.push(`Sight range multiplier: ×${Number(effect.multiplier || 0).toFixed(2)}.`);
   if (effect.type === 'ac-generation') details.push(`AC generation multiplier: ×${Number(effect.multiplier || 0).toFixed(2)}.`);
   if (effect.type === 'defense') details.push(`Armor ${Number(effect.armor || 0) >= 0 ? '+' : ''}${effect.armor || 0}; magic resist ${Number(effect.magicResist || 0) >= 0 ? '+' : ''}${effect.magicResist || 0}.`);
+  if (effect.inactivityTracker) details.push(`After ${effect.thresholdTurns} quiet turns: +${Math.round((effect.movementMultiplier - 1) * 100)}% movement and AC generation. Current state: ${effect.active ? 'active' : `${effect.idleTurns}/${effect.thresholdTurns} quiet turns`}.`);
+  if (effect.type === 'jungle-tenacity') details.push(`Tenacity +${effect.amount || 0}; shortens negative status and control durations.`);
+  if (effect.type === 'jungle-authenticity') details.push(`+3% AD, APT, and Strength per stack (${effect.stacks || 1}/${effect.maxStacks || 4}).`);
+  if (effect.type === 'jungle-penetration') details.push(`Armor penetration +${effect.armorPenPercent || 0}%; magic penetration +${effect.magicPenPercent || 0}%.`);
+  if (effect.type === 'jungle-death-heal') details.push(`When you die, each living allied hero within ${effect.radius} units heals for ${Math.round(effect.fractionOfMaxHp * 100)}% of your maximum HP.`);
+  if (effect.conditionalRadius) details.push(`The listed defenses double while no allied living hero is within ${effect.conditionalRadius} units.`);
   if (effect.type === 'shield' || effect.type === 'momentum-shield') details.push(`${Math.ceil(effect.remainingAmount || 0)} shield HP remain.`);
   if (effect.type === 'magic-penetration') details.push(`Magic penetration +${effect.amount || 0}%.`);
   if (effect.type === 'jungle-buff' && effect.displayLabel) details.push(effect.displayLabel);
@@ -355,7 +365,7 @@ function showTroopInspector() {
   }
   const s = activeTroop.stats;
   const attributes = activeTroop.effectiveAttributes;
-  const distanceLinkMarkup = activeTroop.camp?.archetype?.id === 'distance_entity'
+  const distanceLinkMarkup = activeTroop.camp?.archetype?.id === 'inseparable'
     ? (() => {
       const reduction = activeTroop.camp.distanceEntityDamageReduction(activeTroop);
       const partner = activeTroop.camp.aliveMonsters.find((monster) => monster !== activeTroop);

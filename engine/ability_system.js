@@ -418,7 +418,7 @@ export function damageWithAbility(game, data, caster, target, damageFlags = {}) 
         ? (target.magicResist ?? target.stats?.magicResist ?? 0)
         : (target.armor ?? target.stats?.armor ?? 0);
     const armorPen = type === 'physical' ? caster.stats.flatArmorPen || 0 : 0;
-    const percentPen = type === 'magic' ? caster.magicPenPercent : caster.stats.percentPen || 0;
+    const percentPen = type === 'magic' ? caster.magicPenPercent : caster.armorPenPercent;
     const damageMultiplier = !target.stats
       ? (caster.stats.structureDamageMultiplier ?? 1) * (data.structureDamageMultiplier ?? 0.5)
       : 1;

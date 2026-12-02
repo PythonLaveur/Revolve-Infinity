@@ -57,7 +57,7 @@ export class Renderer {
     this.jungleCampImages = new Map();
     for (let index = 1; index <= 4; index++) {
       const image = new Image();
-      image.src = new URL(`../data/game-icons/jungle_sprites/jungle-camp${index}.png`, import.meta.url).href;
+      image.src = new URL(`../data/jungle/sprites/camps/jungle-camp${index}.png`, import.meta.url).href;
       this.jungleCampImages.set(`jungle-camp${index}.png`, image);
     }
     this.jungleMonsterImages = new Map();
@@ -65,7 +65,7 @@ export class Renderer {
       for (const sprite of monster.sprites || [monster.sprite]) {
         if (!sprite || this.jungleMonsterImages.has(sprite)) continue;
         const image = new Image();
-        image.src = new URL(`../data/game-icons/jungle_sprites/${sprite}`, import.meta.url).href;
+        image.src = new URL(`../data/jungle/sprites/monsters/${sprite}`, import.meta.url).href;
         this.jungleMonsterImages.set(sprite, image);
       }
     }
@@ -76,7 +76,7 @@ export class Renderer {
     this.elementalDragonImages = Object.fromEntries(
       NEUTRAL_DRAGON_STATS.variants.map((variant) => {
         const image = new Image();
-        image.src = new URL(`../data/game-icons/${variant.spriteFile}`, import.meta.url).href;
+        image.src = new URL(`../data/jungle/sprites/dragons/${variant.spriteFile}`, import.meta.url).href;
         return [variant.id, image];
       }),
     );
@@ -237,7 +237,7 @@ export class Renderer {
         c.stroke();
         c.restore();
       }
-      if (camp.archetype?.id === 'distance_entity') {
+      if (camp.archetype?.id === 'inseparable') {
         const [first, second] = camp.aliveMonsters;
         if (first && second) {
           const dx = second.x - first.x;
@@ -364,7 +364,7 @@ export class Renderer {
         c.fillStyle = '#f0d477';
         c.font = 'bold 10px Segoe UI';
         c.textAlign = 'center';
-        c.fillText(`${Math.floor(camp.apStored)} / 300 AP`, camp.x, camp.y + camp.radius * 0.58 + 11);
+        c.fillText(`${Math.floor(camp.apStored)} / ${camp.archetype.apStorage.threshold} AP`, camp.x, camp.y + camp.radius * 0.58 + 11);
       }
     }
   }
@@ -858,6 +858,7 @@ export class Renderer {
       const alpha = progress < 0.72 ? 1 : Math.max(0, (1 - progress) / 0.28);
       const vivid = healing
         ? [80, 255, 130]
+        : number.damageType === 'true' ? [255, 205, 72]
         : number.damageType === 'magic' ? [77, 157, 255] : number.damageType === 'mixed' ? [197, 178, 255] : [255, 74, 72];
       const dull = [142, 148, 158];
       const intensity = healing ? 1 : Math.max(0, Math.min(1, number.intensity));

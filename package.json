@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "npx serve .",
-    "check": "node --check main.js"
+    "check": "node --check main.js",
+    "test:jungle": "node --test tests/jungle-update.test.js"
   }
 }

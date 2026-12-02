@@ -1,6 +1,7 @@
 import { GAME_PARAMS } from '../../data/game_parameters.js';
 import { JungleCamp } from './camp.js';
 import { jungleCampPositions } from './spawn.js';
+import { tickJungleInactivityBuffs } from './rewards.js';
 
 export const JungleSystem = (Base) => class JungleSystem extends Base {
   initializeJungle() {
@@ -52,5 +53,6 @@ export const JungleSystem = (Base) => class JungleSystem extends Base {
   finishJungleTeamTurn(team) {
     if (!this.jungleStarted) return;
     for (const camp of this.jungleCamps) camp.finishTeamTurn(team);
+    tickJungleInactivityBuffs(this, team);
   }
 };

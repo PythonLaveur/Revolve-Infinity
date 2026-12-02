@@ -38,7 +38,9 @@ export class EffectSystem {
     if (['stun', 'airborne', 'knock-up', 'knockup'].includes(adjustedData.type))
       unit.resetMomentumShield?.();
     const existing = unit.effects.find((effect) => effect.id === adjustedData.id);
-    if (existing && (adjustedData.statModifiers || adjustedData.type === 'move-speed')) {
+    if (existing && adjustedData.refreshOnly) {
+      Object.assign(existing, adjustedData, { stacks: existing.stacks || 1 });
+    } else if (existing && (adjustedData.statModifiers || adjustedData.type === 'move-speed')) {
       const stacks = (Number(existing.stacks) || 1) + (Number(adjustedData.stacks) || 1);
       Object.assign(existing, adjustedData, { stacks });
     } else if (existing) Object.assign(existing, adjustedData);

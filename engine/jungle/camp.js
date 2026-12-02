@@ -1,4 +1,4 @@
-import { Troop } from '../../units/troop.js';
+import { Troop, aggroAdjustedDistance } from '../../units/troop.js';
 import { applyResistance, scaleDamage } from '../../units/damage.js';
 import { JUNGLE_MONSTER_TYPES } from '../../data/jungle/monsters/index.js';
 import { GAME_PARAMS } from '../../data/game_parameters.js';
@@ -28,7 +28,9 @@ export class JungleCamp {
   }
 
   get aliveMonsters() { return this.monsters.filter((monster) => monster.hp > 0); }
-  get isSpawned() { return this.aliveMonsters.length > 0; }
+  get originalMonsters() { return this.monsters.filter((monster) => monster.isOriginalCampMember); }
+  get aliveOriginalMonsters() { return this.originalMonsters.filter((monster) => monster.hp > 0); }
+  get isSpawned() { return this.aliveOriginalMonsters.length > 0; }
   behavior(id = this.archetype?.id) { return JUNGLE_MONSTER_BEHAVIORS[id] || {}; }
   get isEnraged() {
     return this.lastDamagedTurn !== null &&
@@ -37,13 +39,15 @@ export class JungleCamp {
 
   spawn() {
     this.archetype = randomItem(JUNGLE_MONSTER_TYPES);
+    const config = this.archetype;
     this.lastDamagedTurn = null;
     this.correspondenceAttacks = 0;
+    this.sharedHealth = config.sharedHp ? { hp: config.hp, maxHp: config.hp } : null;
     this.apStored = 0;
+    this.apRefunded = false;
     this.rewardGranted = false;
     this.respawnScheduled = false;
     this.monsters = [];
-    const config = this.archetype;
     for (let index = 0; index < config.count; index++) {
       const angle = config.count === 1 ? 0 : (index / config.count) * Math.PI * 2;
       const formationRadius = config.count === 1 ? 0 : Math.min(42, config.size * 21);
@@ -94,6 +98,17 @@ export class JungleCamp {
       monster.damageDecayCount = 0;
       monster.nextInvisibleTrigger = true;
       monster.noJungleReward = false;
+      monster.isOriginalCampMember = true;
+      monster.isBonusLetter = false;
+      monster.campAttackIndex = 0;
+      monster.consecutiveTargetAttacks = 0;
+      monster.consecutiveAttackTarget = null;
+      if (this.sharedHealth) {
+        Object.defineProperties(monster, {
+          hp: { configurable: true, enumerable: true, get: () => this.sharedHealth.hp, set: (value) => { this.sharedHealth.hp = value; } },
+          maxHp: { configurable: true, enumerable: true, get: () => this.sharedHealth.maxHp, set: (value) => { this.sharedHealth.maxHp = value; } },
+        });
+      }
       monster.damageBarHp = monster.hp;
       monster.damageBarUntil = 0;
       this.monsters.push(monster);
@@ -156,10 +171,12 @@ export class JungleCamp {
     if (killerTeam === 0 || killerTeam === 1) {
       const killerPlayer = this.game.players[killerTeam];
       const handled = behavior.onKill?.({ camp: this, monster, killer, killerPlayer });
-      if (!handled && !monster.noJungleReward)
+      if (!handled && monster.isOriginalCampMember)
         rewardCampClear(this, killer, killerPlayer, config);
     }
-    if (this.aliveMonsters.every((unit) => unit.hp <= 0) && !this.respawnScheduled) {
+    if (this.aliveOriginalMonsters.length === 0 && !this.respawnScheduled) {
+      // Bonus letters belong to the encounter but do not delay completion or respawn.
+      for (const bonus of this.monsters.filter((unit) => unit.isBonusLetter && unit.hp > 0)) bonus.hp = 0;
       this.respawnScheduled = true;
       this.respawnAtTurn = this.game.turns.turnNumber + GAME_PARAMS.jungle.respawnDelayTurns;
       this.lastDamagedTurn = null;
@@ -181,13 +198,15 @@ export class JungleCamp {
     bonus.monsterConfig = config;
     bonus.isNeutralMonster = true;
     bonus.noJungleReward = true;
+    bonus.isOriginalCampMember = false;
+    bonus.isBonusLetter = true;
     bonus.attackSplashRadius = 0;
     bonus.damageDecayCount = 0;
     bonus.nextInvisibleTrigger = false;
     bonus.damageBarHp = bonus.hp;
     this.monsters.push(bonus);
     this.game.board.addTroop(bonus);
-    this.game.addEvent('An additional Unsent Letter emerged from the camp.', null);
+    this.game.addEvent('An additional Notification Letter emerged from the camp.', null);
   }
 
   moveMonster(monster, target, enemies = [], {
@@ -281,30 +300,51 @@ export class JungleCamp {
     this.game.spendAC(monster, attackCost);
     if (monster.hp <= 0) return false;
     const behavior = this.behavior(monster.monsterConfig.id);
-    const baseDamage = scaleDamage(monster.effectiveScalingStats, monster.monsterConfig.basicAttack.scaling);
+    const profile = behavior.attackProfile?.({ camp: this, monster }) ||
+      monster.monsterConfig.attackProfiles?.[monster.campAttackIndex % monster.monsterConfig.attackProfiles.length] ||
+      monster.monsterConfig.basicAttack;
+    const damageType = profile.damageType || monster.monsterConfig.damageType;
+    const baseDamage = scaleDamage(monster.effectiveScalingStats, profile.scaling || monster.monsterConfig.basicAttack.scaling);
     const damage = (behavior.modifyBasicAttackDamage?.({ camp: this, monster, baseDamage }) ?? baseDamage) +
       (behavior.attackBonus?.({ camp: this, monster }) || 0);
-    const targets = monster.attackSplashRadius > 0
-      ? this.enemiesInCamp(target.team).filter((unit) => Math.hypot(unit.x - target.x, unit.y - target.y) <= monster.attackSplashRadius + unit.collisionRadius)
+    const splashRadius = profile.splashRadius ?? monster.attackSplashRadius;
+    const targets = splashRadius > 0
+      ? this.enemiesInCamp(target.team).filter((unit) => Math.hypot(unit.x - target.x, unit.y - target.y) <= splashRadius + unit.collisionRadius)
       : [target];
     this.game.startBasicAttackAnimation(monster, target, {
-      damageType: monster.monsterConfig.damageType,
+      damageType,
     });
+    const hitTargets = new Set();
+    const hit = (victim, rawDamage) => {
+      hitTargets.add(victim);
+      let actual = rawDamage;
+      if (damageType !== 'true') {
+        const resistance = damageType === 'magic' ? victim.magicResist : victim.armor;
+        const flatPen = damageType === 'physical' ? (monster.stats.flatArmorPen || 0) : (monster.stats.flatMagicPen || 0);
+        const percentPen = damageType === 'magic' ? monster.magicPenPercent : monster.armorPenPercent;
+        actual = applyResistance(rawDamage, resistance, damageType, flatPen, percentPen);
+      }
+      const dealt = this.game.applyDamage(victim, actual, monster, {
+        ranged: monster.monsterConfig.attackStyle === 'ranged', damageType,
+        mitigationRatio: rawDamage > 0 ? Math.min(1, actual / rawDamage) : 1,
+      });
+      behavior.afterHit?.({ camp: this, monster, target: victim, actualDamage: dealt ?? actual, source: monster });
+    };
     for (const victim of [target, ...targets.filter((unit) => unit !== target)]) {
       const attackDamage = victim === target ? damage : damage * 0.5;
-      let actual = attackDamage;
-      if (monster.monsterConfig.damageType !== 'true') {
-        const resistance = monster.monsterConfig.damageType === 'magic' ? victim.magicResist : victim.armor;
-        actual = applyResistance(attackDamage, resistance, monster.monsterConfig.damageType);
-      }
-      this.game.applyDamage(victim, actual, monster, {
-        ranged: monster.monsterConfig.attackStyle === 'ranged',
-        damageType: monster.monsterConfig.damageType,
-        mitigationRatio: attackDamage > 0 ? Math.min(1, actual / attackDamage) : 1,
-      });
-      behavior.afterHit?.({ camp: this, monster, target: victim, actualDamage: actual, source: monster });
+      hit(victim, attackDamage);
     }
-    behavior.afterAttack?.({ camp: this, monster, target, damage });
+    const chain = monster.monsterConfig.chain;
+    if (chain) {
+      const chained = this.game.board.troops.filter((unit) =>
+        unit.team === target.team && unit.hp > 0 && !unit.burrowed && !unit.isUntargetable && monster.canTarget(unit),
+      )
+        .filter((unit) => !hitTargets.has(unit) && Math.hypot(unit.x - target.x, unit.y - target.y) <= chain.radius + unit.collisionRadius)
+        .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))[0];
+      if (chained) hit(chained, damage * chain.damageMultiplier);
+    }
+    behavior.afterAttack?.({ camp: this, monster, target, damage, profile });
+    monster.campAttackIndex += 1;
     this.game.addEvent(`${monster.stats.name} attacked ${target.stats.name}.`, null);
     return damage;
   }
@@ -313,7 +353,8 @@ export class JungleCamp {
     const targets = this.visibleEnemiesFor(monster, team);
     const target = targets
       .slice()
-      .sort((a, b) => monster.distanceTo(a) - monster.distanceTo(b))[0] || null;
+      .sort((a, b) => aggroAdjustedDistance(monster, a) - aggroAdjustedDistance(monster, b))[0] || null;
+    if (monster.focus !== target) this.behavior(monster.monsterConfig.id).onFocusChanged?.({ camp: this, monster, previous: monster.focus, target });
     monster.focus = target;
     return target;
   }
@@ -345,6 +386,7 @@ export class JungleCamp {
       monster.stunned = controlled;
       monster.movementRemaining = monster.stats.movement;
       if (controlled || wasStunned || !visibleTarget) {
+        if (controlled || wasStunned) this.behavior(monster.monsterConfig.id).onControl?.({ camp: this, monster });
         monster.focus = null;
         monster.ac = monster.initialAC;
         continue;
@@ -352,7 +394,8 @@ export class JungleCamp {
       // Neutral camps can face a team whose turn is not ending yet. Keep
       // charging while any target remains visible so high-cost attacks build
       // AC across both sides' turns instead of resetting every other turn.
-      monster.ac = Math.round((monster.stats.acPerTurn ?? 15) * monster.acGenerationMultiplier) +
+      const attackSpeedMultiplier = this.behavior(monster.monsterConfig.id).attackSpeedMultiplier?.({ camp: this, monster }) || 1;
+      monster.ac = Math.round((monster.stats.acPerTurn ?? 15) * attackSpeedMultiplier * monster.acGenerationMultiplier) +
         Math.min(previousAC, monster.stats.attackCost);
       monster.focus = visibleTarget;
     }
@@ -360,6 +403,8 @@ export class JungleCamp {
 
   finishTeamTurn(team) {
     for (const monster of this.aliveMonsters) {
+      if (monster.effects.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type)))
+        this.behavior(monster.monsterConfig.id).onControl?.({ camp: this, monster });
       const target = this.isEnraged
         ? this.selectAttackTarget(monster, team) || this.selectAttackTarget(monster)
         : null;

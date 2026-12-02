@@ -62,6 +62,21 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
       unit.team,
     );
   }
+  resolveJungleDeathHeal(unit) {
+    if (unit.jungleDeathHealResolved || (unit.team !== 0 && unit.team !== 1)) return;
+    const passives = unit.effects?.filter((effect) => effect.type === 'jungle-death-heal') || [];
+    if (!passives.length) return;
+    unit.jungleDeathHealResolved = true;
+    for (const passive of passives) {
+      const allies = this.board.troops.filter((candidate) =>
+        candidate !== unit && candidate.team === unit.team && candidate.hp > 0 &&
+        !candidate.stats?.isBuilding && !candidate.stats?.isMinion && !candidate.stats?.isNeutralMonster &&
+        Math.hypot(candidate.x - unit.x, candidate.y - unit.y) <= passive.radius,
+      );
+      for (const ally of allies)
+        this.applyHealing(ally, unit.maxHp * passive.fractionOfMaxHp, unit);
+    }
+  }
   tickDelayedDamage(unit) {
     if (unit.hp <= 0) return;
     for (const effect of [...unit.effects].filter((active) => active.type === 'jungle-delayed-damage')) {
@@ -111,6 +126,11 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
     const damageResult = this.modifyIncomingDamage(target, amount, source, { ranged, flags });
     target = damageResult.target;
     amount = damageResult.amount;
+    const combatTurn = this.turns?.turnNumber;
+    if (Number.isFinite(combatTurn)) {
+      if (source && Number.isFinite(source.hp)) source.jungleLastCombatTurn = combatTurn;
+      if (target && Number.isFinite(target.hp)) target.jungleLastCombatTurn = combatTurn;
+    }
     if (!flags.skipDamageAmplifiers && (source?.team === 0 || source?.team === 1) && target?.team !== source.team) {
       const stacks = this.players[source.team].dragonStacks.fire;
       const perStack = NEUTRAL_DRAGON_STATS.teamBuffs.find((buff) => buff.id === 'fire').damagePerStack;
@@ -220,7 +240,10 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
     }
     this.history.damage(source, target, healthDamage,
       Math.max(0, incomingAmount - healthDamage - deferredDamage), healthBefore);
-    if (target.hp <= 0) this.resolveDeathExplosion(target);
+    if (target.hp <= 0) {
+      this.resolveJungleDeathHeal(target);
+      this.resolveDeathExplosion(target);
+    }
     return healthDamage;
   }
 };

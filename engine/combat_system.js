@@ -124,7 +124,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       : 1;
     const armorPen = profile.damageType === 'physical' ? troop.stats.flatArmorPen || 0 : 0;
     const percentPen =
-      profile.damageType === 'magic' ? troop.magicPenPercent : troop.stats.percentPen || 0;
+      profile.damageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent;
     const damage = Math.round(
       applyResistance(raw, resistance, profile.damageType, armorPen, percentPen) * damageMultiplier,
     );
@@ -180,7 +180,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
             splashResistance,
             profile.damageType,
             profile.damageType === 'physical' ? troop.stats.flatArmorPen || 0 : 0,
-            profile.damageType === 'magic' ? troop.magicPenPercent : troop.stats.percentPen || 0,
+            profile.damageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent,
           ),
         );
         this.history.reduction(troop, splashTarget, raw - splashDamage);
@@ -190,7 +190,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
           critical: isCritical,
           criticalMultiplier,
           alsoHitsAir: hitsAir,
-          mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, applyResistance(raw, splashResistance, profile.damageType, profile.damageType === 'physical' ? troop.stats.flatArmorPen || 0 : 0, profile.damageType === 'magic' ? troop.magicPenPercent : troop.stats.percentPen || 0) / raw)) : 1,
+          mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, applyResistance(raw, splashResistance, profile.damageType, profile.damageType === 'physical' ? troop.stats.flatArmorPen || 0 : 0, profile.damageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent) / raw)) : 1,
         });
       }
     }

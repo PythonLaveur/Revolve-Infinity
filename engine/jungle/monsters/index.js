@@ -1,21 +1,21 @@
-import monument from './monument_of_patience.js';
-import letters from './unsent_letters.js';
-import carapace from './carapace_07.js';
-import borrower from './the_borrower.js';
-import exceptions from './four_exceptions.js';
-import redacted from './the_redacted.js';
-import fading from './fading_argument.js';
-import distance from './distance_entity.js';
-import inventory from './inventory_of_nothing.js';
+import eternalWaiting from './eternal_waiting.js';
+import thousandNotifications from './thousand_notifications.js';
+import fortifiedHeart from './fortified_heart.js';
+import insatiable from './insatiable.js';
+import fourIdealizations from './four_idealizations.js';
+import unspoken from './unspoken.js';
+import fadingPassion from './fading_passion.js';
+import inseparable from './inseparable.js';
+import ledgerOfLove from './ledger_of_love.js';
 
 export const JUNGLE_MONSTER_BEHAVIORS = {
-  monument_of_patience: monument,
-  unsent_letters: letters,
-  carapace_07: carapace,
-  the_borrower: borrower,
-  four_exceptions: exceptions,
-  the_redacted: redacted,
-  fading_argument: fading,
-  distance_entity: distance,
-  inventory_of_nothing: inventory,
+  eternal_waiting: eternalWaiting,
+  thousand_notifications: thousandNotifications,
+  fortified_heart: fortifiedHeart,
+  insatiable,
+  four_idealizations: fourIdealizations,
+  unspoken,
+  fading_passion: fadingPassion,
+  inseparable,
+  ledger_of_love: ledgerOfLove,
 };

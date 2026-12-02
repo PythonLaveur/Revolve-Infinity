@@ -1,15 +1,16 @@
-import monument from './monument_of_patience.js';
-import letters from './unsent_letters.js';
-import carapace from './carapace_07.js';
-import borrower from './the_borrower.js';
-import exceptions from './four_exceptions.js';
-import redacted from './the_redacted.js';
-import fading from './fading_argument.js';
-import distance from './distance_entity.js';
-import inventory from './inventory_of_nothing.js';
+import eternalWaiting from './eternal_waiting.js';
+import thousandNotifications from './thousand_notifications.js';
+import fortifiedHeart from './fortified_heart.js';
+import insatiable from './insatiable.js';
+import fourIdealizations from './four_idealizations.js';
+import unspoken from './unspoken.js';
+import fadingPassion from './fading_passion.js';
+import inseparable from './inseparable.js';
+import ledgerOfLove from './ledger_of_love.js';
 
 export const JUNGLE_MONSTER_TYPES = [
-  monument, letters, carapace, borrower, exceptions, redacted, fading, distance, inventory,
+  eternalWaiting, thousandNotifications, fortifiedHeart, insatiable, fourIdealizations,
+  unspoken, fadingPassion, inseparable, ledgerOfLove,
 ];
 export const JUNGLE_MONSTERS_BY_ID = Object.fromEntries(JUNGLE_MONSTER_TYPES.map((monster) => [monster.id, monster]));
 
