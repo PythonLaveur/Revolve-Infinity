@@ -79,10 +79,10 @@
           <div class="hand-row-label"><small>HEROES</small></div>
           <div class="hand-stack">
             <div id="heroHand" class="hand hero-hand"></div>
-            <div class="resource-meter elixir-meter" role="meter" aria-label="Ink" aria-valuemin="0" aria-valuemax="2000" aria-valuenow="1200">
+            <div class="resource-meter ink-meter" role="meter" aria-label="Ink" aria-valuemin="0" aria-valuemax="2000" aria-valuenow="1200">
               <small>INK</small>
-              <div class="resource-track"><i id="elixirMeterFill"></i></div>
-              <div class="resource-drop"><strong id="elixirMeterValue">1200</strong></div>
+              <div class="resource-track"><i id="inkMeterFill"></i></div>
+              <div class="resource-drop"><strong id="inkMeterValue">1200</strong></div>
             </div>
           </div>
           <div class="next-card-wrap"><small>NEXT HERO</small><div id="nextHeroCard"></div></div>
@@ -102,7 +102,7 @@
         <aside class="hand-controls">
           <button id="cancelAction" class="cancel-action">CANCEL</button>
           <button id="discardAp" class="cancel-action">REDRAW −100 AP</button>
-          <button id="discardElixir" class="cancel-action">REDRAW −100 INK</button>
+          <button id="discardInk" class="cancel-action">REDRAW −100 INK</button>
         </aside>
       </footer>
     </main>
@@ -125,7 +125,7 @@
     <div id="toast" class="toast"></div>
     <section id="draftScreen" class="draft-screen" aria-label="Hero draft">
       <div class="draft-heading"><small>HERO DRAFT</small><h1>Starting the game…</h1></div>
-      <p>If this message stays here, serve the project locally, then open <code>http://localhost:8000</code>. In PowerShell, run <code>py -m http.server 8000</code> from the project folder. Do not open <code>index.html</code> directly.</p>
+      <p>If this message stays here, serve the project locally, then open <code>http://localhost:8000/</code>. In PowerShell, run <code>py -m http.server 8000</code> from the project folder. Open this page through the local server, not from File Explorer.</p>
     </section>
     <section id="matchSummary" class="match-summary hidden" aria-label="Match summary"></section>
     <section id="troopInspector" class="troop-inspector hidden"></section>

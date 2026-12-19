@@ -1,0 +1,900 @@
+import { UNIT_ICON_IMAGES } from '../../assets/heroes/icons.js';
+import { NEUTRAL_DRAGON_STATS } from '../../stats/dragons/dragon.js';
+import { RADIUS_PER_SIZE } from '../../combat/units/stats.js';
+import { applyArenaTransform, arenaTransformScale } from './arena_coordinates.js';
+import { GAME_PARAMS } from '../../stats/constants/index.js';
+import { JUNGLE_MONSTER_TYPES } from '../../stats/monsters/index.js';
+
+const spriteAlphaBounds = new WeakMap();
+
+function getSpriteAlphaBounds(image) {
+  if (spriteAlphaBounds.has(image)) return spriteAlphaBounds.get(image);
+
+  let bounds = { x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight };
+  try {
+    const scan = document.createElement('canvas');
+    scan.width = image.naturalWidth;
+    scan.height = image.naturalHeight;
+    const context = scan.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, scan.width, scan.height).data;
+    let minX = scan.width;
+    let minY = scan.height;
+    let maxX = -1;
+    let maxY = -1;
+    for (let y = 0; y < scan.height; y++) {
+      for (let x = 0; x < scan.width; x++) {
+        if (pixels[(y * scan.width + x) * 4 + 3] < 12) continue;
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+      }
+    }
+    if (maxX >= minX && maxY >= minY) {
+      bounds = { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
+    }
+  } catch {
+    // Keep the full image bounds if an asset cannot be inspected.
+  }
+  spriteAlphaBounds.set(image, bounds);
+  return bounds;
+}
+
+export class Renderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.arenaBackground = new Image();
+    this.arenaBackground.src = new URL('../../assets/arena/arena-background-no-bridges-expanded.png', import.meta.url).href;
+    this.bridgeImages = new Map();
+    for (const bridge of GAME_PARAMS.arena.bridges) {
+      if (this.bridgeImages.has(bridge.sprite)) continue;
+      const image = new Image();
+      image.src = new URL(`../../assets/arena/${bridge.sprite}`, import.meta.url).href;
+      this.bridgeImages.set(bridge.sprite, image);
+    }
+    this.jungleCampImages = new Map();
+    for (let index = 1; index <= 4; index++) {
+      const image = new Image();
+      image.src = new URL(`../../assets/monsters/camps/jungle-camp${index}.png`, import.meta.url).href;
+      this.jungleCampImages.set(`jungle-camp${index}.png`, image);
+    }
+    this.jungleMonsterImages = new Map();
+    for (const monster of JUNGLE_MONSTER_TYPES) {
+      for (const sprite of monster.sprites || [monster.sprite]) {
+        if (!sprite || this.jungleMonsterImages.has(sprite)) continue;
+        const image = new Image();
+        image.src = new URL(`../../assets/monsters/sprites/${sprite}`, import.meta.url).href;
+        this.jungleMonsterImages.set(sprite, image);
+      }
+    }
+    this.centralLakeImage = new Image();
+    this.centralLakeImage.src = new URL('../../assets/arena/central-vortex.png', import.meta.url).href;
+    this.dragonIslandImage = new Image();
+    this.dragonIslandImage.src = new URL('../../assets/arena/dragon-island.png', import.meta.url).href;
+    this.elementalDragonImages = Object.fromEntries(
+      NEUTRAL_DRAGON_STATS.variants.map((variant) => {
+        const image = new Image();
+        image.src = new URL(`../../assets/dragons/sprites/${variant.spriteFile}`, import.meta.url).href;
+        return [variant.id, image];
+      }),
+    );
+  }
+  draw(game, hover, selectedMode, selectedCard = null) {
+    const c = this.ctx,
+      w = this.canvas.width,
+      h = this.canvas.height;
+    c.clearRect(0, 0, w, h);
+    if (this.arenaBackground.complete && this.arenaBackground.naturalWidth > 0) {
+      // Show the full illustration. The expanded asset now matches the arena
+      // aspect ratio, so this uniform scale neither crops nor distorts it.
+      const scale = Math.min(w / this.arenaBackground.naturalWidth, h / this.arenaBackground.naturalHeight);
+      const imageWidth = this.arenaBackground.naturalWidth * scale;
+      const imageHeight = this.arenaBackground.naturalHeight * scale;
+      c.drawImage(
+        this.arenaBackground,
+        (w - imageWidth) / 2,
+        (h - imageHeight) / 2,
+        imageWidth,
+        imageHeight,
+      );
+    } else {
+      c.fillStyle = '#18212c';
+      c.fillRect(0, 0, w, h);
+    }
+    c.save();
+    applyArenaTransform(c, game.board.width, game.board.height);
+    this.drawBridges(c, game.board.bridges);
+    this.drawJungle(c, game);
+    this.drawCentralHazard(c, game.board.centralHazard);
+    for (const patch of game.board.grassPatches) {
+      c.fillStyle = patch.team === 0 ? '#70b85a45' : '#8dcc5545';
+      c.strokeStyle = patch.team === 0 ? '#9de87988' : '#c2f28e88';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(patch.x, patch.y, patch.radius, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    }
+    for (const structure of [...game.board.turrets, ...game.board.towers]) {
+      if (structure.hp <= 0) continue;
+      const inhibitionRange = structure.radius + structure.range * structure.inhibitionRangeMultiplier;
+      const emphasizedEnemyTurret = selectedMode === 'deploy' && selectedCard?.kind === 'troop' &&
+        game.board.turrets.includes(structure) && structure.team !== game.turns.currentTeam;
+      c.fillStyle = emphasizedEnemyTurret
+        ? '#ff334326'
+        : structure.team === 0 ? '#55e1dd10' : '#ff697810';
+      c.beginPath();
+      c.arc(structure.x, structure.y, inhibitionRange, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = emphasizedEnemyTurret
+        ? '#ff536d'
+        : structure.team === 0 ? '#55e1dd88' : '#ff697888';
+      c.lineWidth = emphasizedEnemyTurret ? 3.5 : 2;
+      c.setLineDash(emphasizedEnemyTurret ? [12, 6] : [10, 8]);
+      if (emphasizedEnemyTurret) {
+        c.shadowColor = '#ff365f';
+        c.shadowBlur = 11;
+      }
+      c.beginPath();
+      c.arc(structure.x, structure.y, inhibitionRange, 0, Math.PI * 2);
+      c.stroke();
+      c.shadowBlur = 0;
+      c.setLineDash([]);
+    }
+    for (const zone of game.board.zones) {
+      c.save();
+      if (zone.visual) {
+        const visual = zone.visual;
+        c.fillStyle = visual.fill || '#7be7ff20';
+        c.beginPath();
+        c.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = visual.stroke || '#8cecffbb';
+        c.lineWidth = visual.lineWidth || 2;
+        c.setLineDash(visual.dash || []);
+        c.beginPath();
+        c.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+        c.stroke();
+        c.setLineDash([]);
+        if (visual.innerRadiusMultiplier) {
+          c.globalAlpha = 0.75;
+          c.beginPath();
+          c.arc(zone.x, zone.y, zone.radius * visual.innerRadiusMultiplier, 0, Math.PI * 2);
+          c.stroke();
+          c.globalAlpha = 1;
+        }
+        const label = visual.label ? `${visual.label} · ` : '';
+        c.fillStyle = visual.textColor || '#eafaff';
+        c.font = 'bold 12px Segoe UI';
+        c.textAlign = 'center';
+        c.fillText(`${label}${zone.remainingTurns} TURNS`, zone.x, zone.y - zone.radius - 7);
+        c.restore();
+        continue;
+      }
+      c.fillStyle = '#7be7ff20';
+      c.strokeStyle = '#8cecffbb';
+      c.lineWidth = 2;
+      c.setLineDash([7, 5]);
+      c.beginPath();
+      c.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = '#eafaff';
+      c.font = 'bold 12px Segoe UI';
+      c.textAlign = 'center';
+      c.fillText(`⚡ ${zone.remainingTurns}`, zone.x, zone.y - zone.radius - 6);
+      c.restore();
+    }
+    c.restore();
+  }
+  drawBridges(c, bridges) {
+    for (const bridge of bridges) {
+      const image = this.bridgeImages.get(bridge.sprite);
+      if (!image?.complete || image.naturalWidth <= 0) continue;
+      const visualWidth = bridge.w * (bridge.visualWidthMultiplier || 1);
+      const crop = bridge.spriteCrop || { x: 0, y: 0, width: 1, height: 1 };
+      const sourceX = image.naturalWidth * crop.x;
+      const sourceY = image.naturalHeight * crop.y;
+      const sourceWidth = image.naturalWidth * crop.width;
+      const sourceHeight = image.naturalHeight * crop.height;
+      c.drawImage(
+        image,
+        sourceX, sourceY, sourceWidth, sourceHeight,
+        bridge.x + (bridge.w - visualWidth) / 2, bridge.y, visualWidth, bridge.h,
+      );
+    }
+  }
+  drawJungle(c, game) {
+    const scale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    for (const camp of game.jungleCamps || []) {
+      const image = this.jungleCampImages.get(camp.sprite);
+      if (image?.complete && image.naturalWidth > 0) {
+        const size = camp.visualRadius * 2;
+        const radius = camp.visualRadius;
+        c.save();
+        c.globalAlpha = camp.isSpawned ? 0.98 : 0.62;
+        c.shadowColor = '#10242a';
+        c.shadowBlur = 4;
+        c.fillStyle = '#101821';
+        c.beginPath();
+        c.arc(camp.x, camp.y, radius + 1, 0, Math.PI * 2);
+        c.fill();
+        c.shadowBlur = 0;
+        c.beginPath();
+        c.arc(camp.x, camp.y, radius, 0, Math.PI * 2);
+        c.clip();
+        c.filter = 'saturate(1.3) contrast(1.14) brightness(1.06)';
+        c.drawImage(image, camp.x - size / 2, camp.y - size / 2, size, size);
+        c.filter = 'none';
+        c.globalAlpha = camp.isSpawned ? 0.96 : 0.74;
+        c.strokeStyle = camp.isSpawned ? '#83e7d4' : '#78929b';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.arc(camp.x, camp.y, radius - 1, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      }
+      if (camp.archetype?.id === 'inseparable') {
+        const [first, second] = camp.aliveMonsters;
+        if (first && second) {
+          const dx = second.x - first.x;
+          const dy = second.y - first.y;
+          const distance = Math.hypot(dx, dy);
+          const reduction = camp.distanceEntityDamageReduction(first);
+          const maxReduction = camp.archetype.link?.maxDamageReduction || 1;
+          const intensity = Math.max(0, Math.min(1, reduction / maxReduction));
+          if (distance > 0) {
+            const angle = Math.atan2(dy, dx);
+            c.save();
+            c.lineCap = 'round';
+            c.shadowColor = '#ff183b';
+            c.shadowBlur = 3 + intensity * 17;
+            c.strokeStyle = `rgba(111, 0, 20, ${0.72 + intensity * 0.28})`;
+            c.lineWidth = 5;
+            c.beginPath();
+            c.moveTo(first.x, first.y);
+            c.lineTo(second.x, second.y);
+            c.stroke();
+            c.shadowBlur = 2 + intensity * 12;
+            c.strokeStyle = `rgba(255, ${Math.round(80 - intensity * 45)}, ${Math.round(92 - intensity * 45)}, ${0.5 + intensity * 0.5})`;
+            c.lineWidth = 2;
+            c.beginPath();
+            c.moveTo(first.x, first.y);
+            c.lineTo(second.x, second.y);
+            c.stroke();
+            const linkCount = Math.max(2, Math.floor(distance / 16));
+            for (let index = 1; index < linkCount; index++) {
+              const along = index / linkCount;
+              const x = first.x + dx * along;
+              const y = first.y + dy * along;
+              c.save();
+              c.translate(x, y);
+              c.rotate(angle);
+              c.shadowBlur = 3 + intensity * 15;
+              c.strokeStyle = '#ff334d';
+              c.lineWidth = 2.2;
+              c.beginPath();
+              c.ellipse(0, 0, 5.5, 2.6, 0, 0, Math.PI * 2);
+              c.stroke();
+              c.restore();
+            }
+            c.restore();
+          }
+        }
+      }
+      for (const monster of camp.aliveMonsters) {
+        const monsterImage = this.jungleMonsterImages.get(monster.sprite || monster.monsterConfig.sprite);
+        c.save();
+        c.translate(monster.x, monster.y);
+        c.scale(1 / scale.x, 1 / scale.y);
+        c.globalAlpha = monster.isUntargetable ? 0.18 : 1;
+        const radius = Math.max(12, monster.collisionRadius * 1.15);
+        const hasSprite = monsterImage?.complete && monsterImage.naturalWidth > 0;
+        const bounds = hasSprite ? getSpriteAlphaBounds(monsterImage) : null;
+        const zoom = 1.35;
+        const cropSize = bounds ? Math.max(bounds.width, bounds.height) / zoom : 0;
+        const centerX = bounds ? bounds.x + bounds.width / 2 : 0;
+        const centerY = bounds ? bounds.y + bounds.height / 2 : 0;
+        const cropX = bounds
+          ? Math.max(0, Math.min(monsterImage.naturalWidth - cropSize, centerX - cropSize / 2))
+          : 0;
+        const cropY = bounds
+          ? Math.max(0, Math.min(monsterImage.naturalHeight - cropSize, centerY - cropSize / 2))
+          : 0;
+        const spriteScale = bounds ? radius * 2 / cropSize : 0;
+        c.fillStyle = '#070c13f0';
+        c.shadowColor = '#36d9c477';
+        c.shadowBlur = monster.isUntargetable ? 0 : 3;
+        c.beginPath();
+        c.arc(0, 0, radius + 2, 0, Math.PI * 2);
+        c.fill();
+        if (hasSprite) {
+          c.filter = 'saturate(1.4) contrast(1.18) brightness(1.08)';
+          // Fill the circular body with a zoomed crop centered on the opaque
+          // part of the art, then let transparent appendages extend beyond it.
+          c.save();
+          c.beginPath();
+          c.arc(0, 0, radius, 0, Math.PI * 2);
+          c.clip();
+          c.drawImage(monsterImage, cropX, cropY, cropSize, cropSize, -radius, -radius, radius * 2, radius * 2);
+          c.restore();
+
+          const spriteWidth = monsterImage.naturalWidth * spriteScale;
+          const spriteHeight = monsterImage.naturalHeight * spriteScale;
+          const spriteX = -centerX * spriteScale;
+          const spriteY = -centerY * spriteScale;
+          const clipExtent = Math.max(spriteWidth, spriteHeight, radius * 2) + radius * 2;
+          c.save();
+          c.beginPath();
+          c.rect(-clipExtent, -clipExtent, clipExtent * 2, clipExtent * 2);
+          c.arc(0, 0, radius, 0, Math.PI * 2, true);
+          c.clip('evenodd');
+          c.drawImage(monsterImage, spriteX, spriteY, spriteWidth, spriteHeight);
+          c.restore();
+          c.filter = 'none';
+        } else {
+          c.fillStyle = '#c99a53';
+          c.beginPath();
+          c.arc(0, 0, radius, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.globalAlpha = 1;
+        c.strokeStyle = monster.isUntargetable ? '#bcbcbcaa' : '#82f5e1';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.arc(0, 0, radius, 0, Math.PI * 2);
+        c.stroke();
+        if (monster.isUntargetable) {
+          c.fillStyle = '#e6e9ef';
+          c.font = 'bold 10px Segoe UI';
+          c.textAlign = 'center';
+          c.fillText('HIDDEN', 0, radius + 13);
+        }
+        const barWidth = Math.max(28, radius * 1.5);
+        this.drawHealthBar(monster, -barWidth / 2, -radius - 10, barWidth, 4, '#e8c568');
+        c.restore();
+      }
+      const storage = camp.archetype?.apStorage && camp.apStored > 0;
+      if (storage && camp.isSpawned) {
+        c.fillStyle = '#161a21dd';
+        c.fillRect(camp.x - 26, camp.y + camp.radius * 0.58, 52, 16);
+        c.fillStyle = '#f0d477';
+        c.font = 'bold 10px Segoe UI';
+        c.textAlign = 'center';
+        c.fillText(`${Math.floor(camp.apStored)} / ${camp.archetype.apStorage.threshold} AP`, camp.x, camp.y + camp.radius * 0.58 + 11);
+      }
+    }
+  }
+  drawTower(t) {
+    if (t.hp <= 0) return;
+    const c = this.ctx;
+    c.save();
+    c.translate(t.x, t.y);
+    const arenaScale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    c.scale(1 / arenaScale.x, 1 / arenaScale.y);
+    const color = t.team === 0 ? '#55e1dd' : '#ff6978';
+    c.fillStyle = color;
+    c.shadowColor = color;
+    c.shadowBlur = 22;
+    const radius = t.radius || RADIUS_PER_SIZE * (t.size || 3);
+    c.fillRect(-radius, -radius, radius * 2, radius * 2);
+    c.fillStyle = '#10141b';
+    c.fillRect(-radius * 0.75, -radius * 0.75, radius * 1.5, radius * 1.5);
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(0, -radius * 0.5);
+    c.lineTo(radius * 0.5, radius / 3);
+    c.lineTo(-radius * 0.5, radius / 3);
+    c.closePath();
+    c.fill();
+    c.shadowBlur = 0;
+    const gap = 4 * Math.sqrt(t.size || 3);
+    const barHeight = 5 * Math.sqrt(t.size || 3);
+    const barWidth = radius * 1.6;
+    const barY = -radius - gap - barHeight;
+    this.drawHealthBar(t, -barWidth / 2, barY, barWidth, barHeight, color);
+    c.fillStyle = '#eef3f7';
+    c.font = 'bold 11px Segoe UI';
+    c.textAlign = 'center';
+    c.fillText(Math.round(t.hp), 0, barY - 3);
+    c.restore();
+  }
+  drawCentralHazard(c, hazard) {
+    if (!hazard) return;
+    const arenaScale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    c.save();
+    c.translate(hazard.x, hazard.y);
+    // The scenery field is mapped with separate X/Y scales. Cancel that
+    // stretch here so the hazard's gameplay radii remain round on screen.
+    c.scale(1 / arenaScale.x, 1 / arenaScale.y);
+    if (this.centralLakeImage.complete && this.centralLakeImage.naturalWidth > 0) {
+      const sourceSize = Math.min(this.centralLakeImage.naturalWidth, this.centralLakeImage.naturalHeight);
+      const sourceX = (this.centralLakeImage.naturalWidth - sourceSize) / 2;
+      const sourceY = (this.centralLakeImage.naturalHeight - sourceSize) / 2;
+      c.drawImage(
+        this.centralLakeImage,
+        sourceX,
+        sourceY,
+        sourceSize,
+        sourceSize,
+        -hazard.lakeRadius,
+        -hazard.lakeRadius,
+        hazard.lakeRadius * 2,
+        hazard.lakeRadius * 2,
+      );
+    }
+    if (hazard.phase !== 'vortex' && this.dragonIslandImage.complete && this.dragonIslandImage.naturalWidth > 0) {
+      const image = this.dragonIslandImage;
+      // Fit the composition to the gameplay geometry: preserve the island's
+      // round 98-unit footprint and scale each causeway to its 35-by-56-unit
+      // opening between the island and lake shores.
+      const islandSource = {
+        x: image.naturalWidth * 0.28,
+        y: image.naturalHeight * 0.12,
+        w: image.naturalWidth * 0.44,
+        h: image.naturalHeight * 0.76,
+      };
+      const bridgeSource = {
+        leftX: image.naturalWidth * 0.036,
+        y: image.naturalHeight * 0.39,
+        h: image.naturalHeight * 0.21,
+        w: image.naturalWidth * 0.28,
+      };
+      c.drawImage(
+        image,
+        bridgeSource.leftX,
+        bridgeSource.y,
+        bridgeSource.w,
+        bridgeSource.h,
+        -hazard.lakeRadius,
+        -hazard.smallBridgeWidth / 2,
+        hazard.lakeRadius - hazard.islandRadius,
+        hazard.smallBridgeWidth,
+      );
+      c.drawImage(
+        image,
+        image.naturalWidth - bridgeSource.leftX - bridgeSource.w,
+        bridgeSource.y,
+        bridgeSource.w,
+        bridgeSource.h,
+        hazard.islandRadius,
+        -hazard.smallBridgeWidth / 2,
+        hazard.lakeRadius - hazard.islandRadius,
+        hazard.smallBridgeWidth,
+      );
+      c.drawImage(
+        image,
+        islandSource.x,
+        islandSource.y,
+        islandSource.w,
+        islandSource.h,
+        -hazard.islandRadius,
+        -hazard.islandRadius,
+        hazard.islandRadius * 2,
+        hazard.islandRadius * 2,
+      );
+    }
+    if (hazard.phase === 'warning') {
+      c.strokeStyle = '#ff625d';
+      c.lineWidth = 3;
+      c.setLineDash([7, 4]);
+      c.beginPath();
+      c.arc(0, 0, hazard.islandRadius + 2, 0, Math.PI * 2);
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = '#521918dd';
+      const label = hazard.collapseDelayedByDragon ? 'VORTEX HELD' : `VORTEX IN ${hazard.warningTurnsRemaining}`;
+      const labelWidth = hazard.collapseDelayedByDragon ? 88 : 78;
+      c.fillRect(-labelWidth / 2, -hazard.islandRadius - 18, labelWidth, 15);
+      c.fillStyle = '#fff0d5';
+      c.font = 'bold 9px sans-serif';
+      c.textAlign = 'center';
+      c.fillText(label, 0, -hazard.islandRadius - 7);
+    }
+    c.restore();
+  }
+  drawTroop(t) {
+    if (t.burrowed) return;
+    const c = this.ctx;
+    c.save();
+    const airborne = t.effects.some((effect) => effect.type === 'airborne');
+    c.translate(t.x, t.y - (airborne ? 25 * t.size : 0));
+    const arenaScale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    c.scale(1 / arenaScale.x, 1 / arenaScale.y);
+    c.scale(t.size, t.size);
+    const color = t.team === 0 ? '#55e1dd' : '#ff6978';
+    if (t.stats.movementType === 'air' || airborne) {
+      c.fillStyle = '#07111b88';
+      c.beginPath();
+      c.ellipse(0, airborne ? 47 : 22, 18, 7, 0, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = '#d8f5ff';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(-15, -7);
+      c.quadraticCurveTo(-23, -17, -26, -9);
+      c.moveTo(15, -7);
+      c.quadraticCurveTo(23, -17, 26, -9);
+      c.stroke();
+    }
+    c.fillStyle = color;
+    c.shadowColor = color;
+    c.shadowBlur = t === window.activeTroop ? 10 : (t.isMoving && t.isMoving() ? 8 : 3.5);
+    c.beginPath();
+    if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE, -RADIUS_PER_SIZE, RADIUS_PER_SIZE * 2, RADIUS_PER_SIZE * 2);
+    else c.arc(0, 0, RADIUS_PER_SIZE, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#171b24';
+    c.beginPath();
+    if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE * 0.946, -RADIUS_PER_SIZE * 0.946, RADIUS_PER_SIZE * 1.892, RADIUS_PER_SIZE * 1.892);
+    else c.arc(0, 0, RADIUS_PER_SIZE * 0.946, 0, Math.PI * 2);
+    c.fill();
+    const icon = UNIT_ICON_IMAGES[t.stats.id];
+    if (icon?.complete && icon.naturalWidth > 0) {
+      c.save();
+      c.beginPath();
+      if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE * 0.946, -RADIUS_PER_SIZE * 0.946, RADIUS_PER_SIZE * 1.892, RADIUS_PER_SIZE * 1.892);
+      else c.arc(0, 0, RADIUS_PER_SIZE * 0.946, 0, Math.PI * 2);
+      c.clip();
+      c.drawImage(icon, -RADIUS_PER_SIZE * 0.96, -RADIUS_PER_SIZE * 0.96, RADIUS_PER_SIZE * 1.92, RADIUS_PER_SIZE * 1.92);
+      c.restore();
+      c.strokeStyle = color;
+      c.lineWidth = 0.55;
+      c.beginPath();
+      if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE * 0.946, -RADIUS_PER_SIZE * 0.946, RADIUS_PER_SIZE * 1.892, RADIUS_PER_SIZE * 1.892);
+      else c.arc(0, 0, RADIUS_PER_SIZE * 0.946, 0, Math.PI * 2);
+      c.stroke();
+    } else {
+      c.fillStyle = color;
+      c.font = '900 16px Segoe UI';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(t.stats.icon || t.stats.name?.[0] || '?', 0, 0);
+    }
+    if (!t.stats.isBuilding) {
+      c.save();
+      c.scale(1 / Math.sqrt(t.size), 1 / Math.sqrt(t.size));
+      c.rotate(t.facing || 0);
+      c.fillStyle = '#f4f6fa';
+      c.strokeStyle = '#10141b';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(19, 0);
+      c.lineTo(12, -5);
+      c.lineTo(12, 5);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+    c.shadowBlur = 0;
+    const barWidth = t.stats.isBuilding ? 52 : 44;
+    const bodyRadius = RADIUS_PER_SIZE;
+    const barHeight = 5;
+    const gap = 4 * Math.sqrt(t.size);
+    const barY = -bodyRadius - gap / t.size - barHeight;
+    this.drawHealthBar(t, -barWidth / 2, barY, barWidth, barHeight, color);
+    const jungleBuffs = t.effects.filter((effect) => effect.isJungleBuff);
+    if (jungleBuffs.length) {
+      c.save();
+      c.scale(1 / t.size, 1 / t.size);
+      const iconY = barY - 13;
+      const visibleBuffs = jungleBuffs.slice(0, 6);
+      visibleBuffs.forEach((effect, index) => {
+        const x = (index - (visibleBuffs.length - 1) / 2) * 17;
+        c.fillStyle = '#111923eF';
+        c.strokeStyle = '#ffd88a';
+        c.lineWidth = 1.4;
+        c.beginPath();
+        c.arc(x, iconY, 7, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#fff3d4';
+        c.font = 'bold 9px Segoe UI';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(effect.icon || '✦', x, iconY + 0.5);
+        const duration = effect.remainingTurns === undefined ? '∞' : `${Math.max(0, effect.remainingTurns)}t`;
+        c.font = 'bold 7px Segoe UI';
+        c.lineWidth = 2;
+        c.strokeStyle = '#111923';
+        c.strokeText(duration, x + 5, iconY + 6);
+        c.fillStyle = '#fff';
+        c.fillText(duration, x + 5, iconY + 6);
+      });
+      c.restore();
+    }
+    c.restore();
+  }
+  drawHealthBar(target, x, y, width, height, color) {
+    const c = this.ctx;
+    const ratio = Math.max(0, Math.min(1, target.hp / Math.max(1, target.maxHp)));
+    const now = Date.now();
+    const lagRatio = target.damageBarUntil > now
+      ? Math.max(ratio, Math.min(1, (target.damageBarHp || target.hp) / Math.max(1, target.maxHp)))
+      : ratio;
+    c.fillStyle = '#080b10';
+    c.fillRect(x, y, width, height);
+    if (lagRatio > ratio) {
+      const fade = target.damageBarUntil > now
+        ? Math.min(0.88, (target.damageBarUntil - now) / 500)
+        : 0;
+      c.globalAlpha = fade;
+      c.fillStyle = '#ffd34e';
+      c.fillRect(x + width * ratio, y, width * (lagRatio - ratio), height);
+      c.globalAlpha = 1;
+    } else if (target.damageBarUntil <= now) target.damageBarHp = target.hp;
+    c.fillStyle = color;
+    c.fillRect(x, y, width * ratio, height);
+  }
+  drawNeutralDragon(dragon, turnNumber) {
+    if (!dragon?.alive) return;
+    const c = this.ctx;
+    const scale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    c.save();
+    c.translate(dragon.x, dragon.y);
+    c.scale(1 / scale.x, 1 / scale.y);
+    const radius = dragon.collisionRadius;
+    const variant = dragon.variant;
+    const image = this.elementalDragonImages[variant.id];
+    c.save();
+    c.shadowColor = variant.waveColor;
+    c.shadowBlur = radius * 0.34;
+    c.globalAlpha = 0.7;
+    c.fillStyle = '#080d17';
+    c.beginPath();
+    c.arc(0, 0, radius * 1.08, 0, Math.PI * 2);
+    c.fill();
+    const tint = c.createLinearGradient(-radius, -radius, radius, radius);
+    tint.addColorStop(0, '#111927');
+    tint.addColorStop(0.55, variant.waveColor);
+    tint.addColorStop(1, '#090f19');
+    c.globalAlpha = 0.38;
+    c.fillStyle = tint;
+    c.beginPath();
+    c.arc(0, 0, radius * 1.08, 0, Math.PI * 2);
+    c.fill();
+    c.globalAlpha = 0.95;
+    c.shadowBlur = 0;
+    c.strokeStyle = variant.waveColor;
+    c.lineWidth = Math.max(1.5, radius * 0.055);
+    c.beginPath();
+    c.arc(0, 0, radius * 1.08, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+    if (image?.complete && image.naturalWidth > 0) {
+      c.save();
+      c.shadowColor = variant.waveColor;
+      c.shadowBlur = 20;
+      c.filter = 'saturate(1.35) contrast(1.15) brightness(1.08)';
+      const bounds = getSpriteAlphaBounds(image);
+      const zoom = 1.35;
+      const cropSize = Math.max(bounds.width, bounds.height) / zoom;
+      const centerX = bounds.x + bounds.width / 2;
+      const centerY = bounds.y + bounds.height / 2;
+      const cropX = Math.max(0, Math.min(image.naturalWidth - cropSize, centerX - cropSize / 2));
+      const cropY = Math.max(0, Math.min(image.naturalHeight - cropSize, centerY - cropSize / 2));
+      const spriteScale = radius * 2 / cropSize;
+
+      // Use a zoomed central crop as the circular body, then expose the
+      // transparent wings, tail, and other silhouette details beyond it.
+      c.save();
+      c.beginPath();
+      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.clip();
+      c.drawImage(image, cropX, cropY, cropSize, cropSize, -radius, -radius, radius * 2, radius * 2);
+      c.restore();
+
+      const imageWidth = image.naturalWidth * spriteScale;
+      const imageHeight = image.naturalHeight * spriteScale;
+      const imageX = -centerX * spriteScale;
+      const imageY = -centerY * spriteScale;
+      const clipExtent = Math.max(imageWidth, imageHeight, radius * 2) + radius * 2;
+      c.save();
+      c.beginPath();
+      c.rect(-clipExtent, -clipExtent, clipExtent * 2, clipExtent * 2);
+      c.arc(0, 0, radius, 0, Math.PI * 2, true);
+      c.clip('evenodd');
+      c.drawImage(image, imageX, imageY, imageWidth, imageHeight);
+      c.restore();
+      c.restore();
+    } else {
+      c.fillStyle = '#b87743';
+      c.beginPath();
+      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.strokeStyle = variant.waveColor;
+    c.lineWidth = Math.max(1.5, radius * 0.055);
+    c.beginPath();
+    c.arc(0, 0, radius, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = '#f2eadb';
+    c.lineWidth = 3;
+    c.fillStyle = '#373b40';
+    c.font = 'bold 12px Segoe UI';
+    c.textAlign = 'center';
+    c.strokeText(variant.name.toUpperCase(), 0, radius + 15);
+    c.fillText(variant.name.toUpperCase(), 0, radius + 15);
+    for (const team of [0, 1]) {
+      const bar = dragon.bars[team];
+      const color = team === 0 ? '#55e1dd' : '#ff6978';
+      const x = team === 0 ? -61 : 11;
+      const y = -radius - 25;
+      const width = 50;
+      c.fillStyle = '#10141be8';
+      c.fillRect(x - 2, y - 11, width + 4, 22);
+      c.fillStyle = '#373b40';
+      c.strokeStyle = '#eee9df';
+      c.lineWidth = 2;
+      c.font = 'bold 10px Segoe UI';
+      c.textAlign = 'left';
+      c.strokeText(team === 0 ? 'BLUE' : 'RED', x, y - 3);
+      c.fillText(team === 0 ? 'BLUE' : 'RED', x, y - 3);
+      c.fillStyle = '#080b10';
+      c.fillRect(x, y, width, 5);
+      c.fillStyle = color;
+      c.fillRect(x, y, width * Math.max(0, bar.hp / bar.maxHp), 5);
+      c.fillStyle = '#080b10';
+      c.fillRect(x, y + 7, width, 4);
+      c.fillStyle = '#d5e9ff';
+      c.fillRect(x, y + 7, width * Math.max(0, bar.shield / bar.maxShield), 4);
+      c.lineWidth = 3;
+      c.strokeStyle = '#eee9df';
+      c.fillStyle = '#373b40';
+      c.font = 'bold 14px Segoe UI';
+      c.textAlign = 'center';
+      const healthLabel = `${Math.ceil(bar.hp)} + ${Math.ceil(bar.shield)}`;
+      c.strokeText(healthLabel, x + width / 2, y + 20);
+      c.fillText(healthLabel, x + width / 2, y + 20);
+      if (dragon.isEnragedAgainst(team, turnNumber)) {
+        c.fillStyle = color;
+        c.font = 'bold 17px Segoe UI';
+        c.fillText('!', team === 0 ? -65 : 65, -radius - 9);
+      }
+    }
+    c.restore();
+  }
+  drawAttackAnimations(game) {
+    const c = this.ctx;
+    for (const animation of game.board.attackAnimations) {
+      const progress = Math.max(0, Math.min(1, animation.elapsed / animation.duration));
+      const attacker = animation.attacker;
+      const target = animation.target;
+      if (animation.kind === 'projectile') {
+        const start = animation.from;
+        const dx = target.x - start.x;
+        const dy = target.y - start.y;
+        const distance = Math.hypot(dx, dy) || 1;
+        const sourceRadius = attacker.collisionRadius || attacker.radius || 0;
+        const targetRadius = target.collisionRadius || target.radius || 0;
+        const startX = start.x + sourceRadius * dx / distance;
+        const startY = start.y + sourceRadius * dy / distance;
+        const endX = target.x - targetRadius * dx / distance;
+        const endY = target.y - targetRadius * dy / distance;
+        const x = startX + (endX - startX) * progress;
+        const y = startY + (endY - startY) * progress;
+        const color = animation.damageType === 'heal'
+          ? '#79f2ae'
+          : animation.damageType === 'magic' ? '#81aaff' : '#ffd875';
+        const tail = 15 * Math.sqrt(attacker.size || 1);
+        c.save();
+        c.globalAlpha = 1 - progress * 0.25;
+        c.strokeStyle = color;
+        c.lineWidth = 3 * Math.sqrt(attacker.size || 1);
+        c.lineCap = 'round';
+        c.shadowColor = color;
+        c.shadowBlur = 12;
+        c.beginPath();
+        c.moveTo(x - dx / distance * tail, y - dy / distance * tail);
+        c.lineTo(x, y);
+        c.stroke();
+        c.fillStyle = '#fff7dc';
+        c.beginPath();
+        c.arc(x, y, 4.5 * Math.sqrt(attacker.size || 1), 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+        continue;
+      }
+
+      const angle = Math.atan2(target.y - attacker.y, target.x - attacker.x);
+      const visualScale = Math.sqrt(attacker.size || 1);
+      const color = attacker.team === 0 ? '#b9fbff' : '#ffe0e4';
+      const fade = Math.sin(Math.PI * progress);
+      c.save();
+      c.globalAlpha = Math.max(0, fade);
+      c.translate(attacker.x, attacker.y);
+      c.rotate(angle);
+      c.scale(visualScale, visualScale);
+      c.strokeStyle = color;
+      c.fillStyle = color;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      c.shadowColor = attacker.team === 0 ? '#55e1dd' : '#ff6978';
+      c.shadowBlur = 10;
+      if (animation.style === 'swing' || animation.style === 'hook') {
+        c.lineWidth = animation.style === 'swing' ? 5 : 7;
+        const radius = animation.style === 'swing' ? 27 : 20;
+        const startAngle = animation.style === 'swing' ? -1.65 : 1.45;
+        const sweep = (animation.style === 'swing' ? 2.5 : -2.15) * progress;
+        c.beginPath();
+        c.arc(9, 0, radius, startAngle, startAngle + sweep, sweep < 0);
+        c.stroke();
+      } else {
+        const reach = animation.style === 'stab' ? 50 : animation.style === 'shove' ? 38 : 34;
+        const end = 12 + reach * progress;
+        c.lineWidth = animation.style === 'shove' ? 10 : animation.style === 'punch' ? 8 : 4;
+        c.beginPath();
+        c.moveTo(8, animation.style === 'hook' ? 4 : 0);
+        c.lineTo(end, animation.style === 'hook' ? 4 : 0);
+        c.stroke();
+        c.beginPath();
+        c.arc(end, 0, (animation.style === 'shove' ? 8 : 5), 0, Math.PI * 2);
+        c.fill();
+        if (animation.style === 'stab') {
+          c.beginPath();
+          c.moveTo(end + 8, 0);
+          c.lineTo(end - 1, -5);
+          c.lineTo(end - 1, 5);
+          c.closePath();
+          c.fill();
+        }
+      }
+      c.restore();
+    }
+  }
+  drawDamageNumbers(game) {
+    const c = this.ctx;
+    const now = Date.now();
+    game.damageNumbers = game.damageNumbers.filter((number) => now - number.createdAt < 1800);
+    for (const number of game.damageNumbers) {
+      const progress = Math.max(0, Math.min(1, (now - number.createdAt) / 1800));
+      const healing = number.kind === 'healing';
+      const height = healing ? -58 * progress : -132 * progress + 132 * progress * progress;
+      const horizontal = healing ? 0 : number.direction * 28 * progress;
+      const alpha = progress < 0.72 ? 1 : Math.max(0, (1 - progress) / 0.28);
+      const vivid = healing
+        ? [80, 255, 130]
+        : number.damageType === 'true' ? [255, 205, 72]
+        : number.damageType === 'magic' ? [77, 157, 255] : number.damageType === 'mixed' ? [197, 178, 255] : [255, 74, 72];
+      const dull = [142, 148, 158];
+      const intensity = healing ? 1 : Math.max(0, Math.min(1, number.intensity));
+      const rgb = vivid.map((channel, index) => Math.round(dull[index] + (channel - dull[index]) * intensity));
+      c.save();
+      const arenaScale = arenaTransformScale(this.canvas.width, this.canvas.height);
+      c.translate(number.x, number.y);
+      c.scale(1 / arenaScale.x, 1 / arenaScale.y);
+      c.globalAlpha = alpha;
+      c.font = '900 17px Segoe UI, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.lineWidth = 3;
+      c.strokeStyle = '#11151dcc';
+      const text = `${healing ? '+' : ''}${number.amount}`;
+      const textX = horizontal + (!healing && number.shield ? 7 : 0);
+      const textY = height;
+      c.strokeText(text, textX, textY);
+      c.fillStyle = `rgb(${rgb.join(',')})`;
+      c.fillText(text, textX, textY);
+      if (!healing && number.shield) {
+        const shieldX = textX - c.measureText(text).width / 2 - 9;
+        c.fillStyle = '#bdeaff';
+        c.strokeStyle = '#152333';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(shieldX - 5, textY - 7);
+        c.lineTo(shieldX + 5, textY - 7);
+        c.lineTo(shieldX + 4, textY + 1);
+        c.lineTo(shieldX, textY + 6);
+        c.lineTo(shieldX - 4, textY + 1);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      }
+      c.restore();
+    }
+  }
+}

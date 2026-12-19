@@ -1,0 +1,87 @@
+# Runtime mechanics reference
+
+This is the code-facing companion to [`rules/gameplay-reference.md`](../rules/gameplay-reference.md). It records shared runtime behavior that is easy to miss when reading a single hero or ability. For current balance values, use the referenced stat/config modules; this page describes their interpretation, not a second balance sheet.
+
+## Runtime ownership and lifecycle
+
+- `main.js` creates the game, menus, and browser renderer. `Game` owns match state and composes systems through `GameSystems`; it should coordinate calls rather than contain feature rules.
+- Match phases are `menu`, `draft`, `loading`, and `battle`; `winner` ends play. Draft or All Random selects heroes, then selected hero behavior roots are loaded asynchronously. A match can continue with generic behavior after a hero-module load error, which is reported to the game event log.
+- Hero modules are loaded by ID only for selected heroes. Summons and clones walk their `summonedBy` chain to locate the owning hero's hooks. Ability hooks are selected by the registered ability ID, not by a transient zone/projectile instance ID.
+- The board holds troops, fixed arena structures, terrain, zones, delayed strikes, projectiles, effects, and neutral encounters. `Player` owns two hands/decks, resources, Academy progression, Hunting Strategy, and permanent dragon stack counters.
+
+## Shared unit model and defaults
+
+`CombatUnit` provides focus, AC, effects and lifecycle methods. `Troop` adds team, attributes, movement, target eligibility and combat range; arena turrets/bases use shared combat state but have structure-specific targeting and rendering. Jungle units are troops associated with a camp; the neutral dragon exposes per-team target proxies backed by separate bars.
+
+Every troop requires `attackStyle` (`melee`, `ranged`, or `none`). If a stat sheet omits values, runtime defaults are: aggro 1, size 1 for ordinary units (0.5 for minions, drones, and summons), critical chance 0, critical-damage bonus 0, and tenacity 0. `size` sets radius to half a tile per size point. `mass` is separate. A missing movement type is treated as ground. Balance-relevant values should be explicit in the stat sheet even where runtime defaults exist.
+
+Attack and sight range effects multiply their base range. For neutral jungle units, sight range comes from the associated camp. Magic penetration combines its applicable base stat and effect values and is clamped to 0–100; armor penetration likewise cannot exceed 100%. Aggro changes candidate ordering only: distance to a target is divided by its aggro with a small positive floor.
+
+## Effective attributes and modifiers
+
+The unit reads base stats, Academy deployment modifiers, effects, dragon stacks and derived passives in a defined order. Academy upgrades are applied to a newly deployed copy of stats; existing units do not receive new purchases. Effects with a shared modifier group combine additively in their bonus over 1, then distinct groups multiply. Academy-derived passives read a common pre-passive snapshot and are applied simultaneously, so one derived passive cannot feed another. Dragon effects are team-owned and affect existing units when effective attributes are recalculated.
+
+Movement available to the route planner includes speed modifiers. Physical `movementRemaining` is spent after accounting for the multiplier, so speed changes the distance represented by that budget. Momentum Shield builds bonus speed from recorded movement, up to its configured cap; stun, knock-up and airborne reset the momentum.
+
+## Basic attack and AC resolution
+
+An ordinary troop attack requires battle phase, a living non-disabled attacker, an eligible living target inside edge-to-edge attack range, and enough AC. A building or drone may override this with its own behavior. The attack pays its AC cost before hero pre-attack hooks, so an effect triggered by spending AC (such as bleed) resolves before the attack itself. A pre-attack hook can replace the normal attack, as Rayka does to create a storm.
+
+Damage scaling sums the configured coefficients of Force, ATK, APT, and HP, then rounds. Basic attack target-maximum-HP damage is added before critical multiplier. Critical chance is clamped to 0–100%; a successful basic crit uses `(150 + criticalDamage) / 100`. An attack profile can opt out of critical hits. The hit then applies resistance/penetration and applicable structure multiplier, before the central damage pipeline. Ranged attacks use projectile visuals; melee attacks rotate through shared swing, punch, hook, shove, and stab animations.
+
+AC is accumulated when a valid focus exists. A stun resets AC to its initial value. For ordinary troops, starting a turn without focus resets to initial AC; with focus, they generate the configured amount and carry at most one attack cost of prior AC. At turn-end preparation, unfocused units again reset; focused units cap excess AC to one attack cost. Buildings follow a separate stationary AC path. Spending AC triggers each active bleed instance once for that spend operation.
+
+The automatic attack resolver includes active-team troops, that team's structures, and enraged jungle monsters. It performs passes: each actor is offered at most one attack per pass, ordered by AC remaining after one attack, with stable roster order for ties. It rebuilds candidates for another pass after the current pass. This detail differs from a continuously resorted single-action priority queue.
+
+## Central damage and healing pipeline
+
+All ordinary damage goes through `DamageResolutionSystem.applyDamage`; healing goes through `applyHealing`. These entry points record history and floating numbers and notify hero hooks. Directly changing HP inside a new ability bypasses these features and should be avoided.
+
+The damage path applies incoming-damage hero modifiers, team/skill damage multipliers, dragon vulnerability, building modifiers and jungle link reduction; then it checks ranged protective domes, target shields and damage-delay effects, applies health damage, records events and runs hit/death hooks. Exact ordering matters: damage delayed by the Borrowed Damage effect skips a second delay conversion and skips amplification/fragile recursion. Death rewards and explosions are guarded to run once. Arena structures get score or win resolution after a hit.
+
+The health-bar chip and floating number are presentation records of resolved damage. Numbers are capped to the latest 80 entries. Damage numbers are rounded for display, while combat history stores integer totals. Healing records only the amount actually restored after the max-HP cap. The dragon target proxy rejects healing and status effects.
+
+## Ability validation, spending, and targeting
+
+Ability sheets use `apCost` for the player's AP pool and `acCost` for the caster's AC pool. Hero cards use `inkCost` for their Ink cost.
+
+The central cast flow validates battle/winner state, ownership, AP and AC affordability, custom hero validation, target type/faction, and range/placement. It resolves the custom cast/activation or generic effect and only then consumes the card/resource on a successful cast. Zone, direction, unit and self targeting have separate generic paths. Directions are clamped to max range; line/arc tests account for target radius. Direct-damage abilities can include troops, buildings, arena structures, and the neutral dragon, subject to each ability's target filters and structure multiplier. Area targeting can succeed with no target when the ability allows it.
+
+Zone and strike resolution is on global turn-end ticks. A zone is added before zone damage ticks; the resolver iterates zones created during a tick as well, so a chained zone created by an `onZoneHit` hook can deal its first tick immediately. A zone can apply either damage or a set of field effects. Damage zones can include structures only when configured. Delayed strikes decrement their timer first and impact when it reaches zero. Ricochet targeting begins with the first line hit, then selects the nearest eligible target within the previous hit's configured ricochet range. Empty-direction casts can still show their projected ray when allowed.
+
+## Timed effects
+
+`EffectSystem` rejects all effects on the neutral dragon target proxy. It normalizes labels, icon and category; applies tenacity to negative durations and optimism to buffs with stochastic rounding; then refreshes or stacks effects according to ID, `refreshOnly`, `stacking`, stat modifiers and optional stack cap. Turn-duration effects tick at the turn-end status phase; second-duration effects tick in frame updates. Expired and depleted effects notify hooks where applicable.
+
+Hard control used by the shared combat resolver includes stun, airborne and knock-up variants; confusion blocks manual movement. Some other controls (for example silence) are represented as effect types and are enforced by the ability validation/hero rules that own their behavior. Control immunity is target-specific; neutral dragon is globally immune.
+
+## Deployment, movement and terrain
+
+Manual deployment validates resources, bounds, terrain, fixed structures, neutral dragon, enemy inhibition and fixed troop buildings before solving unit overlap. It plans pushes without mutating positions; failure cancels the card and cost. After the placement plan succeeds, it records one deployment per card (a multi-unit card is one squad event), spends Ink, replaces the card and applies the planned positions. Automatic summons try the push solver, then a short nearby position search; summon creation is not cancelled by a failed push solve.
+
+Manual movement is limited to the active team's controllable unit, requires no current animation, and is blocked by confusion. It keeps movement within the available terrain-adjusted budget and rejects a command that would take an existing focus beyond attack range. Terrain is tested along the whole segment. Automatic pathfinding ignores mobile troops while planning but respects hard terrain and structures; collision response then handles pushable troops. Ground river crossing uses the unit center on a bridge. The exact movement queue and timers are documented in [`rules/movement.md`](../rules/movement.md).
+
+## Arena structures, neutral systems, and end-turn ordering
+
+Turrets and the king tower focus visible enemy troops by aggro-adjusted distance, but exclude jungle monsters, units on bridges, buried units and untargetable targets. They accumulate AC during their owner's turn and fire in that team's end-turn attack phase. Their attacks are projectile events, not immediate hits.
+
+Jungle anger and visibility belong to the camp; monster focus/AC are per monster except shared-health encounters. Calm camps regenerate and roam; active camps target and attack within camp rules. Dragon focus and health/shield bars are per team. Jungle and dragon rewards update shared player records through their domain systems.
+
+At an end-turn, game hook, automatic attack/move cycles, end-turn preparation, structures/camps, zones, hero hooks, delayed damage, effects, terrain patches, building lifetimes/spawns and removal happen in a fixed sequence. Then dragon stacks heal as applicable, active team changes, central hazard and neutral timers tick, resources generate, unit/structure/camp AC is prepared, and beginning-of-turn automatic movement starts. Changing this order can change whether a newly created zone ticks immediately or whether a just-expired effect protects against end-turn damage.
+
+## Sources to audit when rules change
+
+| Rule area | Code/data source |
+| --- | --- |
+| Match lifecycle, turn ordering and summary | `core/game.js`, `core/turn_manager.js`, `core/match_summary.js` |
+| Global/map balance values | `stats/constants/global.js`, `stats/maps/arena_1.js` |
+| Targeting, attacks and AC | `combat/units/troop.js`, `combat/combat_system.js`, `combat/automatic_combat.js` |
+| Damage, healing, history and death events | `combat/damage_resolution.js`, `combat/history.js` |
+| Ability validation and generic resolution | `combat/abilities/system.js`, `combat/abilities/resolution.js` |
+| Effects | `combat/effects/catalog.js`, `combat/effects/system.js` |
+| Player commands, deployment and aim noise | `core/player/` |
+| Automatic movement, pathfinding and collisions | `core/movement/` |
+| Per-frame updates | `core/frame_update.js` |
+| Arena constraints and central hazard | `map/arena_system.js`, `map/board.js` |
+| Resources, hands and upgrades | `resources/player.js`, `resources/cards/`, `academy/` |
+| Camps and neutral dragon | `jungle/`, `stats/monsters/`, `stats/dragons/` |

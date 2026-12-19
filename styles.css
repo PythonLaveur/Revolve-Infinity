@@ -493,7 +493,7 @@ canvas {
   background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), #0d111888 calc(5% - 1px) 5%);
   pointer-events: none;
 }
-.elixir-meter .resource-track i { background: linear-gradient(90deg, #080a0d, #59616b); }
+.ink-meter .resource-track i { background: linear-gradient(90deg, #080a0d, #59616b); }
 .ap-meter .resource-track i { background: linear-gradient(90deg, #9b671f, #f5d67c); }
 .resource-drop {
   width: 42px;
@@ -508,7 +508,7 @@ canvas {
   box-shadow: 0 0 12px #000a, inset 0 1px #ffffff22;
 }
 .resource-drop strong { transform: rotate(45deg); font-size: 11px; letter-spacing: -.3px; }
-.elixir-meter .resource-drop { width: 42px; height: 42px; border-color: #717b87; }
+.ink-meter .resource-drop { width: 42px; height: 42px; border-color: #717b87; }
 .ap-meter > small { color: #f0c96b; }
 .ap-meter .resource-drop {
   width: 44px;
@@ -724,7 +724,7 @@ canvas {
   opacity: 1;
   transform: translate(-50%, 0);
 }
-.hand-dock #discardElixir,
+.hand-dock #discardInk,
 .hand-dock #discardDark {
   width: 100%;
   margin: 0;
@@ -1078,7 +1078,7 @@ canvas {
 }
 .effect-status-icon {
   display: grid;
-  grid-template-rows: 1fr 12px;
+  grid-template-rows: 10px 1fr 12px;
   flex: 0 0 38px;
   width: 38px;
   height: 42px;
@@ -1095,6 +1095,19 @@ canvas {
   font-size: 21px;
   text-align: center;
 }
+.effect-stack-count,
+.effect-stack-spacer {
+  display: block;
+  min-height: 9px;
+  color: #ffe091;
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 9px;
+  text-align: center;
+}
+.effect-status-icon.effect-buff { border-color: #53c5a1; }
+.effect-status-icon.effect-debuff { border-color: #e06c78; }
 .effect-status-icon small {
   display: block;
   padding: 0 2px;
@@ -1425,7 +1438,7 @@ canvas {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: url('./data/game-icons/Recreators_legends.png') center 38% / cover no-repeat;
+  background: url('./assets/menu/Recreators_legends.png') center 38% / cover no-repeat;
 }
 .start-menu.hidden { display: none; }
 .start-menu-card { width: min(780px, 100%); padding: clamp(24px, 5vw, 48px); color: #fff; text-align: center; transform: translateY(18vh); }

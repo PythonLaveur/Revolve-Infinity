@@ -1,0 +1,353 @@
+import { cast, applyAbilityArea, applyAbilityToTarget, teleportDestination, damageWithAbility, directionalAbilityTargets, applyDirectionalAbility, knockbackTarget } from '../combat/abilities/system.js';
+import { findPath, isPathSegmentClear, moveAutomatically } from './movement/pathfinding.js';
+import { TROOPS } from '../stats/troops.js';
+import { ABILITIES } from '../stats/abilities.js';
+import { TroopStats } from '../combat/units/stats.js';
+import { aggroAdjustedDistance } from '../combat/units/troop.js';
+import { TroopCard } from '../resources/cards/troop_card.js';
+import { AbilityCard } from '../resources/cards/ability_card.js';
+import { Board } from '../map/board.js';
+import { TurnManager } from './turn_manager.js';
+import { Draft } from '../menu/draft.js';
+import { CombatHistory } from '../combat/history.js';
+import { loadHeroBehavior } from '../heroes/registry.js';
+import { GAME_PARAMS } from '../stats/constants/index.js';
+import { Player } from '../resources/player.js';
+import { GameSystems } from './systems.js';
+
+const HERO_ABILITY_HOOKS = new Set([
+  'validateAbility', 'activateAbility', 'castAbility', 'onAbilityHit', 'onZoneHit', 'chainZone',
+]);
+
+export class Game extends GameSystems {
+  constructor() {
+    super();
+    this.stats = Object.fromEntries(TROOPS.map((t) => [t.id, new TroopStats(t)]));
+    this.abilities = Object.fromEntries(ABILITIES.map((a) => [a.id, a]));
+    this.players = [new Player(0), new Player(1)];
+    for (const player of this.players) player.game = this;
+    this.phase = 'menu';
+    this.draft = new Draft(TROOPS.map((hero) => hero.id), {
+      onPick: (team, heroId) => this.addDraftedHero(team, heroId),
+      onComplete: () => this.finishHeroSetup('Draft complete. Blue takes the first turn.'),
+    });
+    this.board = new Board();
+    this.board.game = this;
+    for (const structure of [...this.board.turrets, ...this.board.towers]) structure.game = this;
+    this.turns = new TurnManager();
+    this.score = [0, 0];
+    this.winner = null;
+    this.scoredTurrets = new Set();
+    this.squadCounter = 1;
+    this.shakeTimer = 0;
+    this.events = [];
+    this.message = 'Blue: deploy or act';
+    this.beginningMovementQueue = null;
+    this.history = new CombatHistory();
+    this.damageNumbers = [];
+    this.movementDiagnostics = [];
+    this.meleeAttackAnimationIndex = 0;
+    this.heroBehaviors = new Map();
+    this.heroLoads = new Map();
+    this.loadingProgress = { loaded: 0, total: 0 };
+    this.neutralDragon = null;
+    this.neutralDragonRespawnAt = GAME_PARAMS.neutralDragon.initialSpawnAfterTurns + 1;
+    this.neutralDragonNextVariantIndex = 0;
+    this.neutralDragonCollapseDelayLogged = false;
+    this.initializeJungle();
+  }
+  teamName(team) {
+    return team === 0 ? 'Blue' : 'Red';
+  }
+  startDraft() {
+    if (this.phase !== 'menu') return false;
+    this.phase = 'draft';
+    return true;
+  }
+  startRandomMatch(random = Math.random) {
+    if (this.phase !== 'menu') return false;
+    const pool = TROOPS.map((hero) => hero.id);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const teamSize = GAME_PARAMS.teamSize;
+    const selected = pool.slice(0, teamSize * 2);
+    for (let team = 0; team < 2; team++)
+      for (const heroId of selected.slice(team * teamSize, (team + 1) * teamSize))
+        this.addDraftedHero(team, heroId);
+    this.phase = 'loading';
+    this.finishHeroSetup('All Random match ready. Blue takes the first turn.');
+    return true;
+  }
+  finishHeroSetup(message) {
+    this.phase = 'loading';
+    const loadingStartedAt = Date.now();
+    const loads = [...this.heroLoads.values()];
+    this.loadingProgress = { loaded: 0, total: loads.length };
+    const trackedLoads = loads.map((load) => load.then(
+      (value) => { this.loadingProgress.loaded += 1; return value; },
+      (error) => { this.loadingProgress.loaded += 1; throw error; },
+    ));
+    Promise.allSettled(trackedLoads).then(async (results) => {
+      const minimumLoadingMs = 450;
+      const remainingLoadingMs = minimumLoadingMs - (Date.now() - loadingStartedAt);
+      if (remainingLoadingMs > 0)
+        await new Promise((resolve) => setTimeout(resolve, remainingLoadingMs));
+      const failures = results.filter((result) => result.status === 'rejected');
+      for (const player of this.players) {
+        player.heroDeck.shuffle();
+        player.abilityDeck.shuffle();
+        player.heroHand.fill();
+        player.abilityHand.fill();
+      }
+      this.phase = 'battle';
+      this.turns.currentTeam = 0;
+      this.startJungle();
+      if (failures.length) {
+        console.error('Failed to load selected hero behavior modules:', failures.map((result) => result.reason));
+        this.addEvent(`${failures.length} hero behavior module(s) failed to load; the match will continue with generic behavior.`, null);
+      } else this.addEvent(message, 0);
+    });
+  }
+  surrender(team = this.turns.currentTeam) {
+    if (this.phase !== 'battle' || this.winner !== null) return false;
+    this.winner = 1 - team;
+    this.addEvent(`${this.teamName(team)} surrendered. ${this.teamName(this.winner)} wins.`, team);
+    return true;
+  }
+  addEvent(message, team = null) {
+    this.message = message;
+    this.events.push({ message, team });
+  }
+  addDraftedHero(team, heroId) {
+    const player = this.players[team];
+    const stats = this.stats[heroId];
+    if (!player || !stats) return;
+    player.heroDeck.cards.push(new TroopCard(stats));
+    for (const ability of Object.values(this.abilities).filter((item) => item.troop === heroId))
+      player.abilityDeck.cards.push(new AbilityCard(ability));
+    this.loadDraftedHeroBehavior(heroId);
+    this.addEvent(`${this.teamName(team)} drafted ${stats.name}.`, team);
+  }
+  loadDraftedHeroBehavior(heroId) {
+    if (this.heroLoads.has(heroId)) return this.heroLoads.get(heroId);
+    const loading = loadHeroBehavior(heroId).then((behavior) => {
+      this.heroBehaviors.set(heroId, behavior);
+      return behavior;
+    });
+    this.heroLoads.set(heroId, loading);
+    return loading;
+  }
+  applyHeroHook(troop, hook, ...args) {
+    let owner = troop;
+    while (owner && !this.heroBehaviors.has(owner.stats?.id) && !this.heroLoads.has(owner.stats?.id))
+      owner = owner.summonedBy;
+    const heroId = owner?.stats?.id || troop?.stats?.id;
+    const behavior = this.heroBehaviors.get(heroId);
+    const invoke = (loaded) => {
+      if (HERO_ABILITY_HOOKS.has(hook)) {
+        const source = args.find((value) => value && typeof value.id === 'string' && loaded.abilities?.[value.id]) ||
+          args.find((value) => value && typeof value.abilityId === 'string' && loaded.abilities?.[value.abilityId]);
+        const abilityId = loaded.abilities?.[source?.id]
+          ? source.id
+          : source?.abilityId;
+        return abilityId ? loaded.abilities?.[abilityId]?.[hook]?.(this, troop, ...args) : undefined;
+      }
+      return loaded[hook]?.(this, troop, ...args);
+    };
+    if (behavior) return invoke(behavior);
+    return this.heroLoads.get(heroId)?.then(invoke);
+  }
+  notifyHeroHooks(hook, ...args) {
+    return this.board.troops
+      .filter((troop) => this.stats[troop.stats?.id])
+      .map((troop) => this.applyHeroHook(troop, hook, ...args));
+  }
+  activeHeroes() {
+    return this.board.troops.filter((troop) => this.stats[troop.stats?.id]);
+  }
+  chooseDraftHero(heroId) {
+    return this.phase === 'draft' && this.draft.choose(heroId);
+  }
+  historyOf(unit) { return this.history.ensure(unit); }
+  mostDamageDealer(unit) { return this.history.mostDamageDealer(unit); }
+  alliesAttackedNear(unit, radius, sinceEventId = 0) {
+    return this.history.allyAttackedWithin(unit, radius, sinceEventId);
+  }
+  matchSummary(team = null) { return this.history.summary(team); }
+  recordMovementDiagnostic(type, unit = null, details = {}) {
+    this.movementDiagnostics.push({
+      type,
+      unit: unit?.stats?.name || unit?.stats?.id || 'unknown',
+      team: unit?.team ?? null,
+      turn: this.turns?.number ?? null,
+      timestamp: new Date().toISOString(),
+      ...details,
+    });
+  }
+  showDamageArea(area) {
+    this.board.areaEffects.push({ ...area, duration: 2, remainingSeconds: 2 });
+  }
+  segmentIntersects(a, b, c, d) {
+    const cross = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    const abC = cross(a, b, c),
+      abD = cross(a, b, d);
+    const cdA = cross(c, d, a),
+      cdB = cross(c, d, b);
+    return abC * abD <= 0 && cdA * cdB <= 0;
+  }
+  isArenaTower(source) {
+    return Boolean(source && (source.type === 'base' || source.layer));
+  }
+  activePlayer() {
+    return this.players[this.turns.currentTeam];
+  }
+  targetsFor(troop) {
+    if (troop.stats.isNeutralMonster) {
+      return this.board.troops.filter((unit) =>
+        (unit.team === 0 || unit.team === 1) && unit.hp > 0 && !unit.burrowed &&
+        troop.camp?.contains(unit, unit.collisionRadius),
+      );
+    }
+    if (troop.stats.targetPreference === 'allies')
+      return this.board.troops.filter(
+        (unit) =>
+          unit.team === troop.team &&
+          unit !== troop &&
+          unit.hp > 0 &&
+          !unit.burrowed &&
+          !unit.stats.isBuilding,
+      );
+    const targets = this.board.enemyTargets(troop.team);
+    if ((this.players[troop.team]?.huntLevel || 0) > 0) {
+      const dragonTarget = this.neutralDragon?.targetFor(troop.team);
+      if (dragonTarget) targets.push(dragonTarget);
+      targets.push(...this.jungleTargetsFor(troop.team));
+    }
+    return targets;
+  }
+  isMoving() {
+    return Boolean(this.beginningMovementQueue?.length) || this.board.troops.some((t) => t.isMoving());
+  }
+  discardAbilities(resource, cards = null) {
+    if (this.winner !== null) return false;
+    const player = this.activePlayer();
+    const enough = resource === 'ink'
+      ? player.ink >= GAME_PARAMS.economy.redrawCost
+      : player.ap >= GAME_PARAMS.economy.redrawCost;
+    if (!enough) {
+      this.message = 'Not enough resource';
+      return false;
+    }
+    const count = cards
+      ? player.abilityHand.discardSelected(cards, GAME_PARAMS.hands.redrawMax)
+      : player.abilityHand.discardSelected(player.abilityHand.cards.slice(0, GAME_PARAMS.hands.redrawMax), GAME_PARAMS.hands.redrawMax);
+    if (!count) {
+      this.message = 'No skill cards selected';
+      return false;
+    }
+    if (resource === 'ink') player.ink -= GAME_PARAMS.economy.redrawCost;
+    else player.ap -= GAME_PARAMS.economy.redrawCost;
+    const resourceName = resource === 'ink' ? 'Ink' : 'AP';
+    this.message = `Discarded ${count} skill card${count === 1 ? '' : 's'} (-${GAME_PARAMS.economy.redrawCost} ${resourceName})`;
+    return true;
+  }
+  endTurn() {
+    if (this.winner !== null || this.phase !== 'battle' || this.endTurnResolution) return;
+    const ending = this.activePlayer();
+    for (const troop of this.board.troops) this.applyHeroHook(troop, 'onTurnStart');
+    this.endTurnResolution = { ending, autoAttacks: [], iterations: 0 };
+    this.resolveEndTurnCombatCycle();
+  }
+  resolveEndTurnCombatCycle() {
+    const state = this.endTurnResolution;
+    if (!state || this.winner !== null) {
+      this.endTurnResolution = null;
+      return;
+    }
+    state.iterations += 1;
+    const attackMessages = this.autoAttack(state.ending);
+    state.autoAttacks.push(...attackMessages);
+    if (this.winner !== null) {
+      this.endTurnResolution = null;
+      return;
+    }
+    const movers = state.ending.units.filter((unit) =>
+      unit.hp > 0 && !unit.stats.isBuilding && !unit.stunned && !unit.burrowed && unit.availableMovement > 0.01,
+    );
+    if (movers.length && state.iterations < 16) {
+      const positions = new Map(movers.map((unit) => [unit, { x: unit.x, y: unit.y }]));
+      this.executeBeginningMovement(state.ending, {
+        units: movers,
+        onComplete: () => {
+          const moved = movers.some((unit) => {
+            const start = positions.get(unit);
+            return start && Math.hypot(unit.x - start.x, unit.y - start.y) > 0.05;
+          });
+          if (moved) this.resolveEndTurnCombatCycle();
+          else this.finishEndTurn(state.ending);
+        },
+      });
+      return;
+    }
+    this.finishEndTurn(state.ending);
+  }
+  finishEndTurn(ending) {
+    const state = this.endTurnResolution;
+    if (!state || this.winner !== null) {
+      this.endTurnResolution = null;
+      return;
+    }
+    ending.units.forEach((t) => t.prepareEndTurn(this.targetsFor(t)));
+    this.finishArenaStructuresTurn(ending.team);
+    this.finishJungleTeamTurn(ending.team);
+    this.tickZones();
+    for (const troop of this.board.troops) this.applyHeroHook(troop, 'onTurnEnd');
+    this.tickStrikes();
+    for (const troop of this.board.troops) {
+      this.tickDelayedDamage(troop);
+      const effectsBeforeTick = [...troop.effects];
+      troop.tickEffects();
+      for (const effect of effectsBeforeTick)
+        if (!troop.effects.includes(effect))
+          this.applyHeroHook(effect.sourceUnit || troop, 'onEffectExpired', troop, effect);
+    }
+    for (const structure of [...this.board.turrets, ...this.board.towers]) structure.tickEffects();
+    this.tickGrassPatches();
+    for (const troop of this.board.troops) this.applyHeroHook(troop, 'onAfterTurnResolution');
+    this.tickBuildings();
+    this.board.removeDefeated();
+    for (const player of this.players) {
+      player.units = player.units.filter((u) => u.hp > 0);
+    }
+    this.restoreDragonWaterBuff(ending);
+    this.turns.end();
+    this.tickCentralHazard();
+    this.tickNeutralDragon(ending.team);
+    this.tickJungle(ending.team);
+    const next = this.activePlayer();
+    next.generate();
+    next.units.forEach((t) => t.reset(this.targetsFor(t)));
+    this.prepareArenaStructuresForTurn(next.team);
+    this.prepareJungleTeamTurn(next.team);
+    this.endTurnResolution = null;
+    this.executeBeginningMovement(next);
+    const turnMsg = `${this.teamName(next.team)}'s turn; ${next.ink} Ink and ${next.ap} AP available`;
+    this.message = state.autoAttacks.length > 0 ? `${state.autoAttacks.join('; ')}. ${turnMsg}` : turnMsg;
+    for (const event of state.autoAttacks) this.events.push({ message: event, team: ending.team });
+    this.events.push({ message: turnMsg, team: next.team });
+  }
+  cast(...args) { return cast(this, ...args); }
+  applyAbilityArea(...args) { return applyAbilityArea(this, ...args); }
+  applyAbilityToTarget(...args) { return applyAbilityToTarget(this, ...args); }
+  teleportDestination(...args) { return teleportDestination(this, ...args); }
+  damageWithAbility(...args) { return damageWithAbility(this, ...args); }
+  directionalAbilityTargets(...args) { return directionalAbilityTargets(this, ...args); }
+  applyDirectionalAbility(...args) { return applyDirectionalAbility(this, ...args); }
+  knockbackTarget(...args) { return knockbackTarget(this, ...args); }
+  findPath(...args) { return findPath(this, ...args); }
+  isPathSegmentClear(...args) { return isPathSegmentClear(this, ...args); }
+  moveAutomatically(...args) { return moveAutomatically(this, ...args); }
+
+}

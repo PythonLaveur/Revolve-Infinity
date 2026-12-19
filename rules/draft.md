@@ -1,7 +1,23 @@
 # Draft des héros
 
-La pool comprend les héros présents dans data/stats et les catalogues agrégés. L’ordre est : Red bannit 1 héros, Blue en bannit 2, Red en bannit 1 ; Blue choisit 1 héros, puis Red 2, Blue 2, Red 2, Blue 2, Red 2, Blue 2 et Red 1. Chaque ban ou pick dispose de 15 secondes. À expiration, le premier héros encore disponible est choisi automatiquement.
+La pool est créée depuis le catalogue de héros dans `stats/heroes/`. Le mode draft suit cet ordre configuré dans `stats/constants/global.js` :
 
-Un ban retire le héros de la pool pour les deux équipes. Un héros choisi ne peut pas être sélectionné par l’adversaire. Chaque pick ajoute la carte du héros au deck des héros et ses cartes de compétence au deck de compétences du joueur. Après le draft, chaque joueur pioche trois héros parmi sept et neuf compétences parmi vingt et une. Jouer une carte la remplace par la prochaine de son deck ; un aperçu de cette prochaine carte reste visible. Sept héros sont choisis par équipe ; il n’y a pas de construction de deck.
+1. Red bannit 1 héros.
+2. Blue bannit 2 héros.
+3. Red bannit 1 héros.
+4. Blue choisit 1 héros.
+5. Red choisit 2 héros.
+6. Blue choisit 2 héros.
+7. Red choisit 2 héros.
+8. Blue choisit 2 héros.
+9. Red choisit 2 héros.
+10. Blue choisit 2 héros.
+11. Red choisit 1 héros.
 
-Le joueur peut défausser jusqu’à trois cartes de compétence de sa main et piocher leurs remplacements contre 100 AP ou 100 Elixir. Cette action ne défausse pas les cartes de héros.
+Chaque choix ou ban a 15 secondes. Si le délai expire, le premier élément disponible dans l'ordre de la pool est automatiquement choisi/banni. Toute sélection invalide ou déjà retirée de la pool est refusée sans avancer le tour. Un ban retire le héros aux deux joueurs. Chaque héros choisi ne peut être repris par l'autre équipe.
+
+Un pick ajoute une carte de héros à la pioche de héros et toutes les cartes de compétences de ce héros à la pioche de compétences. Il n'y a pas de phase de deckbuilding. Les cartes des deux joueurs sont mélangées lors de la préparation du match, puis chaque main est remplie.
+
+Chaque équipe choisit sept héros. Au début du match, elle a trois héros et neuf compétences en main. Les aperçus révèlent la prochaine carte de chaque pioche. Les cartes jouées sont recyclées au fond après le remplacement. Défausser des cartes ne concerne que les compétences : coût 100 AP ou 100 Ink, maximum trois cartes par action.
+
+Le mode All Random utilise le même catalogue et choisit 14 héros distincts après mélange, sept par équipe; il saute la phase de draft. L'ordre des bans/picks, la taille d'équipe, les tailles de main et le délai sont des données de configuration, pas des nombres dupliqués dans l'interface.

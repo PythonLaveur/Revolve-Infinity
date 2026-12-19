@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Troop } from '../units/troop.js';
-import { JungleCamp } from '../engine/jungle/camp.js';
-import { JUNGLE_MONSTERS_BY_ID } from '../data/jungle/monsters/index.js';
-import { applyJungleKillerBuff, grantJungleReward, tickJungleInactivityBuffs } from '../engine/jungle/rewards.js';
-import eternalWaitingBehavior from '../engine/jungle/monsters/eternal_waiting.js';
-import ledgerBehavior from '../engine/jungle/monsters/ledger_of_love.js';
-import fortifiedHeartBehavior from '../engine/jungle/monsters/fortified_heart.js';
-import fadingPassionBehavior from '../engine/jungle/monsters/fading_passion.js';
-import { DamageResolutionSystem } from '../engine/damage_resolution.js';
-import { GAME_PARAMS } from '../data/game_parameters.js';
+import { Troop } from '../combat/units/troop.js';
+import { JungleCamp } from '../jungle/minor_monsters/camp.js';
+import { JUNGLE_MONSTERS_BY_ID } from '../stats/monsters/index.js';
+import { applyJungleKillerBuff, grantJungleReward, tickJungleInactivityBuffs } from '../jungle/rewards.js';
+import eternalWaitingBehavior from '../jungle/minor_monsters/eternal_waiting.js';
+import ledgerBehavior from '../jungle/minor_monsters/ledger_of_love.js';
+import fortifiedHeartBehavior from '../jungle/minor_monsters/fortified_heart.js';
+import fadingPassionBehavior from '../jungle/minor_monsters/fading_passion.js';
+import { DamageResolutionSystem } from '../combat/damage_resolution.js';
+import { GAME_PARAMS } from '../stats/constants/index.js';
 
 function makeTroop(team = 0, stats = {}) {
   return new Troop({
@@ -24,7 +24,7 @@ function makeTroop(team = 0, stats = {}) {
 
 function makePlayer(team = 0) {
   return {
-    team, ap: 0, elixir: 0, huntXp: 0, units: [],
+    team, ap: 0, ink: 0, huntXp: 0, units: [],
     awardHuntXp(amount) { this.huntXp += amount; },
   };
 }
@@ -66,9 +66,9 @@ test('Authenticity stacks additively and cap at four', () => {
     applyJungleKillerBuff(hero, config, `jungle-authenticity-${hero.id}`, 1);
   const buff = hero.effects.find((effect) => effect.id === `jungle-authenticity-${hero.id}`);
   assert.equal(buff.stacks, 4);
-  assert.equal(hero.skillStatMultiplier('atk'), 1.12);
-  assert.equal(hero.skillStatMultiplier('apt'), 1.12);
-  assert.equal(hero.skillStatMultiplier('force'), 1.12);
+  assert.equal(hero.skillStatMultiplier('atk'), 1.08);
+  assert.equal(hero.skillStatMultiplier('apt'), 1.08);
+  assert.ok(Math.abs(hero.skillStatMultiplier('force') - 1.16) < 1e-9);
 });
 
 test('Eternal Waiting virtue activates after two quiet turns and resets after combat', () => {
@@ -175,17 +175,17 @@ test('Fading Passion attack decay resets when calm and cadence resets on focus c
 test('Bonus Notification Letters do not receive kill rewards', () => {
   const { camp, game } = spawnCampFor('thousand_notifications');
   const original = camp.aliveOriginalMonsters[0];
-  const bonusBefore = game.players[0].elixir;
+  const bonusBefore = game.players[0].ink;
   camp.spawnBonusLetter(original);
   const bonus = camp.monsters.find((unit) => unit.isBonusLetter);
   bonus.hp = 0;
   camp.onMonsterKilled(bonus, makeTroop());
-  assert.equal(game.players[0].elixir, bonusBefore);
+  assert.equal(game.players[0].ink, bonusBefore);
   assert.equal(game.players[0].huntXp, 0);
   original.hp = 0;
   const killer = makeTroop();
   camp.onMonsterKilled(original, killer);
-  assert.equal(game.players[0].elixir, 30);
+  assert.equal(game.players[0].ink, 30);
   assert.equal(killer.effects.find((effect) => effect.type === 'jungle-tenacity').amount, 5);
 });
 

@@ -1,0 +1,76 @@
+export const EFFECT_CATEGORIES = Object.freeze({ BUFF: 'buff', DEBUFF: 'debuff', OTHER: 'other' });
+
+export const STANDARD_EFFECTS = Object.freeze({
+  'move-speed': { label: 'Movement speed', icon: '➤', category: 'other' },
+  'attack-range': { label: 'Attack range', icon: '⌖', category: 'other' },
+  'sight-range': { label: 'Sight range', icon: '◉', category: 'other' },
+  'ac-generation': { label: 'AC generation', icon: '⚡', category: 'other' },
+  'magic-penetration': { label: 'Magic penetration', icon: '✧', category: 'other' },
+  'armor-penetration': { label: 'Armor penetration', icon: '⚔', category: 'other' },
+  defense: { label: 'Defense', icon: '⬟', category: 'other' },
+  shield: { label: 'Shield', icon: '⛨', category: 'buff' },
+  stun: { label: 'Stun', icon: '✹', category: 'debuff' },
+  confused: { label: 'Confusion', icon: '?', category: 'debuff' },
+  silence: { label: 'Silence', icon: '⊘', category: 'debuff' },
+  bleed: { label: 'Bleed', icon: '🩸', category: 'debuff' },
+  fragile: { label: 'Fragile', icon: '◇', category: 'debuff' },
+  airborne: { label: 'Airborne', icon: '↑', category: 'debuff' },
+  'knock-up': { label: 'Knock up', icon: '↑', category: 'debuff' },
+  knockup: { label: 'Knock up', icon: '↑', category: 'debuff' },
+  'protective-dome': { label: 'Protective dome', icon: '⬡', category: 'buff' },
+  'damage-reflect': { label: 'Damage reflection', icon: '↗', category: 'buff' },
+});
+
+export const SEMI_STANDARD_EFFECTS = Object.freeze({
+  'jungle-buff': { label: 'Jungle reward', icon: '✦', category: 'buff' },
+  'jungle-basic-slow': { label: 'Basic attack slow', icon: '❄', category: 'debuff' },
+  'jungle-damage-delay': { label: 'Borrowed time', icon: '◷', category: 'buff' },
+  'jungle-delayed-damage': { label: 'Borrowed damage', icon: '⌛', category: 'debuff' },
+  'jungle-death-explosion': { label: 'Death explosion', icon: '☠', category: 'buff' },
+  'jungle-tenacity': { label: 'Tenacity', icon: '⌁', category: 'buff' },
+  'jungle-authenticity': { label: 'Authenticity', icon: '✧', category: 'buff' },
+  'jungle-penetration': { label: 'Penetration', icon: '⌖', category: 'buff' },
+  'jungle-death-heal': { label: 'Death heal', icon: '✚', category: 'buff' },
+});
+
+export function effectMetadata(effectOrType) {
+  const type = typeof effectOrType === 'string' ? effectOrType : effectOrType?.type;
+  return SEMI_STANDARD_EFFECTS[type] || STANDARD_EFFECTS[type] || { label: String(type || 'Effect').replaceAll('-', ' '), icon: '✦', category: 'other' };
+}
+
+export function effectCategory(effect = {}) {
+  const explicit = effect.category || effect.tag;
+  if (Object.values(EFFECT_CATEGORIES).includes(explicit)) return explicit;
+  if (effect.isBuff || effect.isPositive) return EFFECT_CATEGORIES.BUFF;
+  if (effect.isNegative || effect.isDebuff || effect.isControl) return EFFECT_CATEGORIES.DEBUFF;
+  const metadata = effectMetadata(effect);
+  if (metadata.category !== EFFECT_CATEGORIES.OTHER) return metadata.category;
+  if (['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'bleed', 'fragile'].includes(effect.type))
+    return EFFECT_CATEGORIES.DEBUFF;
+  if (['move-speed', 'ac-generation', 'attack-range', 'sight-range'].includes(effect.type) && Number(effect.multiplier) < 1)
+    return EFFECT_CATEGORIES.DEBUFF;
+  if (['move-speed', 'ac-generation', 'attack-range', 'sight-range'].includes(effect.type) && Number(effect.multiplier) > 1)
+    return EFFECT_CATEGORIES.BUFF;
+  if (effect.type === 'defense' && (Number(effect.armor) < 0 || Number(effect.magicResist) < 0))
+    return EFFECT_CATEGORIES.DEBUFF;
+  if (effect.type === 'defense' && (Number(effect.armor) > 0 || Number(effect.magicResist) > 0))
+    return EFFECT_CATEGORIES.BUFF;
+  if (effect.statModifiers) {
+    const values = Object.values(effect.statModifiers).filter(Number.isFinite);
+    if (values.length && values.every((value) => value >= 1)) return EFFECT_CATEGORIES.BUFF;
+    if (values.some((value) => value < 1)) return EFFECT_CATEGORIES.DEBUFF;
+  }
+  return metadata.category;
+}
+
+export function normalizeEffect(effect = {}) {
+  const metadata = effectMetadata(effect);
+  const category = effectCategory(effect);
+  return {
+    ...effect,
+    category,
+    tag: effect.tag || category,
+    icon: effect.icon || metadata.icon,
+    displayLabel: effect.displayLabel || metadata.label,
+  };
+}

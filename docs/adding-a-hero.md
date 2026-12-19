@@ -1,23 +1,23 @@
 # Adding a hero
 
-Keep balance values and mechanics separate: hero-specific numbers belong in data/stats/<id>.js, while behavior belongs in heroes/<id>.js.
+Keep balance data separate from behavior. A hero should plug into the shared combat, movement, deployment, and effect systems without adding an id-specific branch to `core/game.js` or `combat/`.
 
-## 1. Add balance data
+## 1. Add the stat sheets
 
-Create a stat module that exports HERO_STATS and an ABILITIES array. Include all combat, movement, collision, resource, presentation and ability fields needed at runtime. Declare `attackStyle` explicitly as `melee` or `ranged`; use `none` only for non-attacking buildings. Do not infer it from attack range. `attackTypes` separately lists the kinds of targets the unit can hit. Include three abilities for a draft-ready hero. Use data/stats/turrets.js as the pattern for shared arena structure values.
+Create `stats/heroes/<id>/stats.js` for core attributes and `stats/heroes/<id>/abilities/<ability-id>.js` for each ability's data. Export those sheets from the hero's `index.js`. Include all defaults explicitly, declare `attackStyle`, and keep ids consistent with the card catalog. Add the hero to `stats/troops.js` and its abilities to `stats/abilities.js`.
 
-## 2. Register the stat module
+Put the player-facing overview and ability descriptions in `stats/heroes/<id>/gameplay.md`.
 
-Add the module import to data/troops.js and data/abilities.js, and include its HERO_STATS and ABILITIES in their aggregate arrays. The shared draft takes its hero pool from TROOPS and grants the picked hero's cards from ABILITIES.
+## 2. Add behavior modules
 
-## 3. Add hero behavior
+Create `heroes/<id>/main.js`, `passive.js`, and one file under `abilities/` for every ability. The main module composes those exports. Use generic hooks for common combat events; keep an ability's unique targeting, cast, or hit behavior in that ability's file. Put passive behavior in `passive.js` and ability behavior in its matching ability module.
 
-Create heroes/<id>.js and export heroId plus a default behavior factory. The behavior factory returns only the generic lifecycle hooks this hero needs. The registry imports a module when that hero is drafted; do not add hero-name conditionals to engine, UI or rendering code.
+`heroes/registry.js` lazy-loads the composition root by hero id. Do not import every hero behavior from the game coordinator.
 
-Hooks include ability validation/activation/casting, basic attack reactions, incoming damage reactions, turn and frame callbacks, zone reactions, and effect lifecycle callbacks. Check engine/game.js for current generic hook names and call signatures.
+## 3. Use shared systems
 
-Use game.applyDamage and game.history for combat transactions. Use unit.addEffect for timed effects and shared movement functions for routes and collision. Keep unique presentation declarative through stat fields and effect/zone metadata.
+Use the common damage and healing transaction, shared target selection, `core/movement/`, and `unit.addEffect()` for standard timed effects. For a standard effect, use the common catalog. For a named effect with standard behavior, add metadata and let hero hooks handle its special interactions. Keep wholly custom behavior inside the hero or ability module that owns it.
 
-## 4. Document and review
+## 4. Update docs and catalogs
 
-Add or update data/unit-descriptions/<id>.md for the hero overview and ability details. Put shared gameplay rules in rules/ and technical authoring notes in docs/. Verify the catalog ID, module ID, filenames, and ability ownership all match.
+Update `stats/troops.js`, `stats/abilities.js`, the hero's gameplay description, and any shared rules affected by the new mechanic. Keep technical authoring guidance in `docs/` and gameplay rules in `rules/`.

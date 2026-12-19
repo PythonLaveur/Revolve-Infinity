@@ -1,0 +1,10 @@
+import createPassiveBehavior from '../passive.js';
+const passive = createPassiveBehavior();
+export const abilityId = "kaguya_force_field";
+export const validateAbility = (...args) => passive.validateAbility?.(...args);
+export const activateAbility = (...args) => passive.activateAbility?.(...args);
+export const castAbility = (...args) => passive.castAbility?.(...args);
+export const onAbilityHit = (...args) => passive.onAbilityHit?.(...args);
+export const onZoneHit = (...args) => passive.onZoneHit?.(...args);
+export const chainZone = (...args) => passive.chainZone?.(...args);
+export default { abilityId, validateAbility, activateAbility, castAbility, onAbilityHit, onZoneHit, chainZone };

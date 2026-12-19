@@ -1,21 +1,22 @@
-import { Game } from './engine/game.js';
-import { Renderer } from './rendering/renderer.js';
-import { applyArenaTransform, arenaTransformScale, screenToArena } from './rendering/arena_coordinates.js';
-import { drawStructureSprite } from './rendering/structure_sprites.js';
-import { Hud } from './ui/hud.js';
-import { BottomPanel } from './ui/bottom_panel.js';
-import { DraftPanel } from './ui/draft_panel.js';
-import { MatchSummary } from './ui/match_summary.js';
-import { StartMenu } from './ui/start_menu.js';
-import { applyResistance, scaleDamage } from './units/damage.js';
-import { collisionRadiusOf, edgeDistanceBetween, RADIUS_PER_SIZE } from './units/stats.js';
-import { GAME_PARAMS } from './data/game_parameters.js';
-import { BASE_STATS, TURRET_STATS } from './data/stats/turrets.js';
-import { NEUTRAL_DRAGON_STATS } from './data/jungle/monsters/dragon.js';
-import { RESOURCE_STATS } from './engine/player_resources.js';
-import { AcademyPanel } from './ui/academy.js';
-import { AimNoise } from './ui/aim_noise.js';
-import { UNIT_ICON_IMAGES } from './data/unit_icons.js';
+import { Game } from './core/game.js';
+import { Renderer } from './map/rendering/renderer.js';
+import { applyArenaTransform, arenaTransformScale, screenToArena } from './map/rendering/arena_coordinates.js';
+import { drawStructureSprite } from './map/rendering/structure_sprites.js';
+import { Hud } from './core/player/hud.js';
+import { BottomPanel } from './resources/ui/bottom_panel.js';
+import { DraftPanel } from './menu/draft_panel.js';
+import { MatchSummary } from './core/match_summary.js';
+import { StartMenu } from './menu/start_menu.js';
+import { applyResistance, scaleDamage } from './combat/units/damage.js';
+import { collisionRadiusOf, edgeDistanceBetween, RADIUS_PER_SIZE } from './combat/units/stats.js';
+import { GAME_PARAMS } from './stats/constants/index.js';
+import { BASE_STATS, TURRET_STATS } from './stats/turrets.js';
+import { NEUTRAL_DRAGON_STATS } from './stats/dragons/dragon.js';
+import { RESOURCE_STATS } from './resources/player.js';
+import { AcademyPanel } from './academy/panel.js';
+import { AimNoise } from './core/player/aim_noise.js';
+import { UNIT_ICON_IMAGES } from './assets/heroes/icons.js';
+import { effectMetadata } from './combat/effects/catalog.js';
 
 const canvas = document.getElementById('battlefield');
 canvas.width = GAME_PARAMS.arena.width;
@@ -46,7 +47,7 @@ let selectedCard = null,
   hover = { x: GAME_PARAMS.arena.width / 2, y: GAME_PARAMS.arena.height / 2 },
   deploymentPreview = null;
 let redrawMode = false,
-  redrawResource = 'elixir',
+  redrawResource = 'ink',
   selectedRedraw = [];
 const gameLogLines = [];
 window.activeTroop = activeTroop;
@@ -90,36 +91,7 @@ function escapeHtml(text) {
   node.textContent = text;
   return node.innerHTML;
 }
-const EFFECT_ICONS = {
-  'jungle-buff': '✦',
-  'jungle-basic-slow': '❄',
-  'jungle-damage-delay': '◷',
-  'jungle-delayed-damage': '⌛',
-  'jungle-death-explosion': '☠',
-  'jungle-tenacity': '⌁',
-  'jungle-authenticity': '✧',
-  'jungle-penetration': '⌖',
-  'jungle-death-heal': '✚',
-  'move-speed': '➤',
-  'attack-range': '⌖',
-  'sight-range': '◉',
-  'ac-generation': '⚡',
-  'magic-penetration': '✧',
-  'armor-penetration': '⚔',
-  defense: '⬟',
-  shield: '⛨',
-  'momentum-shield': '⛨',
-  stun: '✹',
-  confused: '?',
-  silence: '⊘',
-  bleed: '🩸',
-  fragile: '◇',
-  airborne: '↑',
-  'knock-up': '↑',
-  'knockup': '↑',
-  'protective-dome': '⬡',
-  'damage-reflect': '↗',
-};
+const effectIcon = (effect) => effect.icon || effectMetadata(effect).icon;
 function effectDurationText(effect) {
   if (Number.isFinite(effect.remainingSeconds)) return `${Math.max(0, effect.remainingSeconds).toFixed(1)}s`;
   if (Number.isFinite(effect.remainingTurns)) return String(Math.max(0, Math.ceil(effect.remainingTurns)));
@@ -152,7 +124,7 @@ function effectTitle(effect) {
     'damage-reflect': 'Damage reflection',
     'protective-dome': 'Protective dome',
   };
-  return labels[effect.type] || String(effect.type || effect.id || 'Effect').replaceAll('-', ' ');
+  return labels[effect.type] || effectMetadata(effect).label || String(effect.type || effect.id || 'Effect').replaceAll('-', ' ');
 }
 function effectDetailLines(effect) {
   const details = [];
@@ -180,7 +152,7 @@ function effectDetailLines(effect) {
   if (effect.type === 'jungle-buff' && effect.displayLabel) details.push(effect.displayLabel);
   if (!details.length) {
     const hiddenFields = new Set([
-      'id', 'type', 'displayLabel', 'icon', 'isJungleBuff', 'remainingTurns', 'remainingSeconds',
+      'id', 'type', 'displayLabel', 'icon', 'category', 'tag', 'stacking', 'isJungleBuff', 'remainingTurns', 'remainingSeconds',
       'sourceUnit', 'statModifiers', 'momentumX', 'momentumY', 'maxSpeedBonus', 'maxSpeedMomentum',
     ]);
     for (const [key, value] of Object.entries(effect)) {
@@ -209,7 +181,7 @@ function showEffectDetails(troop, selectedEffect) {
       ? `<table><thead><tr><th>Source</th><th>Stored damage</th><th>Damage / turn</th><th>Turns left</th></tr></thead><tbody>${entries.map((entry) => `<tr><td>${escapeHtml(entry.sourceUnit?.stats?.name || 'Unknown')}</td><td>${(entry.tickDamage * entry.remainingTurns).toFixed(1)}</td><td>${Number(entry.tickDamage || 0).toFixed(1)}</td><td>${Math.max(0, entry.remainingTurns || 0)}</td></tr>`).join('')}</tbody></table>`
       : '<p class="effect-empty">No delayed damage is currently stored.</p>';
   }
-  dialog.innerHTML = `<form method="dialog" class="effect-detail-card"><button class="effect-detail-close" aria-label="Close">×</button><div class="effect-detail-heading"><span class="effect-detail-icon">${escapeHtml(selectedEffect.icon || EFFECT_ICONS[selectedEffect.type] || '✦')}</span><div><h2>${escapeHtml(title)}</h2><small>${escapeHtml(effectDurationLabel(selectedEffect))} · ${escapeHtml(selectedEffect.type || 'effect')}</small></div></div><ul>${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>${delayedTable}</form>`;
+  dialog.innerHTML = `<form method="dialog" class="effect-detail-card"><button class="effect-detail-close" aria-label="Close">×</button><div class="effect-detail-heading"><span class="effect-detail-icon">${escapeHtml(effectIcon(selectedEffect))}</span><div><h2>${escapeHtml(title)}</h2><small>${escapeHtml(effectDurationLabel(selectedEffect))} · ${escapeHtml(selectedEffect.type || 'effect')} · ${escapeHtml(selectedEffect.category || effectMetadata(selectedEffect).category)}</small></div></div><ul>${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>${delayedTable}</form>`;
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.addEventListener('click', (event) => {
@@ -375,13 +347,16 @@ function showTroopInspector() {
   const academyProgress = game.stats[s.id] ? game.players[activeTroop.team].academyProgress(s.id) : null;
   const abilities = Object.values(game.abilities).filter((a) => a.troop === s.id);
   const abilityNames = abilities
-    .map((a) => `${a.name} (${a.darkCost} AP / ${a.apCost} AC)`)
+    .map((a) => `${a.name} (${a.apCost} AP / ${a.acCost} AC)`)
     .join('  •  ');
   const effectIcons = activeTroop.effects.length
     ? activeTroop.effects.map((effect, index) => {
-      const icon = effect.icon || EFFECT_ICONS[effect.type] || '✦';
+      const icon = effectIcon(effect);
       const title = `${effectTitle(effect)} · ${effectDurationLabel(effect)}`;
-      return `<button type="button" class="effect-status-icon ${effect.isJungleBuff ? 'jungle-buff-icon' : ''}" data-effect-index="${index}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"><span>${escapeHtml(icon)}</span><small>${escapeHtml(effectDurationText(effect))}</small></button>`;
+      const stacks = Number(effect.stacks) || 0;
+      const stackValue = Number.isFinite(Number(effect.stacks)) ? Number(effect.stacks) : 1;
+      const stackCount = effect.maxStacks || stacks > 1 ? `<b class="effect-stack-count">${stackValue}${effect.maxStacks ? `/${effect.maxStacks}` : ''}</b>` : '<i class="effect-stack-spacer"></i>';
+      return `<button type="button" class="effect-status-icon ${effect.isJungleBuff ? 'jungle-buff-icon' : ''} effect-${escapeHtml(effect.category || effectMetadata(effect).category)}" data-effect-index="${index}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${stackCount}<span>${escapeHtml(icon)}</span><small>${escapeHtml(effectDurationText(effect))}</small></button>`;
     }).join('')
     : '<span class="effect-empty-inline">None</span>';
   const resourceDisplay = s.resourceLabel
@@ -474,7 +449,7 @@ function showCardInfo(card) {
     const progress = game.players[team].academyProgress(card.troopId);
     el.classList.add('hero-card-modal');
     el.classList.remove('academy-modal');
-    el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>HERO CARD</small><h3>${hero.name}</h3><p>${hero.description || 'Hero card.'}</p><div><span>Ink cost: ${hero.elixirCost}</span><span>HP: ${hero.hp}</span><span>Attack range: ${hero.range}</span><span>Sight range: ${hero.sight}</span></div><section class="hero-card-skills"><strong>SKILLS</strong>${abilities.map((ability) => `<article><b>${ability.name}</b><p>${ability.description || 'Hero ability.'}</p></article>`).join('')}</section><section class="hero-card-skills academy-inline"><strong>ACADEMY · LEVEL ${progress.level}</strong>${academyPanel.upgradeRowsMarkup(card.troopId, team, game)}</section>`;
+    el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>HERO CARD</small><h3>${hero.name}</h3><p>${hero.description || 'Hero card.'}</p><div><span>Ink cost: ${hero.inkCost}</span><span>HP: ${hero.hp}</span><span>Attack range: ${hero.range}</span><span>Sight range: ${hero.sight}</span></div><section class="hero-card-skills"><strong>SKILLS</strong>${abilities.map((ability) => `<article><b>${ability.name}</b><p>${ability.description || 'Hero ability.'}</p></article>`).join('')}</section><section class="hero-card-skills academy-inline"><strong>ACADEMY · LEVEL ${progress.level}</strong>${academyPanel.upgradeRowsMarkup(card.troopId, team, game)}</section>`;
     el.classList.remove('hidden');
     academyPanel.bindInlineInfo(el);
     $('closeAbilityModal').onclick = () => el.classList.add('hidden');
@@ -517,7 +492,7 @@ function showCardInfo(card) {
   const duration = data.durationSeconds
     ? `Duration: ${data.durationSeconds} seconds`
     : data.duration ? `Duration: ${data.duration} turn ends` : '';
-  el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>ABILITY CARD</small><h3>${data.name}</h3><p>${description}</p><div><span>Owner: ${owner.name}</span><span>AP cost: ${data.darkCost}</span><span>AC cost: ${data.apCost}</span><span>${targetText}</span>${['area', 'direction'].includes(targeting) ? `<span>Aim precision: ${data.precision ?? 1}</span>` : ''}<span>${damage}</span><span>${heal}</span><span>${duration}</span><span>Scaling: ${formula}</span></div>`;
+  el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>ABILITY CARD</small><h3>${data.name}</h3><p>${description}</p><div><span>Owner: ${owner.name}</span><span>AP cost: ${data.apCost}</span><span>AC cost: ${data.acCost}</span><span>${targetText}</span>${['area', 'direction'].includes(targeting) ? `<span>Aim precision: ${data.precision ?? 1}</span>` : ''}<span>${damage}</span><span>${heal}</span><span>${duration}</span><span>Scaling: ${formula}</span></div>`;
   el.classList.remove('hidden');
   $('closeAbilityModal').onclick = () => el.classList.add('hidden');
 }
@@ -1577,8 +1552,8 @@ $('cancelAction').onclick = () => {
 function openRedraw(resource) {
   if (game.isMoving() || game.winner !== null) return;
   const player = game.activePlayer();
-  const enough = resource === 'elixir'
-    ? player.elixir >= GAME_PARAMS.economy.redrawCost
+  const enough = resource === 'ink'
+    ? player.ink >= GAME_PARAMS.economy.redrawCost
     : player.ap >= GAME_PARAMS.economy.redrawCost;
   if (!enough) {
     toast('Not enough resource');
@@ -1590,13 +1565,13 @@ function openRedraw(resource) {
   const el = $('redrawModal');
   el.classList.remove('hidden');
   el.querySelector('strong').textContent =
-    `Discard skills for 100 ${resource === 'elixir' ? 'Ink' : 'AP'}`;
+    `Discard skills for 100 ${resource === 'ink' ? 'Ink' : 'AP'}`;
   el.querySelector('span').textContent = 'Select up to 3 skill cards';
   renderUI();
 }
 
 $('discardAp').onclick = () => openRedraw('ap');
-$('discardElixir').onclick = () => openRedraw('elixir');
+$('discardInk').onclick = () => openRedraw('ink');
 $('confirmRedraw').onclick = () => {
   if (game.isMoving()) return;
   if (!selectedRedraw.length) {

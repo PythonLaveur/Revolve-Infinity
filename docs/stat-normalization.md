@@ -1,6 +1,6 @@
 # Combat stat normalization
 
-This sheet records the current normalization pass for hero, minion, and turret combat stats. The per-character files in `data/stats/` remain the runtime source of truth; this document explains how their health and damage attributes were selected.
+This sheet records the current normalization pass for hero, minion, and turret combat stats. The per-character files in `stats/` remain the runtime source of truth; this document explains how their health and damage attributes were selected.
 
 ## Reference scale
 
@@ -42,7 +42,7 @@ Resistance profiles are role-based. The average remains 50 / 50; fragile skirmis
 - The average unit has 20 force. Light units and minions are below it; frontliners and large tanks are above it. Force affects voluntary pushing; mass remains a separate stat used by displacement weighting.
 - Every stat profile declares `attackStyle` explicitly as `melee`, `ranged`, or `none` for non-attacking buildings. Animations and ranged-hit interactions use this tag, never a range threshold; `attackTypes` continues to describe which targets an attack can hit.
 - Ninja's 7-unit group is evaluated per body for HP. At level 9 a Clash Royale Skeleton has 67 HP, so 1.4 skeletons convert to 18.76 effective HP here. Ninja has 16 raw HP and 20 / 15 resistance, giving about 18.8 effective HP per body.
-- Reby drones and foundry troops inherit HP and attack from their owning Reby's HP/ATK through the existing spawn scaling. Their individual resistance, force, mass, and attack profile remain in `data/stats/reby.js`.
+- Reby drones and foundry troops inherit HP and attack from their owning Reby's HP/ATK through the existing spawn scaling. Their individual resistance, force, mass, and attack profile remain in `stats/heroes/reby/stats.js`.
 - The Reby foundry scout and guard each use 8 AC: their spawned ATK is derived from Reby and their rounded basic damage stays proportional to that ATK. Kamikaze drones keep 0 AC because they rush and detonate automatically.
 - Non-attacking foundry buildings keep zero ATK/APT/force; those values have no combat use for them.
 

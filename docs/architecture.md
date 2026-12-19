@@ -1,17 +1,33 @@
-# Technical architecture
+# Architecture technique
 
-The client runs as native browser ES modules. Serve it over HTTP with npm start, or without Node.js using py -m http.server 8000. The root README links to player-facing rules; implementation notes live in docs/.
+Le jeu est une application navigateur en modules ES. `index.html` charge `main.js`. Il faut servir les fichiers en HTTP, pas ouvrir la page via `file://`.
 
-## Main boundaries
+## Domaines et source de vérité
 
-- engine/game.js coordinates match state, turns and generic lifecycle events. Ability resolution, movement/collision, effect lifecycles and combat history live in engine/ability_system.js, engine/movement.js, engine/effect_system.js and engine/combat_history.js.
-- engine/draft.js owns the timed draft state machine; ui/draft_panel.js renders it and manages pending selections, confirmations and hero detail cards.
-- data/game_parameters.js is the source of truth for match-wide settings: draft order and timing, team and hand sizes, economy, arena dimensions, river/bridge geometry, tower depths and global movement budgets. Gameplay and UI modules import these settings instead of keeping separate copies.
-- data/stats/<hero>.js is the balance source of truth for one hero and its ability records. data/troops.js and data/abilities.js aggregate those records for runtime consumers. data/stats/turrets.js defines arena structure combat stats and generates mirrored positions from data/game_parameters.js.
-- heroes/<id>.js owns unique gameplay behavior and imports its hero's stats. heroes/registry.js dynamically loads the selected hero modules. Adding a hero requires a stats file, a behavior module, and entries in the two aggregate catalogs; it does not require hero-specific branches in the engine, renderer or UI.
-- units/ contains unit state, generic effect handling and damage formulas. ui/ and rendering/ present shared game state without hero-id-specific behavior.
-- rules/ contains gameplay-facing rules. data/unit-descriptions/ contains individual hero descriptions and ability summaries.
+- `stats/` contient les valeurs de balance. `stats/constants/global.js` détient les règles globales (draft, taille des équipes/mains, économie); `stats/maps/` contient les constantes propres à une carte; `stats/turrets.js`, `stats/heroes/`, `stats/dragons/` et `stats/monsters/` définissent les feuilles de stats. Les nombres de gameplay ne doivent pas être recopiés dans des résolveurs/UI. Les descriptions de héros se trouvent près de leurs feuilles de stats.
+- `assets/` regroupe sprites, icônes et images d'arène.
+- `heroes/<id>/main.js` compose le passif et les capacités du héros. Chaque passif/capacité a un module distinct. `heroes/registry.js` charge le module choisi dynamiquement; le registre expose une fabrique générique par ID. Les capacités sont accessibles par leur ID pour faciliter remplacement, partage et réutilisation.
+- `combat/` héberge unités de combat communes, dégâts, attaques, capacités et effets. Les modules de héros répondent via hooks ciblés; `core/game.js` orchestre les systèmes mais ne devrait pas contenir de mécanique propre à un héros. Le résumé de match et la mise à jour par frame sont aussi dans `core/`.
+- `core/player/` regroupe le bruit de visée, les ordres manuels, le déploiement et le HUD. `core/movement/` regroupe le mouvement automatique, le pathfinding et le solveur de collisions.
+- `map/` définit la géométrie, les contraintes de terrain, le plateau et le rendu de carte; il ne contient ni commandes joueur ni algorithmes de mouvement.
+- `jungle/` orchestre camps, spawn, récompenses et dragons. Chaque espèce de monstre a une feuille de stats sous `stats/monsters/` et un comportement sous `jungle/minor_monsters/`; le dragon a ses modules séparés sous `jungle/dragons/`. Un comportement unique ne doit pas migrer dans l'orchestrateur partagé.
+- `resources/` gère les ressources joueur, pioche, mains et leur interface.
+- `academy/` gère les achats et l'application des améliorations; chaque upgrade est un fichier sous `academy/upgrades/`.
+- `menu/` possède le menu initial et la draft.
+- `rules/` contient la référence jouable complète; `docs/` décrit la structure et les pratiques de développement.
 
-## Combat history
+## Règles d'extension
 
-Central combat paths record damage, healing, mitigation, deployment, elimination and effect events. Unit totals are keyed by unit instance. Game exposes queries for a unit's history, its leading damage source, nearby attacks on allies and match summary data.
+Pour ajouter un héros, créer sa fiche stat, son descriptif, les modules passif/capacités, puis sa fabrique de comportement. Le registre et les catalogues agrégés sont les points d'intégration; les systèmes communs ne doivent pas être modifiés pour une mécanique propre à un héros. Pour ajouter un monstre de jungle, créer sa feuille et son module de comportement puis l'enregistrer dans le catalogue. Voir [ajouter un héros](adding-a-hero.md) et [ajouter un monstre](adding-a-jungle-monster.md).
+
+Les règles d'effets ont trois niveaux : générique (ex. ralentissement), semi-générique (nom/icône propres et lifecycle commun), et entièrement spécifique (résolu par son module propriétaire). Les interactions d'un effet semi-générique avec un héros restent dans le hook de ce héros. Tous les effets affichés ont leur catégorie buff/debuff/other; leurs durées, stacks et métadonnées sont gérés par le système commun quand le comportement est standard.
+
+## Résolution des tours
+
+Le mouvement automatique de début de tour et les attaques automatiques de fin de tour sont des phases distinctes. En résolution de fin de tour, les attaques alternent avec le déplacement automatique restant de l'équipe qui termine. Si le déplacement change au moins une position, une nouvelle passe d'attaque commence afin d'attaquer les cibles devenues accessibles. La boucle s'arrête faute de mouvement ou à 16 passes.
+
+## Tests et contrats
+
+Les tests Node se trouvent dans `tests/`, utilisent `node:test` et couvrent des contrats inter-domaines : règles ressources/draft/Académie, calculs combat/effets, cycle de tour, chargement des comportements, plus tests jungle. `npm test` lance toute la suite. Les tests de non-régression sur un bug gameplay doivent viser le module propriétaire et vérifier l'effet observable, pas une copie de la logique dans un test.
+
+La [référence runtime détaillée](runtime-mechanics.md) explique l'ordre des résolutions partagées, les valeurs par défaut et les frontières entre systèmes. La référence gameplay est dans [`rules/`](../rules/gameplay-reference.md).

@@ -1,9 +1,39 @@
-# Movement and arena
+# Mouvement, pathfinding et collisions
 
-Movement, routing and collision response are shared systems. Routes avoid terrain and fixed structures, but do not route around other troops. Contact pushes troops according to their force and mass; buildings and arena structures remain fixed. If a push reaches terrain or a wall, the active displacement is shortened and its movement allowance is still spent. Deployments and summons reject positions that overlap arena edges, terrain, structures or immovable buildings. Overlap with a mobile troop is accepted and pushes existing troops away from the newly added unit.
+## Échelle et géométrie
 
-Manual commands plan a terrain-clear route and then push blocking units along the path. Involuntary displacement preserves the displaced unit's order. Hard control and explicit knockback may interrupt it.
+Une case d'arène correspond à 28 unités. Le rayon d'une troupe est `size × 14`; la taille affecte le rayon visuel et collision, la masse règle la poussée. Toutes les distances de portée sont bord-à-bord. Les structures possèdent leurs propres rayons.
 
-Explicit knockback uses the ability's stat-scaled push force divided by the target's mass. Target force does not resist explicit knockback. Hard control and explicit knockback interrupt charging movement and channeling abilities when those mechanics are present.
+## Contraintes de terrain
 
-Automatic movement is planned and processed one unit at a time. Units receive their intended route before collision response; a blocked route does not hold the whole movement queue. Ground and air movement use their respective terrain and collision rules. The arena layout and collision dimensions are defined in the board and stat data.
+Le pathfinder traite comme contraintes dures les bords, la rivière, les terrains bloquants, les tourelles/bases et les bâtiments fixes invoqués. Les troupes mobiles sont ignorées pendant le calcul du trajet : elles sont traitées dans la résolution physique qui suit. Une recherche de grille n'ouvre pas artificiellement une case arrondie occupée par une structure; elle rattache plutôt le départ à une case atteignable proche. Les passages trop étroits pour le rayon réel de la troupe restent bloqués.
+
+Le sol ne traverse la rivière que si le centre de l'unité se trouve sur un pont principal ou un petit pont central. Le rayon de collision n'a pas besoin de tenir entièrement dans la largeur du pont. La navigation aérienne ignore les rivières, obstacles de terrain et ralentissements du terrain central; elle reste limitée par les bords et les collisions physiques pertinentes.
+
+Le mouvement central de l'île/petits ponts est ralenti et pénalisé pour le pathfinding des unités terrestres. Le surcoût guide les routes autour de ce passage lorsqu'une route plus courte en temps existe; il ne s'agit pas d'une interdiction. Pendant le compte à rebours d'effondrement, les troupes terrestres doivent évacuer et le pathfinder cesse de considérer le passage utilisable. Les unités aériennes ignorent le ralentissement, la pénalité et l'engloutissement.
+
+## Recherche de chemin
+
+Le pathfinder est une recherche A* sur grille à huit directions, avec heuristique de distance euclidienne, vérification des diagonales et lissage des segments. Le pas de grille s'adapte au rayon; la recherche grossière peut être relancée à résolution fine si elle épuise ses cellules ou ne trouve pas de départ atteignable. Le lissage ne conserve un raccourci que si le segment est libre et que son coût de terrain n'excède pas le chemin de grille initial.
+
+Le calcul tient compte du type de mouvement, du rayon, de la portée de l'objectif, des bâtiments et du coût de terrain. Le chemin standard vise la portée d'attaque ou de vision selon l'ordre. Les troupes ne bloquent jamais la recherche. Les objectifs peuvent néanmoins être des unités mobiles, qui seront poussées pendant l'exécution.
+
+Un chemin de héros a 5 secondes de budget, un sbire 1 seconde, et un monstre de jungle 500 ms. Si le budget expire ou qu'aucun chemin n'est trouvé, le mouvement automatique est sauté pour ce cycle et l'erreur est ajoutée aux diagnostics de match. Le budget de mouvement automatique n'est pas consommé par l'échec du pathfinding, afin que le joueur conserve la possibilité de donner un ordre manuel. Les diagnostics gardent l'étape de recherche, la cible, la position, le rayon, le pas, les cellules praticables/explorées, le temps et les obstacles voisins.
+
+## Déplacement volontaire et poussée
+
+Les unités planifient leur mouvement l'une après l'autre. Pendant un début de tour normal, la file traite d'abord les unités terrestres qui évacuent le passage central; puis celles qui ont le plus de mouvement disponible; les égalités vont à l'unité la plus proche du côté adverse, puis à l'ordre initial. Le budget permet de parcourir moins de distance sur l'île ou ses ponts. Pendant l'exécution, les collisions mobiles sont résolues par le solveur de foule global; les obstacles fixes restent des contraintes dures. Seules les unités qui se déplaçaient au début d'une frame peuvent initier une poussée durant cette frame, ce qui empêche une unité immobile de créer une chaîne de poussées spontanée.
+
+Une poussée de contact est volontaire si elle vient du mouvement de l'unité active. Force et masse interviennent dans cette interaction. Les déplacements involontaires imposés aux autres unités ne leur font pas perdre leur focus ni leur ordre. Le déplacement d'une unité peut être raccourci par un obstacle tout en consommant son budget; si le solveur détecte un blocage dur ou dépasse son délai, il ignore le déplacement automatique de cette unité.
+
+La résolution est appliquée séquentiellement par unité, et non en lançant toutes les unités simultanément. Si une troupe A pousse B, la collision peut transmettre le déplacement à C si B entre effectivement en contact avec C; être dans une chaîne de poussée n'autorise pas à pousser des unités séparées par un espace.
+
+## Déplacement manuel et déploiement
+
+Un ordre manuel calcule une trajectoire en contournant les obstacles fixes, sans contourner les troupes mobiles. En se déplaçant, l'unité pousse les unités sur sa trajectoire. Les obstacles peuvent bloquer le trajet et réduire le déplacement réalisé.
+
+Un déploiement peut chevaucher une unité mobile, contrairement à un bord, un obstacle fixe ou une zone d'interdiction de tour. Le solveur calcule les déplacements des deux unités selon leurs masses et propage la correction uniquement par contacts réels. Les obstacles bornent les directions réalisables. Le déploiement manuel est annulé si la chaîne n'a pas de solution dans son budget de 3 secondes. Les invocations ont un budget de 1 seconde puis une recherche de position de repli qui ne pousse pas d'autres unités; elles ne sont pas annulées par une invocation impossible.
+
+## Données de référence
+
+Les limites et délais sont dans `stats/maps/arena_1.js`; la géométrie du plateau est assemblée dans `map/board.js`; contraintes et terrain se trouvent dans `map/arena_system.js`; recherche, collisions et ordonnancement sont dans `core/movement/`.
