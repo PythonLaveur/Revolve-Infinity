@@ -23,6 +23,7 @@ export class Player {
     this.huntLevel = RESOURCE_STATS.hunt.startingValue;
     this.huntXp = 0;
     this.academyHeroes = Object.create(null);
+    this.pendingDeploymentEffects = [];
     this.dragonKillsByElement = Object.fromEntries(NEUTRAL_DRAGON_STATS.teamBuffs.map(({ id }) => [id, 0]));
     this.dragonStacks = Object.fromEntries(NEUTRAL_DRAGON_STATS.teamBuffs.map(({ id }) => [id, 0]));
     this.completedDragonSets = 0;
@@ -55,6 +56,22 @@ export class Player {
   awardHuntXp(amount) {
     this.huntXp = Math.min(RESOURCE_STATS.teamXpBarMaximum, this.huntXp + Math.max(0, amount));
     return this.huntXp;
+  }
+
+  queueDeploymentEffect(heroId, effect) {
+    if (!heroId) throw new Error('A queued deployment effect requires a hero id.');
+    if (!effect?.id) throw new Error('A queued deployment effect requires an id.');
+    this.pendingDeploymentEffects.push({ heroId, effect: { ...effect } });
+  }
+
+  consumeDeploymentEffects(heroId) {
+    const effects = [];
+    this.pendingDeploymentEffects = this.pendingDeploymentEffects.filter((queued) => {
+      if (queued.heroId !== heroId) return true;
+      effects.push(queued.effect);
+      return false;
+    });
+    return effects;
   }
 
   academyProgress(heroId) {

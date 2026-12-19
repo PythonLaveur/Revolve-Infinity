@@ -43,6 +43,7 @@ let selectedCard = null,
   activeStructure = null,
   activeNeutralDragon = null,
   activeJungleCamp = null,
+  activeAura = null,
   activeDragonBuff = null,
   hover = { x: GAME_PARAMS.arena.width / 2, y: GAME_PARAMS.arena.height / 2 },
   deploymentPreview = null;
@@ -141,7 +142,6 @@ function effectDetailLines(effect) {
   if (effect.type === 'sight-range') details.push(`Sight range multiplier: ×${Number(effect.multiplier || 0).toFixed(2)}.`);
   if (effect.type === 'ac-generation') details.push(`AC generation multiplier: ×${Number(effect.multiplier || 0).toFixed(2)}.`);
   if (effect.type === 'defense') details.push(`Armor ${Number(effect.armor || 0) >= 0 ? '+' : ''}${effect.armor || 0}; magic resist ${Number(effect.magicResist || 0) >= 0 ? '+' : ''}${effect.magicResist || 0}.`);
-  if (effect.inactivityTracker) details.push(`After ${effect.thresholdTurns} quiet turns: +${Math.round((effect.movementMultiplier - 1) * 100)}% movement and AC generation. Current state: ${effect.active ? 'active' : `${effect.idleTurns}/${effect.thresholdTurns} quiet turns`}.`);
   if (effect.type === 'jungle-tenacity') details.push(`Tenacity +${effect.amount || 0}; shortens negative status and control durations.`);
   if (effect.type === 'jungle-authenticity') details.push(`+3% AD, APT, and Strength per stack (${effect.stacks || 1}/${effect.maxStacks || 4}).`);
   if (effect.type === 'jungle-penetration') details.push(`Armor penetration +${effect.armorPenPercent || 0}%; magic penetration +${effect.magicPenPercent || 0}%.`);
@@ -197,6 +197,65 @@ const fieldPoint = (e) => {
   };
   return screenToArena(raw, GAME_PARAMS.arena.width, GAME_PARAMS.arena.height);
 };
+function auraAtBoundary(point) {
+  const candidates = [
+    ...(game.jungleRewardZones || []).map((zone) => ({ kind: 'jungle', zone })),
+    ...(game.board.zones || [])
+      .filter((zone) => zone.visual || zone.abilityId === 'rayka_storm')
+      .map((zone) => ({ kind: 'ability', zone })),
+  ];
+  const boundaryTolerance = Math.max(5, GAME_PARAMS.arena.tileSize * 0.2);
+  let selected = null;
+  for (const candidate of candidates) {
+    const { zone } = candidate;
+    if (zone.remainingTurns <= 0) continue;
+    const distance = Math.hypot(point.x - zone.x, point.y - zone.y);
+    const boundaryDistance = Math.abs(distance - zone.radius);
+    if (boundaryDistance <= boundaryTolerance &&
+      (!selected || boundaryDistance < selected.boundaryDistance)) {
+      selected = { ...candidate, boundaryDistance };
+    }
+  }
+  return selected;
+}
+function auraDescription(selection) {
+  const { kind, zone } = selection;
+  if (kind === 'jungle') {
+    const config = zone.config;
+    const effects = config.id === 'sanctuary_of_forgiveness'
+      ? [
+        `Allied units entering once have current control effects reduced by ${config.controlDurationReduction} turns.`,
+        `Enemies inside lose ${config.flatArmorPenetrationReduction} flat armor penetration and ${config.flatMagicPenetrationReduction} flat magic penetration.`,
+      ]
+      : [
+        `Each allied unit triggers one entry explosion dealing ${(config.explosionDamagePerInk * 100).toFixed(0)}% of its deployment Ink share as true damage within ${config.explosionRadiusTiles} tiles.`,
+        `Enemies inside have armor and magic resistance reduced by ${config.armorReductionPercent}%.`,
+      ];
+    return {
+      name: config.name,
+      owner: zone.team === 0 ? 'BLUE' : 'RED',
+      radius: `${config.radiusTiles} arena tiles`,
+      effects,
+    };
+  }
+  const ability = game.abilities?.[zone.abilityId];
+  const scaling = Object.entries(zone.damagePerTurnScaling || {})
+    .map(([attribute, ratio]) => `${Math.round(ratio * 100)}% ${attribute.toUpperCase()}`)
+    .join(' + ');
+  const effects = zone.description
+    ? [zone.description]
+    : scaling
+      ? [`Deals recurring ${zone.caster?.stats?.basicAttack?.damageType || 'ability'} damage using ${scaling}${zone.damageMultiplier && zone.damageMultiplier !== 1 ? ` ×${zone.damageMultiplier}` : ''}.`,
+        ...(zone.affectsStructures ? [`Structures take ${Math.round((zone.structureDamageMultiplier ?? 1) * 100)}% damage.`] : []),
+        ...(zone.chainOnStructures ? ['Damage may chain between structures.'] : [])]
+      : [ability?.description || 'Active area effect.'];
+  return {
+    name: zone.visual?.label || ability?.name || zone.abilityId || 'Area effect',
+    owner: zone.team === 0 ? 'BLUE' : 'RED',
+    radius: `${Math.round(zone.radius)} units`,
+    effects,
+  };
+}
 function updateTargetingPreview(now = performance.now()) {
   if (selectedMode === 'deploy' && selectedCard) {
     const stats = game.stats[selectedCard.troopId];
@@ -264,8 +323,30 @@ function abilityTargetAt(p, ability, caster = activeTroop) {
 
 function showTroopInspector() {
   const el = $('troopInspector');
-  if (!activeTroop && !activeStructure && !activeNeutralDragon && !activeJungleCamp) {
+  if (!activeTroop && !activeStructure && !activeNeutralDragon && !activeJungleCamp && !activeAura) {
     el.classList.add('hidden');
+    return;
+  }
+  if (activeAura) {
+    const auraStillActive = activeAura.kind === 'jungle'
+      ? game.jungleRewardZones?.includes(activeAura.zone)
+      : game.board.zones.includes(activeAura.zone);
+    if (!auraStillActive) {
+      activeAura = null;
+      el.classList.add('hidden');
+      return;
+    }
+    const details = auraDescription(activeAura);
+    el.innerHTML = `<button class="inspector-close" id="closeInspector" aria-label="Close aura panel">×</button>
+      <div class="inspector-heading"><strong>${escapeHtml(details.name)}</strong><span class="troop-state">${details.owner} · AURA</span></div>
+      <div class="inspector-metrics"><span>DURATION <b>${Math.max(0, activeAura.zone.remainingTurns)} turns</b></span><span>RADIUS <b>${escapeHtml(details.radius)}</b></span></div>
+      <div class="inspector-abilities">${details.effects.map((effect) => `<p>${escapeHtml(effect)}</p>`).join('')}</div>`;
+    el.classList.remove('hidden');
+    $('closeInspector').onclick = () => {
+      activeAura = null;
+      el.classList.add('hidden');
+      renderUI();
+    };
     return;
   }
   if (activeNeutralDragon) {
@@ -336,6 +417,25 @@ function showTroopInspector() {
     return;
   }
   const s = activeTroop.stats;
+  if (activeTroop.wanderer) {
+    const config = activeTroop.stats.rewardZone;
+    const status = 'ROAMING';
+    const rewardDetails = config.id === 'sanctuary_of_forgiveness'
+      ? `First allied entry removes up to ${config.controlDurationReduction} turns from current control effects. Enemies inside lose ${config.flatArmorPenetrationReduction} flat armor penetration and ${config.flatMagicPenetrationReduction} flat magic penetration.`
+      : `First allied entry triggers a ${config.explosionRadiusTiles}-tile true-damage blast equal to ${Math.round(config.explosionDamagePerInk * 100)}% of that unit's share of its squad's deployment Ink cost. Enemies inside lose ${config.armorReductionPercent}% armor and magic resistance.`;
+    el.innerHTML = `<button class="inspector-close" id="closeInspector" aria-label="Close neutral creature panel">×</button>
+      <div class="inspector-heading"><strong>${escapeHtml(s.name)}</strong><span class="troop-state">NEUTRAL · ${status}</span><span class="troop-hp">HP <b>${Math.ceil(activeTroop.hp)}/${Math.ceil(activeTroop.maxHp)}</b></span></div>
+      <div class="inspector-metrics"><span>TYPE <b>PASSIVE FLYER</b></span><span>HP <b>${s.hp}</b></span><span>ARMOR <b>${s.armor}</b></span><span>MAGIC RESIST <b>${s.magicResist}</b></span><span>MOVE <b>${s.movement}</b></span><span>SIZE <b>${s.size}</b></span><span>MASS <b>${s.mass}</b></span><span>REWARD ZONE <b>${config.name}</b></span><span>ZONE RADIUS <b>${config.radiusTiles} tiles</b></span><span>ZONE LIFETIME <b>${config.durationTurns} turns</b></span></div>
+      <div class="inspector-abilities">${escapeHtml(rewardDetails)} Click the creature to display its arena orbit.</div>`;
+    el.classList.remove('hidden');
+    $('closeInspector').onclick = () => {
+      el.classList.add('hidden');
+      activeTroop = null;
+      window.activeTroop = null;
+      renderUI();
+    };
+    return;
+  }
   const attributes = activeTroop.effectiveAttributes;
   const distanceLinkMarkup = activeTroop.camp?.archetype?.id === 'inseparable'
     ? (() => {
@@ -403,6 +503,7 @@ function showTroopInspector() {
     activeStructure = null;
     activeNeutralDragon = null;
     activeJungleCamp = null;
+    activeAura = null;
     window.activeTroop = null;
     selectedMode = 'select';
     renderUI();
@@ -581,6 +682,7 @@ function endTurn() {
   activeStructure = null;
   activeNeutralDragon = null;
   activeJungleCamp = null;
+  activeAura = null;
   window.activeTroop = null;
   selectedCard = null;
   selectedMode = 'select';
@@ -614,6 +716,21 @@ canvas.onclick = (e) => {
   const p = fieldPoint(e);
   hover = p;
   updateTargetingPreview(performance.now());
+  if (selectedMode === 'select') {
+    const aura = auraAtBoundary(p);
+    if (aura) {
+      activeAura = aura;
+      activeTroop = null;
+      activeStructure = null;
+      activeNeutralDragon = null;
+      activeJungleCamp = null;
+      window.activeTroop = null;
+      showTroopInspector();
+      renderUI();
+      return;
+    }
+  }
+  activeAura = null;
   if (selectedMode === 'deploy' && selectedCard) {
     if (game.deploy(selectedCard, aimPoint.x, aimPoint.y)) {
       toast(`${selectedCard.name} deployed`);
@@ -811,6 +928,25 @@ function drawExtras() {
     c.restore();
   }
   if (activeTroop && activeTroop.hp > 0 && !activeTroop.burrowed) {
+    if (activeTroop.wanderer?.trajectory) {
+      const orbit = activeTroop.wanderer.trajectory;
+      c.save();
+      c.strokeStyle = activeTroop.stats.id === 'wandering_amnesty' ? '#b8f5ffdd' : '#ff759bdd';
+      c.lineWidth = 3;
+      c.setLineDash([11, 6]);
+      c.shadowColor = c.strokeStyle;
+      c.shadowBlur = 10;
+      c.beginPath();
+      for (let index = 0; index <= 96; index++) {
+        const phase = index / 96 * Math.PI * 2;
+        const x = orbit.center.x + orbit.majorX * Math.cos(phase) + orbit.minorX * Math.sin(phase);
+        const y = orbit.center.y + orbit.majorY * Math.cos(phase) + orbit.minorY * Math.sin(phase);
+        if (index === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.closePath();
+      c.stroke();
+      c.restore();
+    }
     c.lineWidth = 3;
     c.setLineDash([9, 5]);
     c.strokeStyle = '#bafaffee';
@@ -909,6 +1045,7 @@ function drawExtras() {
     }
     c.restore();
   }
+  renderer.drawWandererZones(c, game);
   for (const troop of game.board.troops) {
     if (troop.stats.isNeutralMonster || troop.hp <= 0 || troop.burrowed || !troop.isMoving()) continue;
     c.save();
@@ -934,6 +1071,7 @@ function drawExtras() {
     if (troop.stats.isNeutralMonster || troop.hp <= 0 || troop.burrowed) continue;
     renderer.drawTroop(troop);
   }
+  renderer.drawWandererCreatures(c, game);
   for (const troop of game.board.troops) {
     const barrier = troop.effects.find((effect) => effect.type === 'line-barrier' && effect.remainingTurns > 0);
     if (!barrier || troop.hp <= 0) continue;
@@ -960,6 +1098,7 @@ function drawExtras() {
     c.restore();
   }
   for (const effect of game.board.areaEffects) {
+    if (effect.kind === 'fairy-explosion') continue;
     const fade = Math.max(0, effect.remainingSeconds / effect.duration);
     const color = effect.team === 0 ? '#55e1dd' : '#ff6978';
     c.save();
@@ -1259,6 +1398,11 @@ function drawExtras() {
     c.setLineDash([]);
     c.restore();
   }
+  renderer.drawRaykaStormOverlay(c, game, performance.now());
+  for (const effect of game.board.areaEffects) {
+    if (effect.kind === 'fairy-explosion') renderer.drawWandererExplosion(c, effect);
+    else if (effect.kind === 'amnesty-aura-trigger') renderer.drawAmnestyAuraTrigger(c, effect);
+  }
   c.restore();
 
   c.save();
@@ -1510,6 +1654,7 @@ const completeSurrender = () => {
   activeStructure = null;
   activeNeutralDragon = null;
   activeJungleCamp = null;
+  activeAura = null;
   window.activeTroop = null;
   redrawMode = false;
   selectedRedraw = [];

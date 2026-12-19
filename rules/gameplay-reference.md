@@ -18,7 +18,7 @@ Unité et bâtiment peuvent être sélectionnés pour consulter leurs statistiqu
 
 ## Déploiement
 
-Le joueur sélectionne une carte de héros puis place l'unité dans l'arène. Un aperçu montre l'image du héros et la validité du point demandé. Le bruit de visée s'applique également au placement. Le déploiement est rejeté si le cercle de collision réel dépasse le bord de l'arène, entre dans un terrain interdit, chevauche un bâtiment fixe ou se trouve dans la zone d'interdiction d'une tourelle adverse. Un dragon neutre vivant interdit aussi le chevauchement.
+Le joueur sélectionne une carte de héros puis place l'unité dans l'arène. Un aperçu montre l'image du héros et la validité du point demandé. Le bruit de visée s'applique également au placement. Le déploiement est rejeté si le cercle de collision réel dépasse le bord de l'arène, entre dans un terrain interdit, chevauche un bâtiment fixe ou se trouve dans la zone d'interdiction d'une tourelle adverse. Un dragon neutre vivant interdit aussi le chevauchement. Chaque unité déployée reçoit un effet standard de stun de déploiement; sa durée utilise le système commun de contrôles, de ténacité et d'expiration.
 
 Un chevauchement avec des unités mobiles est permis. Avant de consommer la carte ou l'Ink, le jeu planifie la résolution de la chaîne de poussées. Les deux unités du contact peuvent bouger; leur déplacement est pondéré par leurs masses (l'unité plus lourde bouge moins). Les obstacles fixes bornent le déplacement. Une solution doit exister dans le budget de 3 secondes; sinon le placement est annulé sans dépense. Les positions proposées sont testées puis appliquées ensemble.
 
@@ -86,7 +86,7 @@ La ténacité réduit la durée des effets négatifs par `durée / (1 + ténacit
 
 ## Monstres neutres et danger central
 
-Les huit camps de jungle apparaissent avec une rencontre tirée aléatoirement; chaque camp choisit à nouveau son espèce au respawn. Les neuf rencontres et leurs récompenses sont détaillées dans [les règles de jungle](jungle.md). Le camp entier devient hostile lorsqu'un de ses membres originaux reçoit des dégâts d'une équipe. Les monstres ciblent les unités visibles dans leur rayon de camp, attaquent en fin de tour de l'équipe visée, se déplacent et régénèrent quand ils sont calmes. La colère cesse quand aucun ennemi n'est visible, ou après expiration de sa fenêtre.
+Les quatre camps de jungle apparaissent avec une rencontre tirée aléatoirement; chaque camp choisit à nouveau son espèce au respawn. Ils sont placés le long des murs, à mi-profondeur entre les tourelles intérieure et extérieure de chaque côté. Les neuf rencontres et leurs récompenses sont détaillées dans [les règles de jungle](jungle.md). Le camp entier devient hostile lorsqu'un de ses membres originaux reçoit des dégâts d'une équipe. Les monstres ciblent les unités visibles dans leur rayon de camp, attaquent en fin de tour de l'équipe visée, se déplacent et régénèrent quand ils sont calmes. La colère cesse quand aucun ennemi n'est visible, ou après expiration de sa fenêtre.
 
 Le dragon apparaît au centre après son délai de spawn, possède une barre de PV et de bouclier indépendante par équipe et un focus séparé par équipe. Il s'énerve contre une équipe qui l'a blessé pendant la fenêtre d'anger et frappe cette équipe à la fin du tour adverse correspondant. Il régénère ses barres quand il est calme. Les quatre variantes, récompenses, buffs permanents, stacks et respawn sont dans [les règles du dragon](dragons.md) et ses feuilles de stats.
 

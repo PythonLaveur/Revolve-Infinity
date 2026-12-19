@@ -67,6 +67,12 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     const troops = positions.map((position) => {
       const troop = new Troop(stats, player.team, position.x, position.y);
       if (squadId) troop.squadId = squadId;
+      troop.addEffect({
+        id: `deployment-stun-${troop.id}`,
+        type: 'stun',
+        displayLabel: 'Deployment stun',
+        remainingTurns: GAME_PARAMS.deployment.stunDurationTurns,
+      });
       return troop;
     });
     const displacementPlan = this.planDeploymentPushes(troops, {
@@ -87,6 +93,12 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     this.history.deployment(troops[0]);
     player.ink -= card.inkCost;
     player.heroHand.play(card);
+    const queuedEffects = player.consumeDeploymentEffects(card.troopId);
+    for (const troop of troops) {
+      for (const effect of queuedEffects) {
+        troop.addEffect({ ...effect, id: `${effect.id}-${troop.id}` });
+      }
+    }
     for (const troop of troops) this.addTroop(troop, { resolve: false });
     for (const [unit, position] of displacementPlan.positions) {
       unit.x = position.x;

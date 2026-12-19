@@ -10,7 +10,7 @@ Le jeu est une application navigateur en modules ES. `index.html` charge `main.j
 - `combat/` héberge unités de combat communes, dégâts, attaques, capacités et effets. Les modules de héros répondent via hooks ciblés; `core/game.js` orchestre les systèmes mais ne devrait pas contenir de mécanique propre à un héros. Le résumé de match et la mise à jour par frame sont aussi dans `core/`.
 - `core/player/` regroupe le bruit de visée, les ordres manuels, le déploiement et le HUD. `core/movement/` regroupe le mouvement automatique, le pathfinding et le solveur de collisions.
 - `map/` définit la géométrie, les contraintes de terrain, le plateau et le rendu de carte; il ne contient ni commandes joueur ni algorithmes de mouvement.
-- `jungle/` orchestre camps, spawn, récompenses et dragons. Chaque espèce de monstre a une feuille de stats sous `stats/monsters/` et un comportement sous `jungle/minor_monsters/`; le dragon a ses modules séparés sous `jungle/dragons/`. Un comportement unique ne doit pas migrer dans l'orchestrateur partagé.
+- `jungle/` orchestre camps, récompenses, fées itinérantes et dragons. Chaque espèce de monstre a une feuille de stats sous `stats/monsters/` et un comportement sous `jungle/minor_monsters/`; les fées réutilisent le mouvement, les collisions, les dégâts et les effets partagés. Le dragon a ses modules séparés sous `jungle/dragons/`. Un comportement unique ne doit pas migrer dans l'orchestrateur partagé.
 - `resources/` gère les ressources joueur, pioche, mains et leur interface.
 - `academy/` gère les achats et l'application des améliorations; chaque upgrade est un fichier sous `academy/upgrades/`.
 - `menu/` possède le menu initial et la draft.

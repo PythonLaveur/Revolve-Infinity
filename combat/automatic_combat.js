@@ -37,7 +37,7 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
     const attacks = [];
     const structures = [...this.board.turrets, ...this.board.towers].filter((structure) => structure.team === player.team);
     const jungleMonsters = this.jungleStarted
-      ? this.jungleCamps.flatMap((camp) => camp.isEnraged ? camp.aliveMonsters : [])
+      ? [...this.jungleCamps.flatMap((camp) => camp.isEnraged ? camp.aliveMonsters : []), ...this.jungleWanderers.aliveCreatures]
       : [];
     const attackers = [...player.units, ...structures, ...jungleMonsters];
     const unitOrder = new Map(attackers.map((unit, index) => [unit, index]));
@@ -64,7 +64,7 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
         const attackCost = attacker.isArenaStructure ? attacker.attackCost : attacker.stats.attackCost;
         const disabled = attacker.stunned || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
         if (attacker.hp <= 0 || disabled || attacker.burrowed ||
-          (attacker.stats?.isBuilding && !attacker.stats.isNeutralMonster) || attacker.isDrone ||
+          (attacker.stats?.isBuilding && !attacker.stats.isNeutralMonster) || attacker.isDrone || attacker.wanderer ||
           attacker.ac < attackCost) continue;
         const target = targetFor(attacker);
         if (!target) continue;

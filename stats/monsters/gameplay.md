@@ -12,9 +12,17 @@
 
 ## Encounters
 
-### Eternal Waiting · Moving On
+### Wandering Amnesty · Sanctuary of Forgiveness
 
-One immobile building with high health, long-range magic attacks, and hits that refresh a two-turn reduction to target movement and AC generation. Clear reward: 100 team XP and 100 Ink. The killer gains a permanent virtue that activates after two consecutive turns without attacking or taking damage, granting 20% movement and AC generation.
+A small, peaceful flying bell creature that follows its route and never flees when attacked. Its route uses up to two anchors per team: the most centerward living turret in each lane, then the most centerward remaining living tower on that team to fill missing anchors, including the king tower. A team with at least two living towers contributes two corners, so the route remains a quadrilateral while both teams have two or more towers; a side with only its king leaves a triangle, and only the two kings use the king-axis/bridge-width ellipse. Its speed is its movement stat as a distance per turn; the angle covered on the ellipse is recalculated from the current phase and ellipse dimensions to match that distance. Selecting it reveals the route. If pushed away or if turret destruction changes its route, it projects to the nearest point on the new ellipse and targets one movement distance ahead on a later movement turn, without teleporting to the track or stopping its turn. It has 344.6 HP (level-9 Bowler HP divided by five), 10 armor, and 10 magic resistance. Its killer's team creates a 3-arena-tile-radius, 20-turn sanctuary: each allied unit triggers its entry effect once, producing a brief blue-white pulse around it, reducing current control durations by two turns and removing controls with two or fewer turns left. Enemies in the area lose 20 flat armor penetration and 18 flat magic penetration, which can become negative.
+
+### Wandering Catharsis · Festival of Liberation
+
+A small, peaceful flying theatrical-mask creature with a golden hammer. It follows the same route and never flees when attacked. It has the same HP and low resistances as Wandering Amnesty. Its killer's team creates a 3-arena-tile-radius, 20-turn festival. Each allied unit triggers one animated, 2-tile-radius explosion per zone on first entry, dealing true damage equal to 4% of that unit's share of its squad's deployment Ink cost. Enemies inside lose 15% armor and magic resistance. Summons inherit their owner's deployment cost if they have no independent cost. Each fairy respawns 20 turns after its own death at the opposite point on its unchanged route, or at the farthest point on its current route if turret destruction changed the route.
+
+### Eternal Waiting · A New Start
+
+One immobile building with high health, long-range magic attacks, and hits that refresh a two-turn reduction to target movement and AC generation. Clear reward: 100 team XP and 100 Ink. A New Start is queued for the same hero who got the kill: its next deployment gets 30% more movement speed for six turns. Deploying a different hero does not consume the reward; if the next deployment creates a squad, every member receives the buff.
 
 ### Thousand Notifications · Peace of Mind
 

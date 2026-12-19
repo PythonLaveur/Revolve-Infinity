@@ -1,7 +1,7 @@
 import { GAME_PARAMS } from '../stats/constants/index.js';
 import { JungleCamp } from './minor_monsters/camp.js';
 import { jungleCampPositions } from './spawn.js';
-import { tickJungleInactivityBuffs } from './rewards.js';
+import { JungleWanderers } from './minor_monsters/wanderers.js';
 
 export const JungleSystem = (Base) => class JungleSystem extends Base {
   initializeJungle() {
@@ -9,6 +9,7 @@ export const JungleSystem = (Base) => class JungleSystem extends Base {
     this.jungleCamps = jungleCampPositions(arena, GAME_PARAMS.jungle.campCount)
       .map((position, index) => new JungleCamp(this, index, position));
     this.board.jungleCamps = this.jungleCamps;
+    this.jungleWanderers = new JungleWanderers(this);
     this.jungleStarted = false;
   }
 
@@ -16,15 +17,16 @@ export const JungleSystem = (Base) => class JungleSystem extends Base {
     if (this.jungleStarted) return;
     this.jungleStarted = true;
     for (const camp of this.jungleCamps) camp.spawn();
+    this.jungleWanderers.spawn();
   }
 
   jungleTargetsFor(team) {
-    return this.jungleCamps.flatMap((camp) => camp.aliveMonsters)
+    return [...this.jungleCamps.flatMap((camp) => camp.aliveMonsters), ...this.jungleWanderers.aliveCreatures]
       .filter((monster) => !monster.isUntargetable && monster.team !== team);
   }
 
   jungleMonsterAt(point) {
-    return this.jungleCamps.flatMap((camp) => camp.aliveMonsters).find((monster) =>
+    return [...this.jungleCamps.flatMap((camp) => camp.aliveMonsters), ...this.jungleWanderers.aliveCreatures].find((monster) =>
       !monster.isUntargetable && Math.hypot(monster.x - point.x, monster.y - point.y) <= monster.collisionRadius + 8,
     ) || null;
   }
@@ -32,7 +34,10 @@ export const JungleSystem = (Base) => class JungleSystem extends Base {
   recordJungleMonsterDamage(target, source) {
     if (!target?.stats?.isNeutralMonster) return;
     target.camp?.noteDamage(target, source);
-    if (target.hp <= 0) target.camp?.onMonsterKilled(target, source);
+    if (target.hp <= 0) {
+      if (target.camp) target.camp.onMonsterKilled(target, source);
+      else if (this.isJungleWanderer(target)) this.jungleWanderers?.onDeath(target, source);
+    }
   }
 
   onAPSpent(team, amount) {
@@ -43,6 +48,7 @@ export const JungleSystem = (Base) => class JungleSystem extends Base {
   tickJungle(endingTeam) {
     if (!this.jungleStarted) return;
     for (const camp of this.jungleCamps) camp.tick(endingTeam);
+    this.jungleWanderers.tick();
   }
 
   prepareJungleTeamTurn(team) {
@@ -53,6 +59,12 @@ export const JungleSystem = (Base) => class JungleSystem extends Base {
   finishJungleTeamTurn(team) {
     if (!this.jungleStarted) return;
     for (const camp of this.jungleCamps) camp.finishTeamTurn(team);
-    tickJungleInactivityBuffs(this, team);
   }
+
+  updateJungleRewardZones() { this.jungleWanderers.updateRewardZones(); }
+  jungleRewardZonesFor(unit) { return this.jungleWanderers.activeZonesFor(unit); }
+  junglePenetrationPenaltyFor(unit, attribute) { return this.jungleWanderers.penetrationPenaltyFor(unit, attribute); }
+  jungleRewardDefenseMultiplierFor(unit, attribute) { return this.jungleWanderers.rewardZoneDefenseMultiplierFor(unit, attribute); }
+  isJungleWanderer(unit) { return Boolean(unit?.wanderer); }
+  get jungleRewardZones() { return this.jungleWanderers?.rewardZones || []; }
 };

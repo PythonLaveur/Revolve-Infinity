@@ -23,7 +23,7 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
     this.startNextBeginningMovement();
   }
   startNextBeginningMovement() {
-    if (!this.beginningMovementQueue || this.board.troops.some((troop) => troop.isMoving())) return;
+    if (!this.beginningMovementQueue || this.board.troops.some((troop) => !troop.wanderer && troop.isMoving())) return;
     while (this.beginningMovementQueue.length) {
       const entry = this.beginningMovementQueue.shift();
       const unit = entry.unit;

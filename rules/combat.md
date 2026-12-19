@@ -4,6 +4,8 @@
 
 Chaque troupe déclare un style d'attaque explicite (`melee`, `ranged`, `none`), des types de cibles admissibles, un coût AC, un profil de dégâts et des coefficients de scaling. Le coût d'attaque est payé avant la résolution. Un attaquant ne frappe que si sa cible est vivante, admissible et à portée bord-à-bord. Les unités étourdies, projetées/airborne, enfouies, les drones qui utilisent leur propre déclencheur et les bâtiments ordinaires ne passent pas par l'attaque automatique générique.
 
+Une attaque de mêlée ne peut jamais cibler une unité aérienne, même si `attackTypes` contient `air`. Une exception doit déclarer explicitement `canTargetAir: true` dans la fiche de stats.
+
 Les attaques automatiques s'ordonnent par AC restant après le coût de l'attaque, du plus élevé au plus faible. Chaque acteur attaque au plus une fois par passe, puis une nouvelle passe est construite après les changements de PV, de focus et de disponibilité. L'ordre d'inscription des acteurs tranche les égalités. Les capacités et commandes manuelles ne sont pas ordonnées par cette file.
 
 Les tourelles et bases ont aussi de l'AC. Elles accumulent leur AC lorsqu'elles ont une cible valide, conservent au plus leur coût d'attaque en AC excédentaire, et lancent leur projectile dans la phase de fin de tour de leur équipe. Elles ne tirent pas au début du tour adverse. Leur focus est conservé tant qu'il reste valide; sinon, elles choisissent une cible visible admissible selon la distance ajustée par aggro. Les monstres de jungle partagent la file AC de l'équipe qu'ils attaquent. Le dragon garde une séquence séparée et frappe l'équipe qu'il cible à la fin du tour correspondant.

@@ -204,6 +204,7 @@ export class Game extends GameSystems {
     return this.players[this.turns.currentTeam];
   }
   targetsFor(troop) {
+    if (troop.wanderer) return [];
     if (troop.stats.isNeutralMonster) {
       return this.board.troops.filter((unit) =>
         (unit.team === 0 || unit.team === 1) && unit.hp > 0 && !unit.burrowed &&
@@ -228,7 +229,7 @@ export class Game extends GameSystems {
     return targets;
   }
   isMoving() {
-    return Boolean(this.beginningMovementQueue?.length) || this.board.troops.some((t) => t.isMoving());
+    return Boolean(this.beginningMovementQueue?.length) || this.board.troops.some((t) => !t.wanderer && t.isMoving());
   }
   discardAbilities(resource, cards = null) {
     if (this.winner !== null) return false;

@@ -61,3 +61,18 @@ test('attack preference does not change sight and aggro only changes target prio
   assert.equal(attacker.selectTarget([close, farther], { maxRange: 100 }), farther);
   assert.equal(attacker.stats.aggro, 1);
 });
+
+test('melee units cannot target air units unless their stat sheet explicitly allows it', () => {
+  const melee = new Troop({
+    id: 'melee-test', name: 'Melee', attackStyle: 'melee', movementType: 'ground',
+    attackTypes: ['ground', 'air'], hp: 100, atk: 10, apt: 0, force: 0,
+    armor: 0, magicResist: 0, movement: 0, range: 20, attackCost: 10,
+    initialAC: 10, basicAttack: { damageType: 'physical', scaling: { atk: 1 } },
+  }, 0, 0, 0);
+  const aerial = { stats: { movementType: 'air' } };
+  const ground = { stats: { movementType: 'ground' } };
+  assert.equal(melee.canTarget(ground), true);
+  assert.equal(melee.canTarget(aerial), false);
+  melee.stats.canTargetAir = true;
+  assert.equal(melee.canTarget(aerial), true);
+});

@@ -4,6 +4,7 @@ export const ARENA_1_PARAMS = {
     "minionPathfindingBudgetMs": 1000
   },
   "deployment": {
+    "stunDurationTurns": 2,
     "manualPushBudgetMs": 3000,
     "summonPushBudgetMs": 1000,
     "summonFallbackBudgetMs": 1000,
@@ -28,15 +29,16 @@ export const ARENA_1_PARAMS = {
   },
   "neutralHealthRegenPerTurn": 0.1,
   "jungle": {
-    "campCount": 8,
+    "campCount": 4,
     "campRadius": 170,
     "campVisualRadius": 70,
     "campWallInset": 70,
-    "campAlongSideInsetFraction": 0.2,
     "randomMovementRadiusFraction": 0.5,
     "respawnDelayTurns": 30,
     "firstSpawnTurn": 1,
-    "monsterPathfindingBudgetMs": 500
+    "monsterPathfindingBudgetMs": 500,
+    "fairyPathfindingBudgetMs": 500,
+    "fairyRespawnDelayTurns": 20
   },
   "arena": {
     "width": 1512,

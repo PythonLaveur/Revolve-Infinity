@@ -1,9 +1,9 @@
 export default {
   id: 'eternal_waiting',
   name: 'Eternal Waiting',
-  virtue: 'Moving On',
+  virtue: 'A New Start',
   description:
-    'An immobile long-range magic building whose hits reduce movement and AC generation.',
+    'An immobile long-range magic building whose hits reduce movement and AC generation. Its clear reward empowers the killer hero on that same hero\'s next deployment.',
   sprite: 'eternal_waiting.png',
   count: 1,
   attackStyle: 'ranged',
@@ -24,10 +24,10 @@ export default {
   hitDebuff: { movementMultiplier: 0.85, acGenerationMultiplier: 0.85, duration: 2 },
   rewards: { teamXp: 100, ink: 100 },
   killerBuff: {
-    type: 'inactivity-virtue',
-    movementMultiplier: 1.2,
-    acGenerationMultiplier: 1.2,
-    turns: 2,
+    type: 'next-deployment',
+    name: 'A New Start',
+    movementMultiplier: 1.3,
+    durationTurns: 6,
   },
   force: 0,
   initialAC: 10,

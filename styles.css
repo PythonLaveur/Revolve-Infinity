@@ -812,10 +812,10 @@ canvas {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 162px;
-  height: 162px;
+  bottom: 180px;
+  height: 180px;
   min-height: 0;
-  max-height: 162px;
+  max-height: 180px;
   z-index: 50;
   border: 1px solid #4b5565;
   background: rgba(16, 20, 28, 0.96);
@@ -1078,10 +1078,10 @@ canvas {
 }
 .effect-status-icon {
   display: grid;
-  grid-template-rows: 10px 1fr 12px;
-  flex: 0 0 38px;
-  width: 38px;
-  height: 42px;
+  grid-template-rows: 10px 1fr 14px;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 46px;
   padding: 2px 2px 1px;
   border: 1px solid #718398;
   border-radius: 6px;
@@ -1114,9 +1114,9 @@ canvas {
   border-radius: 4px;
   color: #fff;
   background: #10151e;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
-  line-height: 11px;
+  line-height: 13px;
   text-align: center;
 }
 .effect-status-icon:hover,
@@ -1183,7 +1183,7 @@ canvas {
   cursor: pointer;
 }
 .troop-inspector {
-  height: 162px;
+  height: 180px;
 }
 .inspector-heading {
   grid-column: 1;

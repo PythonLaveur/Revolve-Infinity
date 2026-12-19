@@ -1,4 +1,6 @@
 export const EFFECT_CATEGORIES = Object.freeze({ BUFF: 'buff', DEBUFF: 'debuff', OTHER: 'other' });
+export const CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused']);
+export const MOVEMENT_CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup']);
 
 export const STANDARD_EFFECTS = Object.freeze({
   'move-speed': { label: 'Movement speed', icon: '➤', category: 'other' },

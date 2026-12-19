@@ -320,7 +320,7 @@ export class JungleCamp {
       let actual = rawDamage;
       if (damageType !== 'true') {
         const resistance = damageType === 'magic' ? victim.magicResist : victim.armor;
-        const flatPen = damageType === 'physical' ? (monster.stats.flatArmorPen || 0) : (monster.stats.flatMagicPen || 0);
+        const flatPen = damageType === 'physical' ? monster.flatArmorPen : monster.flatMagicPen;
         const percentPen = damageType === 'magic' ? monster.magicPenPercent : monster.armorPenPercent;
         actual = applyResistance(rawDamage, resistance, damageType, flatPen, percentPen);
       }

@@ -3,13 +3,18 @@ import assert from 'node:assert/strict';
 import { Troop } from '../combat/units/troop.js';
 import { JungleCamp } from '../jungle/minor_monsters/camp.js';
 import { JUNGLE_MONSTERS_BY_ID } from '../stats/monsters/index.js';
-import { applyJungleKillerBuff, grantJungleReward, tickJungleInactivityBuffs } from '../jungle/rewards.js';
+import { applyJungleKillerBuff, grantJungleReward, rewardMonsterKill } from '../jungle/rewards.js';
+import { Player } from '../resources/player.js';
 import eternalWaitingBehavior from '../jungle/minor_monsters/eternal_waiting.js';
 import ledgerBehavior from '../jungle/minor_monsters/ledger_of_love.js';
 import fortifiedHeartBehavior from '../jungle/minor_monsters/fortified_heart.js';
 import fadingPassionBehavior from '../jungle/minor_monsters/fading_passion.js';
 import { DamageResolutionSystem } from '../combat/damage_resolution.js';
 import { GAME_PARAMS } from '../stats/constants/index.js';
+import { JungleWanderers } from '../jungle/minor_monsters/wanderers.js';
+import { jungleCampPositions } from '../jungle/spawn.js';
+import amnesty from '../stats/monsters/wandering_amnesty.js';
+import catharsis from '../stats/monsters/wandering_catharsis.js';
 
 function makeTroop(team = 0, stats = {}) {
   return new Troop({
@@ -59,6 +64,18 @@ function spawnCampFor(id) {
   }
 }
 
+test('four jungle camps sit along the walls midway between each side’s inner and outer turrets', () => {
+  const { width, height, innerTurretDepthFromEdge, outerTurretDepthFromEdge } = GAME_PARAMS.arena;
+  const expectedDepth = (innerTurretDepthFromEdge + outerTurretDepthFromEdge) / 2;
+  assert.equal(GAME_PARAMS.jungle.campCount, 4);
+  assert.deepEqual(jungleCampPositions({ width, height }, GAME_PARAMS.jungle.campCount), [
+    { x: expectedDepth, y: GAME_PARAMS.jungle.campWallInset },
+    { x: width - expectedDepth, y: GAME_PARAMS.jungle.campWallInset },
+    { x: expectedDepth, y: height - GAME_PARAMS.jungle.campWallInset },
+    { x: width - expectedDepth, y: height - GAME_PARAMS.jungle.campWallInset },
+  ]);
+});
+
 test('Authenticity stacks additively and cap at four', () => {
   const hero = makeTroop();
   const config = JUNGLE_MONSTERS_BY_ID.four_idealizations.killerBuff;
@@ -71,28 +88,178 @@ test('Authenticity stacks additively and cap at four', () => {
   assert.ok(Math.abs(hero.skillStatMultiplier('force') - 1.16) < 1e-9);
 });
 
-test('Eternal Waiting virtue activates after two quiet turns and resets after combat', () => {
-  const hero = makeTroop();
-  const game = makeGame();
-  game.players[0].units.push(hero);
+test('Sanctuary entry cleanses only existing controls and reduces longer control durations', () => {
+  const ally = makeTroop(0);
+  ally.effects = [
+    { type: 'stun', remainingTurns: 2 },
+    { type: 'confused', remainingTurns: 5 },
+    { type: 'bleed', remainingTurns: 4 },
+  ];
+  let expired = 0;
+  const game = { applyHeroHook() { expired += 1; } };
+  const system = new JungleWanderers(game);
+  system.reduceControlEffects(ally, amnesty.rewardZone.controlDurationReduction);
+  assert.deepEqual(ally.effects.map((effect) => [effect.type, effect.remainingTurns]), [
+    ['confused', 3], ['bleed', 4],
+  ]);
+  assert.equal(expired, 1);
+});
+
+test('enemy stats reflect negative flat penetration and percent defenses while inside reward zones', () => {
+  const enemy = makeTroop(1, { flatArmorPen: 12, flatMagicPen: 5, armor: 100, magicResist: 100 });
+  enemy.game = {
+    junglePenetrationPenaltyFor(_unit, attribute) {
+      return attribute === 'flatArmorPenetrationReduction' ? 18 : 18;
+    },
+    jungleRewardDefenseMultiplierFor() { return 0.78; },
+  };
+  assert.equal(enemy.flatArmorPen, -6);
+  assert.equal(enemy.flatMagicPen, -13);
+  assert.equal(enemy.armor, 78);
+  assert.equal(enemy.magicResist, 78);
+});
+
+test('Festival entry blast scales with entrant deployment cost and triggers once per ally per zone', () => {
+  const dealt = [];
+  const game = {
+    turns: { turnNumber: 1 },
+    board: { troops: [], turrets: [], towers: [], areaEffects: [] },
+    addEvent() {},
+    applyDamage(target, amount) { dealt.push({ target, amount }); target.hp -= amount; },
+    moveAutomatically() { return []; },
+  };
+  const system = new JungleWanderers(game);
+  const fairy = { x: 300, y: 300, stats: catharsis };
+  const killer = makeTroop(0, { inkCost: 600 });
+  const allies = Array.from({ length: 3 }, (_, index) => {
+    const unit = makeTroop(0, { inkCost: 600, squadSize: 3 });
+    unit.squadId = 'three-member-squad';
+    unit.x = 300 + index;
+    unit.y = 300;
+    return unit;
+  });
+  const enemy = makeTroop(1);
+  enemy.x = 320; enemy.y = 300;
+  game.board.troops.push(...allies, enemy);
+  const zone = system.createWandererRewardZone(fairy, killer);
+  system.updateRewardZones();
+  allies[0].x = 500;
+  system.updateRewardZones();
+  allies[0].x = 300;
+  system.updateRewardZones();
+  assert.equal(dealt.length, 3);
+  assert.ok(dealt.every((hit) => hit.target === enemy && hit.amount === 8));
+  assert.ok(allies.every((ally) => zone.triggeredUnitIds.has(ally.id)));
+  assert.equal(zone.radius, GAME_PARAMS.arena.tileSize * 3);
+});
+
+test('a displaced fairy routes back to its scheduled point on the inscribed ellipse', () => {
+  const game = {
+    board: {
+      width: GAME_PARAMS.arena.width,
+      height: GAME_PARAMS.arena.height,
+      troops: [], areaEffects: [], towers: [],
+      turrets: [
+        { team: 0, hp: 100, x: 200, y: 154 }, { team: 0, hp: 100, x: 200, y: 462 },
+        { team: 1, hp: 100, x: 1312, y: 154 }, { team: 1, hp: 100, x: 1312, y: 462 },
+      ],
+      addTroop(unit) { this.troops.push(unit); },
+    },
+    turns: { turnNumber: 1 },
+    addEvent() {},
+    moveAutomatically(_unit, target) { this.lastOrbitTarget = target; return []; },
+  };
+  const system = new JungleWanderers(game);
+  system.spawn();
+  const fairy = system.aliveCreatures[0];
+  assert.equal(fairy.stunned, false);
+  assert.equal(fairy.stats.hp, 344.6);
+  const orbit = system.orbitFor(fairy);
+  fairy.wanderer.targetPhase = Math.PI / 2;
+  const scheduledPoint = system.pointOnOrbit(orbit, fairy.wanderer.targetPhase);
+  fairy.x = scheduledPoint.x + 80;
+  fairy.y = scheduledPoint.y;
+  system.move(fairy);
+  assert.ok(Math.abs(game.lastOrbitTarget.x - scheduledPoint.x) < 1e-8);
+  assert.ok(Math.abs(game.lastOrbitTarget.y - scheduledPoint.y) < 1e-8);
+  assert.equal(orbit.center.x, GAME_PARAMS.arena.width / 2);
+  assert.equal(orbit.center.y, GAME_PARAMS.arena.height / 2);
+});
+
+test('a respawn on an unchanged track uses the opposite phase from the death point', () => {
+  const game = {
+    board: {
+      width: GAME_PARAMS.arena.width, height: GAME_PARAMS.arena.height,
+      troops: [], areaEffects: [], towers: [],
+      turrets: [
+        { team: 0, hp: 100, x: 200, y: 154 }, { team: 0, hp: 100, x: 200, y: 462 },
+        { team: 1, hp: 100, x: 1312, y: 154 }, { team: 1, hp: 100, x: 1312, y: 462 },
+      ],
+      addTroop(unit) { this.troops.push(unit); },
+    },
+    turns: { turnNumber: 1 }, addEvent() {}, moveAutomatically() { return []; },
+  };
+  const system = new JungleWanderers(game);
+  system.spawn();
+  const fairy = system.creatures[0];
+  const orbit = system.orbitFor(fairy);
+  fairy.wanderer.targetPhase = 0;
+  fairy.wanderer.deathPosition = system.pointOnOrbit(orbit, 0);
+  fairy.wanderer.deathTrajectory = orbit;
+  const opposite = system.pointOnOrbit(orbit, Math.PI);
+  const respawn = system.pointOnOrbit(orbit, system.respawnPhase(fairy));
+  assert.ok(Math.hypot(respawn.x - opposite.x, respawn.y - opposite.y) < 0.1);
+});
+
+test('each fairy respawns independently at the point farthest from its death on the current orbit', () => {
+  const game = {
+    board: {
+      width: GAME_PARAMS.arena.width, height: GAME_PARAMS.arena.height,
+      troops: [], areaEffects: [], towers: [],
+      turrets: [
+        { team: 0, hp: 100, x: 200, y: 154 }, { team: 0, hp: 100, x: 200, y: 462 },
+        { team: 1, hp: 100, x: 1312, y: 154 }, { team: 1, hp: 100, x: 1312, y: 462 },
+      ],
+      addTroop(unit) { this.troops.push(unit); },
+    },
+    turns: { turnNumber: 1 },
+    addEvent() {},
+    moveAutomatically() { return []; },
+  };
+  const system = new JungleWanderers(game);
+  system.spawn();
+  const dead = system.creatures[0];
+  const other = system.creatures[1];
+  const deathPosition = { x: 400, y: 250 };
+  dead.x = deathPosition.x;
+  dead.y = deathPosition.y;
+  dead.hp = 0;
+  system.onDeath(dead, makeTroop(0));
+  game.board.turrets[2].hp = 0;
+  game.turns.turnNumber += GAME_PARAMS.jungle.fairyRespawnDelayTurns;
+  const expected = system.farthestPointFrom(deathPosition, dead);
+  system.tick();
+  assert.notEqual(system.creatures[0].id, dead.id);
+  assert.equal(system.creatures[1], other);
+  assert.ok(Math.abs(system.creatures[0].x - system.pointOnOrbit(system.orbitFor(system.creatures[0]), expected.phase).x) < 1e-8);
+  assert.ok(Math.abs(system.creatures[0].y - system.pointOnOrbit(system.orbitFor(system.creatures[0]), expected.phase).y) < 1e-8);
+});
+
+test('Eternal Waiting queues a movement buff for the next hero deployment', () => {
+  const { camp } = spawnCampFor('eternal_waiting');
+  const killer = makeTroop();
+  const player = new Player(0);
   const buff = JUNGLE_MONSTERS_BY_ID.eternal_waiting.killerBuff;
-  applyJungleKillerBuff(hero, buff, 'waiting-virtue');
-  hero.jungleLastCombatTurn = 1;
-  tickJungleInactivityBuffs(game, 0);
-  assert.equal(hero.effects[0].idleTurns, 0);
-  game.turns.turnNumber = 2;
-  tickJungleInactivityBuffs(game, 0);
-  assert.equal(hero.effects[0].active, false);
-  game.turns.turnNumber = 3;
-  tickJungleInactivityBuffs(game, 0);
-  assert.equal(hero.effects[0].active, true);
-  assert.equal(hero.acGenerationMultiplier, 1.2);
-  assert.equal(hero.skillStatMultiplier('movement'), 1.2);
-  hero.jungleLastCombatTurn = 4;
-  game.turns.turnNumber = 4;
-  tickJungleInactivityBuffs(game, 0);
-  assert.equal(hero.effects[0].active, false);
-  assert.equal(hero.acGenerationMultiplier, 1);
+  rewardMonsterKill(camp, killer, player, { ...JUNGLE_MONSTERS_BY_ID.eternal_waiting, killerBuff: buff });
+  assert.equal(killer.effects.some((effect) => effect.type === 'move-speed'), false);
+  assert.deepEqual(player.consumeDeploymentEffects('another-hero'), []);
+  const [effect] = player.consumeDeploymentEffects(killer.stats.id);
+  assert.equal(effect.type, 'move-speed');
+  assert.equal(effect.multiplier, 1.3);
+  assert.equal(effect.remainingTurns, 6);
+  const deployedSquad = [makeTroop(), makeTroop()];
+  for (const member of deployedSquad) member.addEffect({ ...effect, id: `${effect.id}-${member.id}` });
+  assert.deepEqual(deployedSquad.map((member) => member.skillStatMultiplier('movement')), [1.3, 1.3]);
 });
 
 test('Eternal Waiting hit debuffs refresh without adding stacks', () => {

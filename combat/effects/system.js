@@ -1,9 +1,7 @@
 import { Effect } from '../units/effects.js';
-import { EFFECT_CATEGORIES, normalizeEffect } from './catalog.js';
+import { CONTROL_EFFECT_TYPES, EFFECT_CATEGORIES, MOVEMENT_CONTROL_EFFECT_TYPES, normalizeEffect } from './catalog.js';
 
-const CONTROL_EFFECTS = new Set([
-  'stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused',
-]);
+const CONTROL_EFFECTS = new Set(CONTROL_EFFECT_TYPES);
 const NEGATIVE_STATUS_EFFECTS = new Set(['bleed', 'fragile']);
 
 function isNegativeEffect(effect) {
@@ -41,16 +39,43 @@ function applyOptimismDuration(unit, effect) {
   return remainingTurns > 0 ? { ...effect, remainingTurns } : null;
 }
 
+function syncMovementControl(unit) {
+  unit.stunned = unit.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type));
+}
+
 /** Shared lifecycle for temporary effects applied to units. */
 export class EffectSystem {
+  static reduceControlDurations(unit, turns, onRemoved = null) {
+    if (!unit || !Number.isFinite(turns) || turns <= 0) return { reduced: 0, removed: 0 };
+    let reduced = 0;
+    let removed = 0;
+    unit.effects = unit.effects.filter((effect) => {
+      if ((!effect.isControl && !CONTROL_EFFECTS.has(effect.type)) || !Number.isFinite(effect.remainingTurns)) return true;
+      if (effect.remainingTurns <= turns) {
+        removed += 1;
+        onRemoved?.(effect);
+        return false;
+      }
+      effect.remainingTurns -= turns;
+      reduced += 1;
+      return true;
+    });
+    return { reduced, removed };
+  }
+
   static apply(unit, data) {
     if (unit?.isNeutralDragonTarget) return false;
     const normalizedData = normalizeEffect(data);
     const tenacityAdjusted = applyTenacityDuration(unit, normalizedData);
     const adjustedData = tenacityAdjusted && applyOptimismDuration(unit, tenacityAdjusted);
     if (!adjustedData) return false;
-    if (['stun', 'airborne', 'knock-up', 'knockup'].includes(adjustedData.type))
+    if (MOVEMENT_CONTROL_EFFECT_TYPES.includes(adjustedData.type)) {
       unit.resetMomentumShield?.();
+      unit.stunned = true;
+      unit.focus = null;
+      unit.waypoints = [];
+      unit.dashingTo = null;
+    }
     const existing = unit.effects.find((effect) => effect.id === adjustedData.id);
     if (existing && adjustedData.refreshOnly) {
       Object.assign(existing, adjustedData, { stacks: existing.stacks || 1 });
@@ -69,6 +94,7 @@ export class EffectSystem {
 
   static tickTurns(unit) {
     unit.effects = unit.effects.filter((effect) => effect.tick());
+    syncMovementControl(unit);
   }
 
   static tickTime(unit, seconds) {
@@ -77,5 +103,6 @@ export class EffectSystem {
       effect.remainingSeconds -= seconds;
       return effect.remainingSeconds > 0;
     });
+    syncMovementControl(unit);
   }
 }

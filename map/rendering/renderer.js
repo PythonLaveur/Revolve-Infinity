@@ -3,7 +3,7 @@ import { NEUTRAL_DRAGON_STATS } from '../../stats/dragons/dragon.js';
 import { RADIUS_PER_SIZE } from '../../combat/units/stats.js';
 import { applyArenaTransform, arenaTransformScale } from './arena_coordinates.js';
 import { GAME_PARAMS } from '../../stats/constants/index.js';
-import { JUNGLE_MONSTER_TYPES } from '../../stats/monsters/index.js';
+import { JUNGLE_MONSTER_TYPES, JUNGLE_WANDERER_TYPES } from '../../stats/monsters/index.js';
 
 const spriteAlphaBounds = new WeakMap();
 
@@ -61,12 +61,19 @@ export class Renderer {
       this.jungleCampImages.set(`jungle-camp${index}.png`, image);
     }
     this.jungleMonsterImages = new Map();
-    for (const monster of JUNGLE_MONSTER_TYPES) {
+    this.jungleZoneImages = new Map();
+    for (const monster of [...JUNGLE_MONSTER_TYPES, ...JUNGLE_WANDERER_TYPES]) {
       for (const sprite of monster.sprites || [monster.sprite]) {
         if (!sprite || this.jungleMonsterImages.has(sprite)) continue;
         const image = new Image();
         image.src = new URL(`../../assets/monsters/sprites/${sprite}`, import.meta.url).href;
         this.jungleMonsterImages.set(sprite, image);
+      }
+      const zoneSprite = monster.rewardZone?.sprite;
+      if (zoneSprite && !this.jungleZoneImages.has(zoneSprite)) {
+        const image = new Image();
+        image.src = new URL(`../../assets/monsters/zones/${zoneSprite}`, import.meta.url).href;
+        this.jungleZoneImages.set(zoneSprite, image);
       }
     }
     this.centralLakeImage = new Image();
@@ -165,11 +172,6 @@ export class Renderer {
           c.stroke();
           c.globalAlpha = 1;
         }
-        const label = visual.label ? `${visual.label} · ` : '';
-        c.fillStyle = visual.textColor || '#eafaff';
-        c.font = 'bold 12px Segoe UI';
-        c.textAlign = 'center';
-        c.fillText(`${label}${zone.remainingTurns} TURNS`, zone.x, zone.y - zone.radius - 7);
         c.restore();
         continue;
       }
@@ -182,10 +184,6 @@ export class Renderer {
       c.fill();
       c.stroke();
       c.setLineDash([]);
-      c.fillStyle = '#eafaff';
-      c.font = 'bold 12px Segoe UI';
-      c.textAlign = 'center';
-      c.fillText(`⚡ ${zone.remainingTurns}`, zone.x, zone.y - zone.radius - 6);
       c.restore();
     }
     c.restore();
@@ -206,6 +204,152 @@ export class Renderer {
         bridge.x + (bridge.w - visualWidth) / 2, bridge.y, visualWidth, bridge.h,
       );
     }
+  }
+  drawWandererZones(c, game) {
+    const scale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    for (const zone of game.jungleRewardZones || []) {
+      const image = this.jungleZoneImages.get(zone.config.sprite);
+      c.save();
+      c.translate(zone.x, zone.y);
+      c.scale(1 / scale.x, 1 / scale.y);
+      c.globalAlpha = 0.42;
+      c.fillStyle = zone.config.color;
+      c.beginPath();
+      c.arc(0, 0, zone.radius, 0, Math.PI * 2);
+      c.fill();
+      if (image?.complete && image.naturalWidth > 0) {
+        const sourceSize = Math.min(image.naturalWidth, image.naturalHeight);
+        const sourceX = (image.naturalWidth - sourceSize) / 2;
+        const sourceY = (image.naturalHeight - sourceSize) / 2;
+        c.globalAlpha = 0.68;
+        c.save();
+        c.beginPath();
+        c.arc(0, 0, zone.radius, 0, Math.PI * 2);
+        c.clip();
+        c.drawImage(
+          image,
+          sourceX, sourceY, sourceSize, sourceSize,
+          -zone.radius, -zone.radius, zone.radius * 2, zone.radius * 2,
+        );
+        c.restore();
+      }
+      c.globalAlpha = 1;
+      c.strokeStyle = zone.config.color;
+      c.lineWidth = 3.5;
+      c.shadowColor = zone.config.color;
+      c.shadowBlur = 5;
+      c.beginPath();
+      c.arc(0, 0, zone.radius, 0, Math.PI * 2);
+      c.stroke();
+      c.shadowBlur = 0;
+      c.restore();
+    }
+  }
+  drawRaykaStormOverlay(c, game, timestamp = 0) {
+    const scale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    for (const [zoneIndex, zone] of game.board.zones.entries()) {
+      if (zone.abilityId !== 'rayka_storm' || zone.remainingTurns <= 0) continue;
+      c.save();
+      c.translate(zone.x, zone.y);
+      c.scale(1 / scale.x, 1 / scale.y);
+      const pulse = (Math.sin(timestamp / 115 + zoneIndex) + 1) / 2;
+      const rotation = timestamp / 520 + zoneIndex * 1.7;
+      const radius = zone.radius;
+      const haze = c.createRadialGradient(0, 0, radius * 0.12, 0, 0, radius);
+      haze.addColorStop(0, `rgba(80, 203, 255, ${0.08 + pulse * 0.04})`);
+      haze.addColorStop(0.76, 'rgba(80, 203, 255, 0.035)');
+      haze.addColorStop(1, 'rgba(80, 203, 255, 0)');
+      c.fillStyle = haze;
+      c.beginPath();
+      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.fill();
+
+      c.globalAlpha = 0.48 + pulse * 0.3;
+      c.strokeStyle = '#64d8ff';
+      c.shadowColor = '#54cbff';
+      c.shadowBlur = 12 + pulse * 8;
+      c.lineWidth = 2.5;
+      c.setLineDash([12, 9]);
+      c.lineDashOffset = -timestamp / 35;
+      c.beginPath();
+      c.arc(0, 0, radius * 0.94, rotation, rotation + Math.PI * 2);
+      c.stroke();
+      c.setLineDash([]);
+
+      c.globalAlpha = 0.55 + pulse * 0.4;
+      c.strokeStyle = '#e5fbff';
+      c.shadowColor = '#65ddff';
+      c.shadowBlur = 16;
+      c.lineWidth = 2.5;
+      for (let bolt = 0; bolt < 3; bolt += 1) {
+        const angle = rotation + bolt * Math.PI * 2 / 3;
+        c.beginPath();
+        c.moveTo(Math.cos(angle) * radius * 0.86, Math.sin(angle) * radius * 0.86);
+        for (let step = 1; step <= 5; step += 1) {
+          const progress = step / 5;
+          const wobble = Math.sin(timestamp / 75 + bolt * 2.1 + step * 2.4) * 0.12 * (1 - progress);
+          const pointAngle = angle + wobble;
+          const pointRadius = radius * (0.86 - progress * 0.68);
+          c.lineTo(Math.cos(pointAngle) * pointRadius, Math.sin(pointAngle) * pointRadius);
+        }
+        c.stroke();
+      }
+      c.restore();
+    }
+  }
+  drawWandererExplosion(c, effect) {
+    const scale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    const progress = Math.max(0, Math.min(1, 1 - effect.remainingSeconds / effect.duration));
+    const eased = 1 - (1 - progress) ** 3;
+    const radius = effect.radius;
+    const color = effect.color || '#ff759b';
+    c.save();
+    c.translate(effect.x, effect.y);
+    c.scale(1 / scale.x, 1 / scale.y);
+    const flashRadius = radius * (0.12 + (1 - eased) * 0.2);
+    const flash = c.createRadialGradient(0, 0, 0, 0, 0, flashRadius);
+    flash.addColorStop(0, '#fff8dc');
+    flash.addColorStop(0.28, '#fff2bd');
+    flash.addColorStop(0.72, color);
+    flash.addColorStop(1, 'rgba(255, 117, 155, 0)');
+    c.globalAlpha = 1 - progress * 0.82;
+    c.fillStyle = flash;
+    c.beginPath();
+    c.arc(0, 0, flashRadius, 0, Math.PI * 2);
+    c.fill();
+
+    c.lineCap = 'round';
+    c.shadowColor = color;
+    c.shadowBlur = 18 * (1 - progress);
+    for (let ring = 0; ring < 2; ring += 1) {
+      const ringProgress = Math.max(0, Math.min(1, (progress - ring * 0.16) / (1 - ring * 0.16)));
+      c.globalAlpha = Math.max(0, (1 - ringProgress) * (ring === 0 ? 0.95 : 0.58));
+      c.strokeStyle = ring === 0 ? '#fff5ce' : color;
+      c.lineWidth = ring === 0 ? 5 : 3;
+      c.beginPath();
+      c.arc(0, 0, radius * (0.08 + ringProgress * 0.9), 0, Math.PI * 2);
+      c.stroke();
+    }
+
+    c.globalAlpha = (1 - progress) * 0.85;
+    c.strokeStyle = '#fff2cf';
+    c.lineWidth = 2.5;
+    for (let shard = 0; shard < 12; shard += 1) {
+      const angle = shard / 12 * Math.PI * 2 + progress * 0.34;
+      const inner = radius * (0.18 + progress * 0.16);
+      const outer = radius * (0.5 + progress * 0.44) * (shard % 2 ? 0.88 : 1);
+      c.beginPath();
+      c.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+      c.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+      c.stroke();
+
+      const particleRadius = radius * (0.2 + progress * 0.72);
+      c.fillStyle = shard % 3 === 0 ? '#fff8df' : color;
+      c.beginPath();
+      c.arc(Math.cos(angle) * particleRadius, Math.sin(angle) * particleRadius, 2.5 + (shard % 2), 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
   }
   drawJungle(c, game) {
     const scale = arenaTransformScale(this.canvas.width, this.canvas.height);
@@ -366,6 +510,57 @@ export class Renderer {
         c.textAlign = 'center';
         c.fillText(`${Math.floor(camp.apStored)} / ${camp.archetype.apStorage.threshold} AP`, camp.x, camp.y + camp.radius * 0.58 + 11);
       }
+    }
+  }
+  drawWandererCreatures(c, game) {
+    const scale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    for (const fairy of game.jungleWanderers?.aliveCreatures || []) {
+      const image = this.jungleMonsterImages.get(fairy.sprite);
+      const radius = fairy.collisionRadius;
+      c.save();
+      c.translate(fairy.x, fairy.y);
+      c.scale(1 / scale.x, 1 / scale.y);
+      if (image?.complete && image.naturalWidth > 0) {
+        const bounds = getSpriteAlphaBounds(image);
+        const zoom = 1.12;
+        const cropSize = Math.max(bounds.width, bounds.height) / zoom;
+        const centerX = bounds.x + bounds.width / 2;
+        const centerY = bounds.y + bounds.height / 2;
+        const cropX = Math.max(0, Math.min(image.naturalWidth - cropSize, centerX - cropSize / 2));
+        const cropY = Math.max(0, Math.min(image.naturalHeight - cropSize, centerY - cropSize / 2));
+        const spriteScale = radius * 2 / cropSize;
+        const spriteWidth = image.naturalWidth * spriteScale;
+        const spriteHeight = image.naturalHeight * spriteScale;
+        c.save();
+        c.beginPath();
+        c.arc(0, 0, radius, 0, Math.PI * 2);
+        c.clip();
+        c.drawImage(image, cropX, cropY, cropSize, cropSize, -radius, -radius, radius * 2, radius * 2);
+        c.restore();
+        const imageX = -centerX * spriteScale;
+        const imageY = -centerY * spriteScale;
+        const clipExtent = Math.max(spriteWidth, spriteHeight, radius * 2) + radius * 2;
+        c.save();
+        c.beginPath();
+        c.rect(-clipExtent, -clipExtent, clipExtent * 2, clipExtent * 2);
+        c.arc(0, 0, radius, 0, Math.PI * 2, true);
+        c.clip('evenodd');
+        c.drawImage(image, imageX, imageY, spriteWidth, spriteHeight);
+        c.restore();
+      } else {
+        c.fillStyle = '#f5f5ff';
+        c.beginPath();
+        c.arc(0, 0, radius, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.strokeStyle = fairy.stats.id === 'wandering_amnesty' ? '#b8f5ff' : '#ff759b';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(0, 0, radius + 1, 0, Math.PI * 2);
+      c.stroke();
+      const width = Math.max(34, radius * 2.5);
+      this.drawHealthBar(fairy, -width / 2, -radius - 14, width, 4, '#d7e5ef');
+      c.restore();
     }
   }
   drawTower(t) {
@@ -755,6 +950,59 @@ export class Renderer {
         c.font = 'bold 17px Segoe UI';
         c.fillText('!', team === 0 ? -65 : 65, -radius - 9);
       }
+    }
+    c.restore();
+  }
+  drawAmnestyAuraTrigger(c, effect) {
+    const scale = arenaTransformScale(this.canvas.width, this.canvas.height);
+    const progress = Math.max(0, Math.min(1, 1 - effect.remainingSeconds / effect.duration));
+    const eased = 1 - (1 - progress) ** 3;
+    const radius = effect.radius;
+    const color = effect.color || '#b8f5ff';
+    c.save();
+    c.translate(effect.x, effect.y);
+    c.scale(1 / scale.x, 1 / scale.y);
+
+    const flashRadius = radius * (0.18 + (1 - eased) * 0.3);
+    const flash = c.createRadialGradient(0, 0, 0, 0, 0, flashRadius);
+    flash.addColorStop(0, '#ffffff');
+    flash.addColorStop(0.35, '#e8fdff');
+    flash.addColorStop(1, `${color}00`);
+    c.globalAlpha = 1 - progress;
+    c.fillStyle = flash;
+    c.beginPath();
+    c.arc(0, 0, flashRadius, 0, Math.PI * 2);
+    c.fill();
+
+    c.lineCap = 'round';
+    c.shadowColor = color;
+    c.shadowBlur = 14 * (1 - progress);
+    for (let ring = 0; ring < 2; ring += 1) {
+      const ringProgress = Math.max(0, Math.min(1, (progress - ring * 0.2) / (1 - ring * 0.2)));
+      c.globalAlpha = (1 - ringProgress) * (ring === 0 ? 0.95 : 0.6);
+      c.strokeStyle = ring === 0 ? '#f5ffff' : color;
+      c.lineWidth = ring === 0 ? 4 : 2.5;
+      c.beginPath();
+      c.arc(0, 0, radius * (0.12 + ringProgress * 0.82), 0, Math.PI * 2);
+      c.stroke();
+    }
+
+    c.globalAlpha = (1 - progress) * 0.85;
+    c.strokeStyle = '#e9fcff';
+    c.lineWidth = 2;
+    c.shadowBlur = 8;
+    for (let shard = 0; shard < 8; shard += 1) {
+      const angle = shard / 8 * Math.PI * 2 - progress * 0.25;
+      const distance = radius * (0.28 + eased * 0.45);
+      const x = Math.cos(angle) * distance;
+      const y = Math.sin(angle) * distance;
+      c.beginPath();
+      c.ellipse(x, y, 4, 2.2, angle, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x - Math.cos(angle) * 3, y - Math.sin(angle) * 3);
+      c.lineTo(x + Math.cos(angle) * 5, y + Math.sin(angle) * 5);
+      c.stroke();
     }
     c.restore();
   }

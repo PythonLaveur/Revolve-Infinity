@@ -1,4 +1,5 @@
 import { applyResistance } from '../combat/units/damage.js';
+import { MOVEMENT_CONTROL_EFFECT_TYPES } from '../combat/effects/catalog.js';
 
 export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base {
   update(dt) {
@@ -25,6 +26,8 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
     );
     for (const troop of this.board.troops) {
       troop.tickTimedEffects(dt);
+      if (troop.wanderer && troop.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type)))
+        troop.waypoints = [];
       if (this.applyHeroHook(troop, 'onFrameUpdate', moveStep) === true) {
         if (troop.isMoving() || troop.detonateOnArrival) movedThisFrame.add(troop);
         continue;
@@ -36,6 +39,7 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
         if (troop.isVortexEvacuating && !this.isOnCentralPassage(troop.x, troop.y))
           troop.isVortexEvacuating = false;
         movedThisFrame.add(troop);
+        if (troop.wanderer) continue;
         if (troop.dashingTo) {
           if (!troop.isMoving()) {
             const target = troop.dashingTo;
@@ -50,6 +54,9 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
         } else troop.updateFocus(this.targetsFor(troop));
       }
     }
+    const positionsBeforeCollision = new Map(
+      this.board.troops.map((troop) => [troop, { x: troop.x, y: troop.y }]),
+    );
     let hardBlockedMovers = new Set();
     try {
       hardBlockedMovers = this.resolveMovementCollisions(movedThisFrame, movementStartPositions) || hardBlockedMovers;
@@ -57,6 +64,14 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
       this.recordMovementDiagnostic('movement-collision-exception', null, { error: String(error?.stack || error) });
       console.error('Movement collision resolution failed:', error);
     }
+    for (const fairy of this.jungleWanderers?.aliveCreatures || []) {
+      const intended = positionsBeforeCollision.get(fairy);
+      if (!intended || Math.hypot(fairy.x - intended.x, fairy.y - intended.y) <= 0.5) continue;
+      fairy.waypoints = Math.hypot(intended.x - (movementStartPositions.get(fairy)?.x ?? intended.x), intended.y - (movementStartPositions.get(fairy)?.y ?? intended.y)) > 0.5
+        ? [intended]
+        : [];
+    }
+    this.updateJungleRewardZones?.();
     for (const unit of movedThisFrame) {
       const automaticMovement = unit.automaticMovement;
       if (!automaticMovement) continue;

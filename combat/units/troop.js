@@ -2,6 +2,7 @@ import { CombatUnit } from './combat_unit.js';
 import { edgeDistanceBetween, isBuildingTarget, RADIUS_PER_SIZE } from './stats.js';
 import { NEUTRAL_DRAGON_STATS } from '../../stats/dragons/dragon.js';
 import { academyDerivedAttributeModifiers } from '../../academy/academy.js';
+import { MOVEMENT_CONTROL_EFFECT_TYPES } from '../effects/catalog.js';
 
 let nextUnitId = 1;
 
@@ -74,11 +75,17 @@ export class Troop extends CombatUnit {
       .filter((effect) => effect.type === 'jungle-penetration')
       .reduce((total, effect) => total + (effect.armorPenPercent || 0), 0)));
   }
+  get flatArmorPen() {
+    return (this.stats.flatArmorPen || 0) - (this.game?.junglePenetrationPenaltyFor?.(this, 'flatArmorPenetrationReduction') || 0);
+  }
+  get flatMagicPen() {
+    return (this.stats.flatMagicPen || 0) - (this.game?.junglePenetrationPenaltyFor?.(this, 'flatMagicPenetrationReduction') || 0);
+  }
   get armor() {
     return this.effectiveAttributes.armor;
   }
   get magicResist() {
-    return this.prePassiveAttributes.magicResist;
+    return this.effectiveAttributes.magicResist;
   }
   get movementSpeedMultiplier() {
     const speedEffects = this.skillStatMultiplier('movement');
@@ -140,8 +147,8 @@ export class Troop extends CombatUnit {
       apt: this.stats.apt * this.skillStatMultiplier('apt'),
       force: this.stats.force * this.skillStatMultiplier('force'),
       movement: this.stats.movement * this.movementSpeedMultiplier,
-      armor: (this.stats.armor + defense.reduce((sum, effect) => sum + defenseValue(effect, 'armor'), 0) + earthStacks * (earthBuff?.armorPerStack || 0)) * energyMultiplier,
-      magicResist: (this.stats.magicResist + defense.reduce((sum, effect) => sum + defenseValue(effect, 'magicResist'), 0) + earthStacks * (earthBuff?.magicResistPerStack || 0)) * energyMultiplier,
+      armor: (this.stats.armor + defense.reduce((sum, effect) => sum + defenseValue(effect, 'armor'), 0) + earthStacks * (earthBuff?.armorPerStack || 0)) * energyMultiplier * (this.game?.jungleRewardDefenseMultiplierFor?.(this, 'armorReductionPercent') ?? 1),
+      magicResist: (this.stats.magicResist + defense.reduce((sum, effect) => sum + defenseValue(effect, 'magicResist'), 0) + earthStacks * (earthBuff?.magicResistPerStack || 0)) * energyMultiplier * (this.game?.jungleRewardDefenseMultiplierFor?.(this, 'magicResistReductionPercent') ?? 1),
       criticalChance: (this.stats.criticalChance || 0) * this.skillStatMultiplier('criticalChance'),
       criticalDamage: (this.stats.criticalDamage || 0) * this.skillStatMultiplier('criticalDamage'),
       tenacity: ((this.stats.tenacity || 0) * this.skillStatMultiplier('tenacity')) +
@@ -183,6 +190,8 @@ export class Troop extends CombatUnit {
   canTarget(target) {
     if (!target?.stats) return true;
     const targetType = target.stats.movementType || 'ground';
+    if (this.stats.attackStyle === 'melee' && targetType === 'air' && this.stats.canTargetAir !== true)
+      return false;
     return (this.stats.attackTypes || ['ground']).includes(targetType);
   }
   matchesPreferredTarget(target) {
@@ -318,11 +327,11 @@ export class Troop extends CombatUnit {
     this.waypoints = [];
     if (enemies) this.validateFocus(enemies);
     if (this.stats.isBuilding && !this.stats.isNeutralMonster) {
-      this.stunned = this.effects.some((effect) => effect.type === 'airborne' || effect.type === 'stun');
+      this.stunned = this.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type));
       this.ac += this.stats.acPerTurn || 0;
       return;
     }
-    if (this.effects.some((effect) => effect.type === 'airborne' || effect.type === 'stun')) {
+    if (this.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type))) {
       this.stunned = true;
       this.ac = this.initialAC;
     } else if (this.stunned) {
