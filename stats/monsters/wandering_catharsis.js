@@ -1,5 +1,8 @@
 export default Object.freeze({
   id: 'wandering_catharsis',
+  momentumConversionRate: 0,
+  momentumMaximum: 5,
+  momentumDecayRate: 0.1,
   name: 'Wandering Catharsis',
   description: 'A peaceful flying creature that keeps to its arena route.',
   sprite: 'wandering_catharsis.png',
@@ -31,6 +34,9 @@ export default Object.freeze({
   isNeutralMonster: true,
   rewardZone: {
     id: 'festival_of_liberation',
+    momentumConversionRate: 0,
+    momentumMaximum: 5,
+    momentumDecayRate: 0.1,
     name: 'Festival of Liberation',
     radiusTiles: 3,
     durationTurns: 20,

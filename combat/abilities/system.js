@@ -332,12 +332,10 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
         sourceUnit: data.momentumShield ? caster : null,
         remainingAmount: shieldAmount,
         remainingTurns: data.duration,
-        momentumX: 0,
-        momentumY: 0,
         momentumRadius: data.momentumRadius,
         momentumDamagePerUnit: data.momentumDamagePerUnit,
+        momentumConversionRateBonus: data.momentumConversionRateBonus,
         maxSpeedBonus: data.maxMomentumSpeedBonus,
-        maxSpeedMomentum: data.maxMomentumSpeedDistance,
       });
     }
     if (data.damageTakenToShield) {
@@ -571,7 +569,6 @@ export function knockbackTarget(game, caster, target, distance) {
 
     // Explicit knockback is a forced displacement: target force does not
     // resist it. Mass alone determines travel distance.
-    target.resetMomentumShield?.();
     distance /= Math.max(0.1, target.stats?.mass || 1);
 
     const dx = target.x - caster.x;

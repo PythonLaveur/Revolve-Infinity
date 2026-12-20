@@ -15,7 +15,8 @@ export function onEffectExpired(game, owner, target, effect) {
 function detonateMomentumShield(game, owner, recipient, shield) {
   if (shield.detonated) return;
   shield.detonated = true;
-  const momentum = Math.hypot(shield.momentumX || 0, shield.momentumY || 0);
+  const momentum = recipient.momentumMagnitude || 0;
+  recipient.clearMomentum();
   const radius = shield.momentumRadius || 54.4;
   const rawDamage = Math.round(momentum * (shield.momentumDamagePerUnit ?? 0.5));
   if (rawDamage <= 0) return;

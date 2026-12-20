@@ -1,5 +1,8 @@
 export default {
   id: 'unspoken',
+  momentumConversionRate: 0,
+  momentumMaximum: 5,
+  momentumDecayRate: 0.1,
   name: 'The Unspoken',
   virtue: 'Honesty',
   description:

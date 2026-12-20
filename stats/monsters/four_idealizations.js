@@ -1,5 +1,8 @@
 export default {
   id: 'four_idealizations',
+  momentumConversionRate: 0,
+  momentumMaximum: 5,
+  momentumDecayRate: 0.1,
   name: 'The Four Idealizations',
   virtue: 'Authenticity',
   description: 'Four fragile independent melee attackers dealing true damage.',

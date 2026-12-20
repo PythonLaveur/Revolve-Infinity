@@ -1,5 +1,8 @@
 export default {
   id: 'insatiable',
+  momentumConversionRate: 0,
+  momentumMaximum: 5,
+  momentumDecayRate: 0.1,
   name: 'The Insatiable',
   virtue: 'Selflessness',
   description:

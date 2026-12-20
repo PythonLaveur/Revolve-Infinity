@@ -3,6 +3,7 @@ import { edgeDistanceBetween, isBuildingTarget, RADIUS_PER_SIZE } from './stats.
 import { NEUTRAL_DRAGON_STATS } from '../../stats/dragons/dragon.js';
 import { academyDerivedAttributeModifiers } from '../../academy/academy.js';
 import { MOVEMENT_CONTROL_EFFECT_TYPES } from '../effects/catalog.js';
+import { GAME_PARAMS } from '../../stats/constants/index.js';
 
 let nextUnitId = 1;
 
@@ -40,6 +41,18 @@ export class Troop extends CombatUnit {
     this.energy = 0;
     this.energyIdleTurns = 0;
     this.energyGeneratedThisTurn = false;
+    this.momentum = { x: 0, y: 0 };
+    this.momentumConversionRate = Number.isFinite(stats.momentumConversionRate)
+      ? Math.max(0, stats.momentumConversionRate)
+      : GAME_PARAMS.momentum.defaultConversionRate;
+    this.momentumDecayRate = Number.isFinite(stats.momentumDecayRate)
+      ? Math.max(0, Math.min(1, stats.momentumDecayRate))
+      : GAME_PARAMS.momentum.defaultDecayRate;
+    this.momentumMaximum = Number.isFinite(stats.momentumMaximum)
+      ? Math.max(0, stats.momentumMaximum)
+      : GAME_PARAMS.momentum.defaultMaximum;
+    this.momentumWaypoints = null;
+    this.momentumDisplacementActive = false;
     this.movementRemaining = stats.movement;
     this.stunned = true;
     this.waypoints = [];
@@ -48,7 +61,8 @@ export class Troop extends CombatUnit {
   isMoving() {
     return Boolean(
       (this.waypoints && this.waypoints.length > 0) ||
-      (this.knockbackWaypoints && this.knockbackWaypoints.length > 0),
+      (this.knockbackWaypoints && this.knockbackWaypoints.length > 0) ||
+      (this.momentumWaypoints && this.momentumWaypoints.length > 0),
     );
   }
   get attackRange() {
@@ -92,10 +106,10 @@ export class Troop extends CombatUnit {
     const momentumBonus = this.effects
       .filter((effect) => effect.type === 'momentum-shield')
       .reduce((bonus, effect) => {
-        const distance = Math.hypot(effect.momentumX || 0, effect.momentumY || 0);
         const maxBonus = effect.maxSpeedBonus || 0.5;
-        const maxDistance = effect.maxSpeedMomentum || 272;
-        return Math.max(bonus, Math.min(maxBonus, (distance / maxDistance) * maxBonus));
+        const maximum = Math.max(0.01, this.momentumMaximum);
+        const distance = this.momentumMagnitude;
+        return Math.max(bonus, Math.min(maxBonus, (distance / maximum) * maxBonus));
       }, 0);
     const teamSpeedBonus = this.game?.teamMovementSpeedMultiplier?.(this) ?? 1;
     return speedEffects * (1 + momentumBonus) * teamSpeedBonus;
@@ -183,6 +197,14 @@ export class Troop extends CombatUnit {
   }
   get availableMovement() {
     return this.movementRemaining * this.movementSpeedMultiplier;
+  }
+  get momentumMagnitude() {
+    return Math.hypot(this.momentum.x, this.momentum.y);
+  }
+  get effectiveMomentumConversionRate() {
+    return Math.max(0, this.momentumConversionRate + this.effects
+      .filter((effect) => effect.type === 'momentum-shield')
+      .reduce((bonus, effect) => bonus + (effect.momentumConversionRateBonus || 0), 0));
   }
   get collisionRadius() {
     return RADIUS_PER_SIZE * this.size;
@@ -282,7 +304,11 @@ export class Troop extends CombatUnit {
     return { healthDamage: remaining, shieldAbsorbed, deferredDamage };
   }
   updateMovement(maxDistance) {
-    const waypoints = this.knockbackWaypoints?.length ? this.knockbackWaypoints : this.waypoints;
+    const waypoints = this.knockbackWaypoints?.length
+      ? this.knockbackWaypoints
+      : this.momentumWaypoints?.length
+        ? this.momentumWaypoints
+        : this.waypoints;
     if (!waypoints || !waypoints.length) return false;
     let remaining = maxDistance;
     while (remaining > 0 && waypoints.length > 0) {
@@ -296,7 +322,6 @@ export class Troop extends CombatUnit {
         const movedY = target.y - this.y;
         this.x = target.x;
         this.y = target.y;
-        this.recordMovement(movedX, movedY);
         waypoints.shift();
         remaining -= dist;
       } else {
@@ -304,24 +329,39 @@ export class Troop extends CombatUnit {
         const movedY = (dy / dist) * remaining;
         this.x += movedX;
         this.y += movedY;
-        this.recordMovement(movedX, movedY);
         remaining = 0;
       }
     }
     if (waypoints === this.knockbackWaypoints && !waypoints.length) this.knockbackWaypoints = null;
+    if (waypoints === this.momentumWaypoints && !waypoints.length) this.momentumWaypoints = null;
     return true;
   }
   recordMovement(dx, dy) {
-    for (const shield of this.effects.filter((effect) => effect.type === 'momentum-shield')) {
-      shield.momentumX = (shield.momentumX || 0) + dx;
-      shield.momentumY = (shield.momentumY || 0) + dy;
+    const conversion = this.effectiveMomentumConversionRate;
+    if (!(conversion > 0) || !(this.momentumMaximum > 0)) return;
+    this.addMomentum(dx * conversion, dy * conversion);
+  }
+  addMomentum(dx, dy) {
+    this.momentum.x += dx;
+    this.momentum.y += dy;
+    const magnitude = this.momentumMagnitude;
+    if (magnitude > this.momentumMaximum && magnitude > 0) {
+      const scale = this.momentumMaximum / magnitude;
+      this.momentum.x *= scale;
+      this.momentum.y *= scale;
     }
   }
-  resetMomentumShield() {
-    for (const shield of this.effects.filter((effect) => effect.type === 'momentum-shield')) {
-      shield.momentumX = 0;
-      shield.momentumY = 0;
-    }
+  decayMomentum() {
+    const factor = 1 - this.momentumDecayRate;
+    this.momentum.x *= factor;
+    this.momentum.y *= factor;
+    if (this.momentumMagnitude < 0.001) this.clearMomentum();
+  }
+  clearMomentum() {
+    this.momentum.x = 0;
+    this.momentum.y = 0;
+    this.momentumWaypoints = null;
+    this.momentumDisplacementActive = false;
   }
   reset(enemies = null) {
     this.waypoints = [];
@@ -345,7 +385,6 @@ export class Troop extends CombatUnit {
     this.movementRemaining = this.stats.movement;
   }
   stun() {
-    this.resetMomentumShield();
     this.stunned = true;
     this.focus = null;
     this.waypoints = [];

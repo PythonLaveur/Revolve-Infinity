@@ -281,6 +281,7 @@ export class Game extends GameSystems {
       const positions = new Map(movers.map((unit) => [unit, { x: unit.x, y: unit.y }]));
       this.executeBeginningMovement(state.ending, {
         units: movers,
+        applyMomentum: false,
         onComplete: () => {
           const moved = movers.some((unit) => {
             const start = positions.get(unit);

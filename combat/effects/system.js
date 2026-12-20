@@ -70,7 +70,6 @@ export class EffectSystem {
     const adjustedData = tenacityAdjusted && applyOptimismDuration(unit, tenacityAdjusted);
     if (!adjustedData) return false;
     if (MOVEMENT_CONTROL_EFFECT_TYPES.includes(adjustedData.type)) {
-      unit.resetMomentumShield?.();
       unit.stunned = true;
       unit.focus = null;
       unit.waypoints = [];

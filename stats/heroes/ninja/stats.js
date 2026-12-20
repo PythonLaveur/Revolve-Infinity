@@ -1,6 +1,9 @@
 // Balance source of truth for ninja.
 export const HERO_STATS = {
   "id": "ninja",
+  "momentumConversionRate": 0,
+  "momentumMaximum": 5,
+  "momentumDecayRate": 0.1,
   "criticalChance": 0,
   "criticalDamage": 0,
   "tenacity": 0,

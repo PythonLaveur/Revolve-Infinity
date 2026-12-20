@@ -72,6 +72,12 @@ export const GLOBAL_PARAMS = {
     "inkValuePerPoint": 2,
     "barAnimationSeconds": 0.24
   },
+  "momentum": {
+    "defaultConversionRate": 0,
+    "defaultDecayRate": 0.1,
+    "defaultMaximum": 5,
+    "maximumVisualLength": 30
+  },
   "floatingNumbers": {
     "durationSeconds": 1.8
   },

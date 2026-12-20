@@ -72,6 +72,19 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
         : [];
     }
     this.updateJungleRewardZones?.();
+    for (const unit of this.board.troops) {
+      const wasMomentumDisplacement = unit.momentumDisplacementActive;
+      if (hardBlockedMovers.has(unit) && unit.momentumDisplacementActive) {
+        unit.momentumWaypoints = null;
+        unit.momentumDisplacementActive = false;
+      }
+      const start = movementStartPositions.get(unit);
+      if (start && !wasMomentumDisplacement) {
+        unit.recordMovement(unit.x - start.x, unit.y - start.y);
+      }
+      if (unit.momentumDisplacementActive && !unit.momentumWaypoints?.length)
+        unit.momentumDisplacementActive = false;
+    }
     for (const unit of movedThisFrame) {
       const automaticMovement = unit.automaticMovement;
       if (!automaticMovement) continue;

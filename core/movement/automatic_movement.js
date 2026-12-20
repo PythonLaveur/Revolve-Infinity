@@ -1,7 +1,18 @@
 import { GAME_PARAMS } from '../../stats/constants/index.js';
 
 export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Base {
-  executeBeginningMovement(player, { units = player.units, onComplete = null } = {}) {
+  executeBeginningMovement(player, { units = player.units, onComplete = null, applyMomentum = true } = {}) {
+    if (applyMomentum) {
+      for (const troop of this.board.troops) {
+        troop.decayMomentum?.();
+        if (troop.hp <= 0 || troop.stats.isBuilding || troop.momentumMagnitude <= 0.001) continue;
+        troop.momentumWaypoints = [{
+          x: troop.x + troop.momentum.x,
+          y: troop.y + troop.momentum.y,
+        }];
+        troop.momentumDisplacementActive = true;
+      }
+    }
     const movementPriority = (unit) => unit.availableMovement;
     const isVortexEvacuation = (unit) => this.board.centralHazard.phase === 'warning' &&
       !this.isAirUnit(unit) &&

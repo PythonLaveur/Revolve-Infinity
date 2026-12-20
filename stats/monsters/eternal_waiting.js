@@ -1,5 +1,8 @@
 export default {
   id: 'eternal_waiting',
+  momentumConversionRate: 0,
+  momentumMaximum: 5,
+  momentumDecayRate: 0.1,
   name: 'Eternal Waiting',
   virtue: 'A New Start',
   description:

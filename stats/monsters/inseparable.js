@@ -1,5 +1,8 @@
 export default {
   id: 'inseparable',
+  momentumConversionRate: 0,
+  momentumMaximum: 5,
+  momentumDecayRate: 0.1,
   name: 'The Inseparable',
   virtue: 'Independence',
   description:

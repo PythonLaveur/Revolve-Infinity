@@ -1,5 +1,8 @@
 export default {
   id: 'fading_passion',
+  momentumConversionRate: 0,
+  momentumMaximum: 5,
+  momentumDecayRate: 0.1,
   name: 'The Fading Passion',
   virtue: 'Commitment',
   description: 'A long-range physical splash attacker whose shots weaken until the camp calms.',

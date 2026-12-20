@@ -1,5 +1,8 @@
 export default {
   id: 'thousand_notifications',
+  momentumConversionRate: 0,
+  momentumMaximum: 5,
+  momentumDecayRate: 0.1,
   name: 'Thousand Notifications',
   virtue: 'Peace of Mind',
   description:

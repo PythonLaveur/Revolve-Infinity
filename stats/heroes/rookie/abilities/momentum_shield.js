@@ -15,11 +15,11 @@ export const ABILITY = {
     "atk": 1.5
   },
   "momentumShield": true,
+  "momentumConversionRateBonus": 0.02,
   "momentumDamagePerUnit": 0.5,
   "momentumRadius": 54.4,
   "maxMomentumSpeedBonus": 0.5,
-  "maxMomentumSpeedDistance": 272,
   "duration": 6,
-  "description": "Shield the first ally within 6 arena tiles in a direction for 6 turn ends. Its movement builds directional momentum and speed; when the shield breaks or expires, momentum deals physical area damage."
+  "description": "Shield the first ally within 6 arena tiles in a direction for 6 turn ends. The shield temporarily increases how much movement becomes directional momentum; when it breaks or expires, stored momentum is released as physical area damage."
 };
 export default ABILITY;

@@ -1,5 +1,8 @@
 export default Object.freeze({
   id: 'wandering_amnesty',
+  momentumConversionRate: 0,
+  momentumMaximum: 5,
+  momentumDecayRate: 0.1,
   name: 'Wandering Amnesty',
   description: 'A peaceful flying creature that keeps to its arena route.',
   sprite: 'wandering_amnesty.png',
@@ -31,6 +34,9 @@ export default Object.freeze({
   isNeutralMonster: true,
   rewardZone: {
     id: 'sanctuary_of_forgiveness',
+    momentumConversionRate: 0,
+    momentumMaximum: 5,
+    momentumDecayRate: 0.1,
     name: 'Sanctuary of Forgiveness',
     radiusTiles: 3,
     durationTurns: 20,

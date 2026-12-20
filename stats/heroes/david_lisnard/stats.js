@@ -1,6 +1,9 @@
 // Balance source of truth for David Lisnard.
 export const HERO_STATS = {
   id: 'david_lisnard',
+  momentumConversionRate: 0,
+  momentumMaximum: 5,
+  momentumDecayRate: 0.1,
   name: 'David Lisnard',
   icon: 'DL',
   resourceLabel: 'Energy',

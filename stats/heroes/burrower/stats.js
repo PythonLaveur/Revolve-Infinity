@@ -1,6 +1,9 @@
 // Balance source of truth for burrower.
 export const HERO_STATS = {
   "id": "burrower",
+  "momentumConversionRate": 0,
+  "momentumMaximum": 5,
+  "momentumDecayRate": 0.1,
   "criticalChance": 0,
   "criticalDamage": 0,
   "tenacity": 0,

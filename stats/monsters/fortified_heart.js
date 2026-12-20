@@ -1,5 +1,8 @@
 export default {
   id: 'fortified_heart',
+  momentumConversionRate: 0,
+  momentumMaximum: 5,
+  momentumDecayRate: 0.1,
   name: 'Fortified Heart',
   virtue: 'Open Heart',
   description: 'An armored flying attacker alternating physical splash shots and magical pulses.',

@@ -32,11 +32,13 @@ Les hooks de héros reçoivent uniquement les événements liés au comportement
 
 ## Effets et contrôle
 
-Les effets sont catégorisés `buff`, `debuff` ou `other`. La ténacité réduit seulement les effets négatifs; l'arrondi stochastique conserve la valeur moyenne. L'optimisme prolonge les buffs avec le même principe. Un contrôle dur réinitialise l'élan du bouclier momentum de Rookie. Les effets contrôlent leur propre portée temporelle en tours ou en secondes.
+Les effets sont catégorisés `buff`, `debuff` ou `other`. La ténacité réduit seulement les effets négatifs; l'arrondi stochastique conserve la valeur moyenne. L'optimisme prolonge les buffs avec le même principe. Les effets contrôlent leur propre portée temporelle en tours ou en secondes.
 
 À identifiant identique, `refreshOnly` renouvelle l'effet sans incrémenter les stacks. Les effets additifs ou les effets avec modificateurs de stats s'empilent selon leurs règles et `maxStacks`; autrement, l'entrée existante est actualisée. Pour un attribut donné, les stacks du même groupe additionnent les écarts à 1, puis les groupes distincts multiplient leurs multiplicateurs. Les icônes, libellés et catégories génériques proviennent du catalogue commun. Le rendu affiche l'icône et la durée restante; l'inspection donne les détails.
 
 Les troupes terrestres ne traversent pas la rivière hors pont, les bâtiments d'arène et les bâtiments invoqués bloquent leur route et leur déplacement. Les troupes mobiles peuvent être poussées. Le déplacement involontaire par collision conserve la commande; stun et knockback explicite interrompent le mouvement volontaire et les futurs canaux/charges. Les unités neutres peuvent être immunisées par leur statut; le dragon est immunisé aux effets, au contrôle et aux poussées.
+
+Le momentum est un vecteur générique par unité. Une partie de ses déplacements réels alimente ce vecteur selon son taux de conversion; son amplitude décroît à chaque tour et reste sous un seuil maximum. Au début de chaque tour, le vecteur restant déplace l'unité dans sa direction, même si elle est étourdie; ce déplacement involontaire ne dépense pas le budget volontaire et ne génère pas de momentum. Les collisions et le terrain limitent toujours le déplacement. Le Bouclier Momentum de Rookie augmente temporairement le taux de conversion et vide le momentum partagé lorsqu'il se brise ou expire.
 
 ## Historique et chiffres de combat
 

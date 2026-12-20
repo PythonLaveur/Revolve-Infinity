@@ -1,5 +1,8 @@
 export default {
   id: 'ledger_of_love',
+  momentumConversionRate: 0,
+  momentumMaximum: 5,
+  momentumDecayRate: 0.1,
   name: 'The Ledger of Love',
   virtue: 'Generosity',
   description:

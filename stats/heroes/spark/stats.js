@@ -1,6 +1,9 @@
 // Balance source of truth for spark.
 export const HERO_STATS = {
   "id": "spark",
+  "momentumConversionRate": 0,
+  "momentumMaximum": 5,
+  "momentumDecayRate": 0.1,
   "criticalChance": 0,
   "criticalDamage": 0,
   "tenacity": 0,

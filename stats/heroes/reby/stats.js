@@ -1,6 +1,9 @@
 // Balance source of truth for reby.
 export const HERO_STATS = {
   "id": "reby",
+  "momentumConversionRate": 0,
+  "momentumMaximum": 5,
+  "momentumDecayRate": 0.1,
   "criticalChance": 0,
   "criticalDamage": 0,
   "tenacity": 0,
@@ -11,6 +14,9 @@ export const HERO_STATS = {
   "size": 2,
   "droneStats": {
     "id": "reby_drone",
+    "momentumConversionRate": 0,
+    "momentumMaximum": 5,
+    "momentumDecayRate": 0.1,
     "criticalChance": 0,
     "criticalDamage": 0,
     "tenacity": 0,
@@ -51,6 +57,9 @@ export const HERO_STATS = {
   "foundryBuildings": {
     "ranged": {
       "id": "reby_ranged_foundry",
+      "momentumConversionRate": 0,
+      "momentumMaximum": 5,
+      "momentumDecayRate": 0.1,
       "name": "Drone Foundry",
       "icon": "f",
       "criticalChance": 0,
@@ -83,6 +92,9 @@ export const HERO_STATS = {
     },
     "melee": {
       "id": "reby_melee_foundry",
+      "momentumConversionRate": 0,
+      "momentumMaximum": 5,
+      "momentumDecayRate": 0.1,
       "name": "Guard Foundry",
       "icon": "g",
       "criticalChance": 0,
@@ -117,6 +129,9 @@ export const HERO_STATS = {
   "foundryUnits": {
     "ranged": {
       "id": "reby_scout",
+      "momentumConversionRate": 0,
+      "momentumMaximum": 5,
+      "momentumDecayRate": 0.1,
       "name": "Foundry Scout",
       "icon": "s",
       "force": 8,
@@ -150,6 +165,9 @@ export const HERO_STATS = {
     },
     "melee": {
       "id": "reby_guard",
+      "momentumConversionRate": 0,
+      "momentumMaximum": 5,
+      "momentumDecayRate": 0.1,
       "name": "Foundry Guard",
       "icon": "g",
       "force": 16,

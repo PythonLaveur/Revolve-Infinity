@@ -702,6 +702,25 @@ export class Renderer {
     c.scale(1 / arenaScale.x, 1 / arenaScale.y);
     c.scale(t.size, t.size);
     const color = t.team === 0 ? '#55e1dd' : '#ff6978';
+    if (t.momentumMagnitude > 0.001 && t.momentumMaximum > 0) {
+      const progress = Math.min(1, t.momentumMagnitude / t.momentumMaximum);
+      const length = GAME_PARAMS.momentum.maximumVisualLength * progress / t.size;
+      const angle = Math.atan2(-t.momentum.y, -t.momentum.x);
+      c.save();
+      c.rotate(angle);
+      c.globalAlpha = 0.12 + progress * 0.18;
+      c.strokeStyle = color;
+      c.lineWidth = 1.5 / t.size;
+      for (let index = 0; index < 3; index++) {
+        const offset = (index - 1) * 7 / t.size;
+        const lineLength = length * (1 - Math.abs(index - 1) * 0.16);
+        c.beginPath();
+        c.moveTo(-RADIUS_PER_SIZE * 0.55 / t.size, offset);
+        c.lineTo(-RADIUS_PER_SIZE * 0.55 / t.size - lineLength, offset);
+        c.stroke();
+      }
+      c.restore();
+    }
     if (t.stats.movementType === 'air' || airborne) {
       c.fillStyle = '#07111b88';
       c.beginPath();
