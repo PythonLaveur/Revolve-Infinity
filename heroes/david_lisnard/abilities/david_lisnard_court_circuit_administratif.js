@@ -1,6 +1,6 @@
 import createPassiveBehavior from '../passive.js';
 const passive = createPassiveBehavior();
-export const abilityId = "mystic_strike";
+export const abilityId = "david_lisnard_court_circuit_administratif";
 export const validateAbility = (...args) => passive.validateAbility?.(...args);
 export const activateAbility = (...args) => passive.activateAbility?.(...args);
 export const castAbility = (...args) => passive.castAbility?.(...args);

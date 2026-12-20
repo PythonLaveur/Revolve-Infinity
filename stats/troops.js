@@ -14,7 +14,7 @@ import duelistStats from './heroes/duelist/index.js';
 import sentinelStats from './heroes/sentinel/index.js';
 import alchemistStats from './heroes/alchemist/index.js';
 import scoutStats from './heroes/scout/index.js';
-import mysticStats from './heroes/mystic/index.js';
+import davidLisnardStats from './heroes/david_lisnard/index.js';
 import artificerStats from './heroes/artificer/index.js';
 
-export const TROOPS = [rookieStats.HERO_STATS, raykaStats.HERO_STATS, rebyStats.HERO_STATS, hugoStats.HERO_STATS, ninjaStats.HERO_STATS, kaguyaStats.HERO_STATS, burrowerStats.HERO_STATS, vanguardStats.HERO_STATS, rangerStats.HERO_STATS, wardenStats.HERO_STATS, sparkStats.HERO_STATS, medicStats.HERO_STATS, duelistStats.HERO_STATS, sentinelStats.HERO_STATS, alchemistStats.HERO_STATS, scoutStats.HERO_STATS, mysticStats.HERO_STATS, artificerStats.HERO_STATS];
+export const TROOPS = [rookieStats.HERO_STATS, raykaStats.HERO_STATS, rebyStats.HERO_STATS, hugoStats.HERO_STATS, ninjaStats.HERO_STATS, kaguyaStats.HERO_STATS, burrowerStats.HERO_STATS, vanguardStats.HERO_STATS, rangerStats.HERO_STATS, wardenStats.HERO_STATS, sparkStats.HERO_STATS, medicStats.HERO_STATS, duelistStats.HERO_STATS, sentinelStats.HERO_STATS, alchemistStats.HERO_STATS, scoutStats.HERO_STATS, davidLisnardStats.HERO_STATS, artificerStats.HERO_STATS];

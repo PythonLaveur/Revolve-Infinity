@@ -22,7 +22,7 @@ The selected role baselines are design estimates for this roster, not claims tha
 | Hugo | 280 | 0% | 10% | 4% | 0% | 319 |
 | Kaguya | 145 | 0% | 0% | 6% | 7% | 163 |
 | Medic | 130 | 0% | 0% | 5% | 2% | 140 |
-| Mystic | 145 | 10% | 0% | 4% | 8% | 176 |
+| David Lisnard | 215 | 0% | 0% | 4% | 0% | 224 |
 | Ninja (each) | 15.6 | 20% | 0% | 0% | 1% | 19 |
 | Ranger | 115 | 15% | 0% | 3% | 2% | 138 |
 | Rayka | 190 | 5% | 0% | 2% | 4% | 211 |
@@ -64,7 +64,7 @@ Minion and jungle-monster basic attacks use that ratio directly as their primary
 | Duelist | 34 | ATK 21 | 16 |
 | Hugo | 30 | ATK 20 | 15 |
 | Medic | 30 | ATK 10 | 30 |
-| Mystic | 8 | APT 10 | 8 |
+| David Lisnard | 35 | ATK 25 | 14 |
 | Ninja | 32 | APT 29 | 11 |
 | Ranger | 14 | ATK 18 | 8 |
 | Rayka | 18 over 2 storm turns | APT 29 | 6 |
