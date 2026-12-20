@@ -15,6 +15,10 @@ This is the code-facing companion to [`rules/gameplay-reference.md`](../rules/ga
 
 Every troop requires `attackStyle` (`melee`, `ranged`, or `none`). If a stat sheet omits values, runtime defaults are: aggro 1, size 1 for ordinary units (0.5 for minions, drones, and summons), critical chance 0, critical-damage bonus 0, and tenacity 0. `size` sets radius to half a tile per size point. `mass` is separate. A missing movement type is treated as ground. Balance-relevant values should be explicit in the stat sheet even where runtime defaults exist.
 
+## Generic effect weights
+
+Some passives and skills trigger once per source or target, so counting every small summoned unit as a full hero could inflate those effects. `combat/units/effect_weight.js` provides `effectWeightOf`, `weightedUnitCount`, and `scaleEffectByUnitWeight`; callers opt in for each mechanic. Unclassified heroes and the dragon weigh 1. Minions declare `minionSize: 'large'` or `'small'` in their stats, with weights defined by `stats/constants/global.js`: large minions weigh 0.4 and small minions 0.2. Ninja members explicitly use the small class. Reby's foundries and guards use the large class; her scouts and drones use the small class. Jungle species use the class in their species sheet, copied to each spawned troop. A minion missing its class raises an error when a weighted effect reads it. This weight does not change damage, collision, mass, or target priority unless a mechanic opts into it.
+
 Attack and sight range effects multiply their base range. Neutral camp monsters use their camp's radius as sight range; roaming fairies use their explicit species stats and never attack or flee. Melee attackers cannot target aerial units unless their stat sheet explicitly sets `canTargetAir: true`, even when `attackTypes` contains `air`. Percent penetration is clamped to 0–100; flat penetration can be reduced below zero by Sanctuary of Forgiveness, increasing effective resistance. Aggro changes candidate ordering only: distance to a target is divided by its aggro with a small positive floor.
 
 ## Effective attributes and modifiers

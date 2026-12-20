@@ -27,7 +27,7 @@ export const HERO_STATS = {
     scaling: { atk: 1.4 },
     splashRadius: 56,
     energyPerTarget: 5,
-    minionEnergyMultiplier: 0.5,
+    perTargetEffectWeight: true,
     empoweredEnergyThreshold: 50,
     empoweredArmorReductionPerForce: 0.4,
     empoweredArmorReductionEnergyDivisor: 100,
@@ -46,7 +46,7 @@ export const HERO_STATS = {
     energyPerHostileEffect: 5,
     recentSourceWindowTurns: 8,
     unfamiliarSourceMultiplier: 3,
-    minionEnergyMultiplier: 0.5,
+    perSourceEffectWeight: true,
     empoweredThreshold: 50,
   },
 };

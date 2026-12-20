@@ -74,6 +74,7 @@ export class JungleCamp {
         preferredTargetTag: config.preferredTargetTag,
         isNeutralMonster: true,
         isMinion: config.isMinion,
+        minionSize: config.minionSize,
         isBuilding: config.isBuilding,
         criticalChance: config.criticalChance,
         criticalDamage: config.criticalDamage,

@@ -72,6 +72,8 @@ Les attaques de base peuvent critiquer selon le profil de l'attaquant; les capac
 
 Chaque unité doit déclarer un `attackStyle` : `melee`, `ranged` ou `none`. `movementType` détermine les contraintes de terrain et les types que certaines attaques peuvent toucher. Les statistiques non spécifiées par une fiche reçoivent uniquement les valeurs par défaut de `Troop`; la valeur de balance recommandée reste d'écrire explicitement les valeurs importantes dans les stats.
 
+Certaines compétences déclenchées par unité ou par source utilisent un poids d'effet au lieu d'un comptage brut. Les héros et le dragon comptent pour 1. Chaque sbire porte `minionSize` dans ses stats : un grand sbire compte pour 0,4 et un petit pour 0,2. Les ninjas sont petits; les monstres de jungle sont grands, sauf les Lettres et les Quatre Idéalisations, qui sont petits. Les bâtiments invoqués de Reby et ses gardes sont grands; ses soldats et drones sont petits. Cette pondération ne modifie que les mécaniques qui la demandent explicitement; elle ne réduit pas automatiquement leurs dégâts ni leur masse. Les poids sont dans `stats/constants/global.js`.
+
 ## Capacités et précision
 
 Les capacités spécifient leur coût en Ink/AP, leur coût AC, leur portée, leur type de ciblage et leurs coefficients dans les données de capacité. Les cibles peuvent être soi, une unité, une zone, une direction, une ligne ou un arc selon la capacité. Les attaques de zone peuvent viser une zone sans unité valide. Les capacités directes peuvent viser les structures si la cible les accepte; les dégâts aux structures utilisent le multiplicateur de la capacité (valeur par défaut de 50% lorsqu'aucun autre multiplicateur n'est configuré).

@@ -13,6 +13,7 @@ export const HERO_STATS = {
   "name": "Ninja",
   "icon": "N",
   "squadSize": 7,
+  "minionSize": "small",
   "hp": 16,
   "force": 5,
   "atk": 10,

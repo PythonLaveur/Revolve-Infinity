@@ -14,7 +14,7 @@ export const ABILITY = {
   scaling: { atk: 0.8 },
   damageType: 'physical',
   energyPerTarget: 5,
-  minionEnergyMultiplier: 0.5,
+  perTargetEffectWeight: true,
   empoweredEnergyThreshold: 50,
   empoweredRecast: true,
   recastRangePerEnergy: 0.5,

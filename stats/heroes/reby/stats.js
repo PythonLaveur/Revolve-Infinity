@@ -41,6 +41,7 @@ export const HERO_STATS = {
     "movementType": "air",
     "isDrone": true,
     "isMinion": true,
+    "minionSize": "small",
     "size": 0.5,
     "mass": 0.2,
     "damageMultiplier": 3.5,
@@ -77,6 +78,7 @@ export const HERO_STATS = {
       "acPerTurn": 15,
       "movement": 0,
       "isBuilding": true,
+      "minionSize": "large",
       "mass": 3
     },
     "melee": {
@@ -108,6 +110,7 @@ export const HERO_STATS = {
       "acPerTurn": 15,
       "movement": 0,
       "isBuilding": true,
+      "minionSize": "large",
       "mass": 3
     }
   },
@@ -141,6 +144,7 @@ export const HERO_STATS = {
       "initialAC": 8,
       "movement": 81.6,
       "isMinion": true,
+      "minionSize": "small",
       "size": 0.5,
       "mass": 0.6
     },
@@ -172,6 +176,7 @@ export const HERO_STATS = {
       "initialAC": 8,
       "movement": 61.2,
       "isMinion": true,
+      "minionSize": "large",
       "size": 0.5,
       "mass": 1.2
     }

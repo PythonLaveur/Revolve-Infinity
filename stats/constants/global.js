@@ -60,6 +60,10 @@ export const GLOBAL_PARAMS = {
     ]
   },
   "teamSize": 7,
+  "minionEffectWeights": {
+    "large": 0.4,
+    "small": 0.2
+  },
   "hands": {
     "heroCards": 3,
     "abilityCards": 9,

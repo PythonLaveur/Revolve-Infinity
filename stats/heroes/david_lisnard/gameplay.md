@@ -10,9 +10,9 @@ David effectue un balayage circulaire complet avec sa tronçonneuse. Il inflige 
 
 ## Passif — Nouvelle énergie
 
-David gagne de l’énergie quand il subit des dégâts et quand il reçoit un effet hostile. Ces déclenchements sont indépendants : une attaque qui lui inflige des dégâts et applique un effet hostile lui donne l’énergie des deux événements. Une même source infligeant plusieurs instances du même type pendant une seule attaque ne répète pas artificiellement le déclenchement.
+David gagne de l’énergie quand il subit des dégâts et quand il reçoit un effet hostile. Ces déclenchements sont indépendants : une attaque qui lui inflige des dégâts et applique un effet hostile lui donne l’énergie des deux événements. Une même source infligeant plusieurs instances du même type pendant une seule attaque ne répète pas artificiellement le déclenchement. La contribution de chaque source et de chaque cible touchée utilise le poids d’effet commun : un héros ou le dragon vaut 1, un grand sbire 0,4 et un petit sbire 0,2.
 
-Une source qu’il n’a pas reçue pendant les huit derniers tours lui donne trois fois l’énergie normale. Une source est définie par l’unité ennemie et son attaque de base ou sa compétence : recevoir de nouveau cette même action avant la fin des huit tours ne donne que le gain normal. Les dégâts et effets provenant de sbires donnent un gain réduit. Son énergie est plafonnée. Quand il lance une attaque de base ou une compétence avec au moins 50 énergie, cette action consomme toute l’énergie au début de sa résolution et applique son effet renforcé. L’énergie gagnée ensuite pendant l’action est conservée.
+Une source qu’il n’a pas reçue pendant les huit derniers tours lui donne trois fois l’énergie normale. Une source est définie par l’unité ennemie et son attaque de base ou sa compétence : recevoir de nouveau cette même action avant la fin des huit tours ne donne que le gain normal. Son énergie est plafonnée. Quand il lance une attaque de base ou une compétence avec au moins 50 énergie, cette action consomme toute l’énergie au début de sa résolution et applique son effet renforcé. L’énergie gagnée ensuite pendant l’action est conservée.
 
 ## Compétence 1 — Court-circuit administratif
 

@@ -26,6 +26,7 @@ export default Object.freeze({
   criticalDamage: 0,
   tenacity: 0,
   isMinion: true,
+  minionSize: 'large',
   isBuilding: false,
   isNeutralMonster: true,
   rewardZone: {

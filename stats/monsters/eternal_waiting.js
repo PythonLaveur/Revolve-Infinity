@@ -43,5 +43,6 @@ export default {
   magicPenPercent: 0,
   percentPen: 0,
   isMinion: true,
+  minionSize: 'large',
   isBuilding: true,
 };

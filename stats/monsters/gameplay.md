@@ -2,6 +2,8 @@
 
 ## Shared camp rules
 
+When a mechanic explicitly scales by unit count, the camp species' `minionSize` determines its contribution: most jungle monsters are large minions (0.4), while Notification Letters and the Four Idealizations are small minions (0.2). These weights do not alter their combat stats.
+
 - Eight camps spawn at the start of battle. Each independently chooses one of the nine encounters below, and chooses again when it respawns.
 - Camp locations, wall spacing, detection radius (170), visible camp radius (70), enrage, random movement, and respawn delay are configured under `stats/maps/`.
 - Attacking any original member enrages the entire camp. Calm camps roam and regenerate health; enraged camps target units in their camp area and act at the end of the relevant team turn.

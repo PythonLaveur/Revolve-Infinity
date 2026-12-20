@@ -13,6 +13,7 @@ Read this before changing the project. Keep changes local to the owning domain a
 ## Shared behavior and events
 
 - Prefer shared implementations with small data-driven options. Do not create a special case when the existing generic system can express the behavior.
+- For mechanics that explicitly scale by units hit or by the source of an event, use the shared effect weights in `combat/units/effect_weight.js`; minion classes live in stats, and ordinary damage remains unchanged unless the mechanic opts in.
 - Route damage, healing, mitigation, and effect application through their shared resolution paths. This preserves history/logging, visual feedback, and event hooks such as “when X happens, do Y.” Do not apply these directly to unit state from a feature module.
 - Keep effect lifecycle, categories, stacking, duration, and presentation standardized. Put only genuinely unique reactions in the owning hero or monster module.
 - Reuse common targeting, movement, collision, and pathfinding systems; add a configurable hook or policy before creating a parallel system.
