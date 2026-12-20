@@ -28,4 +28,4 @@ Read this before changing the project. Keep changes local to the owning domain a
 
 - Every gameplay or architecture change must update the relevant `rules/` or `docs/` page in the same change. Keep player rules in `rules/`, implementation guidance in `docs/`, and unit descriptions beside their stat sheets.
 - Add or update a focused regression test for behavior changes. Run the relevant tests (`npm test` for the full suite) and report results.
-- For new assets placed in `drop/`, identify their intended use, move them into the established `assets/` structure, update asset references, and remove them from `drop/` only after integration. Do not silently overwrite an existing asset; compare it or choose a distinct name.
+- For new assets placed in `art-drop/`, identify their intended use, move them into the established `assets/` structure, update asset references, and remove them from `art-drop/` only after integration. Do not silently overwrite an existing asset; compare it or choose a distinct name.

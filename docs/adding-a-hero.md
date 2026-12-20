@@ -1,23 +1,54 @@
 # Adding a hero
 
-Keep balance data separate from behavior. A hero should plug into the shared combat, movement, deployment, and effect systems without adding an id-specific branch to `core/game.js` or `combat/`.
+This guide covers the complete local workflow from a gameplay draft to a playable hero with integrated artwork. Keep balance values in stat sheets, behavior in hero modules, and shared behavior in shared systems. A new hero should need catalog/registry wiring, not hero-specific branches in `core/` or `combat/`.
 
-## 1. Add the stat sheets
+For image generation, follow [`agents/hero-art-generation/SKILL.md`](../agents/hero-art-generation/SKILL.md). Approved image files are staged in [`art-drop/`](../art-drop/README.md).
 
-Create `stats/heroes/<id>/stats.js` for core attributes and `stats/heroes/<id>/abilities/<ability-id>.js` for each ability's data. Export those sheets from the hero's `index.js`. Include all defaults explicitly, declare `attackStyle`, and keep ids consistent with the card catalog. Add the hero to `stats/troops.js` and its abilities to `stats/abilities.js`.
+## 1. Draft gameplay and balance
 
-Put the player-facing overview and ability descriptions in `stats/heroes/<id>/gameplay.md`.
+The user creates a rough draft in `stats/heroes/<hero_id>/gameplay.md`, using the internal id as the folder name. The local project agent:
 
-## 2. Add behavior modules
+1. Reads [`agents/MASTER_SKILL.md`](../agents/MASTER_SKILL.md) and the existing hero/stat architecture.
+2. Refines the draft into clear, player-facing descriptions of the passive and three abilities, including their triggers, targets, timing, duration, exceptions and interactions.
+3. Creates `stats/heroes/<hero_id>/stats.js` and one data sheet under `stats/heroes/<hero_id>/abilities/` per ability. Put every balance value and behavior-selecting type in these sheets, including explicit defaults. These sheets are the source of truth; do not make a second tunable copy in behavior code.
+4. Keeps uncertain mechanics or balance assumptions visible for user review instead of inventing missing design decisions.
 
-Create `heroes/<id>/main.js`, `passive.js`, and one file under `abilities/` for every ability. The main module composes those exports. Use generic hooks for common combat events; keep an ability's unique targeting, cast, or hit behavior in that ability's file. Put passive behavior in `passive.js` and ability behavior in its matching ability module.
+The gameplay file explains how the hero plays. Stat and ability sheets own exact balance values. Add lore or a visual brief beside the gameplay file when the user has supplied that material; do not fabricate it.
 
-`heroes/registry.js` lazy-loads the composition root by hero id. Do not import every hero behavior from the game coordinator.
+## 2. Review and push the gameplay package
 
-## 3. Use shared systems
+Before image generation, the user reviews and pushes the gameplay file and stat sheets to the GitHub repository. The browser image conversation then reads this pushed version, so its gameplay and artistic references match the local project. If the files are not accessible from GitHub, the image assistant reports that and does not invent their contents.
 
-Use the common damage and healing transaction, shared target selection, `core/movement/`, and `unit.addEffect()` for standard timed effects. For a standard effect, use the common catalog. For a named effect with standard behavior, add metadata and let hero hooks handle its special interactions. Keep wholly custom behavior inside the hero or ability module that owns it.
+## 3. Generate artwork in the browser conversation
 
-## 4. Update docs and catalogs
+Start a hero-specific image conversation and follow the art skill's context checklist: load its latest GitHub version, identify the hero id, read `stats/heroes/<hero_id>/gameplay.md`, and inspect relevant stat, ability, lore or visual files. The user can add a separate creative brief for each icon.
 
-Update `stats/troops.js`, `stats/abilities.js`, the hero's gameplay description, and any shared rules affected by the new mechanic. Keep technical authoring guidance in `docs/` and gameplay rules in `rules/`.
+Generate the splash art first and wait for explicit approval. If the user supplies an older composite containing the splash, icons and text, use it as the visual starting point: clean it into a standalone splash, preserve the established design and make only requested changes. It becomes the canonical design reference after approval. Then generate the hero icon, passive icon and three skill icons as separate images. Generate only an explicitly requested asset when the user asks for one asset or a revision. The art assistant gives each approved image a recommended staging filename; it does not claim to save images to the repository. See the art skill for detailed composite-image handling.
+
+The user downloads approved images and puts them in `art-drop/`. No manual sorting is needed there. Keep original names/grouping until local integration identifies their use.
+
+## 4. Integrate approved assets locally
+
+The local project agent inspects the contents of `art-drop/`, matches files to the approved asset list and hero id, and checks for existing assets before replacing anything. It then:
+
+- Renames, converts or compresses files as needed.
+- Moves files into the established `assets/` structure and updates the relevant asset registry or UI.
+- Removes staged copies from `art-drop/` only after confirming the integrated assets are referenced.
+
+Inspect the runtime before choosing destinations. `assets/heroes/icons.js` currently maps hero/unit icons; do not assume there is already a runtime path for splash art or ability icons. Add support through a shared, data-driven registry or rendering component where needed, instead of adding hero-specific checks to `main.js`.
+
+## 5. Implement hero behavior
+
+Keep numeric data separate from behavior:
+
+- `stats/heroes/<hero_id>/index.js` exports the hero stat sheet and ability sheets.
+- `stats/troops.js` adds the hero's stats to the troop catalog.
+- `stats/abilities.js` includes its ability exports through the hero index.
+- `heroes/<hero_id>/main.js` composes the hero behavior and exports the factory and id expected by `heroes/registry.js`.
+- `heroes/<hero_id>/passive.js` owns passive hooks; each file in `heroes/<hero_id>/abilities/` owns its ability-specific behavior.
+
+Use the common damage, healing, effects, targeting, movement and history systems. Add a reusable generic option or hook before introducing a shared-code special case. Keep a genuinely unique mechanic in the owning hero module.
+
+## 6. Verify and document
+
+Update the hero gameplay page, catalogs and any shared rules affected by its mechanics. Add a focused regression test for behavior changes and run the relevant checks. Update this guide or other technical docs when the authoring workflow or asset architecture changes. The hero is ready when its stat data, behavior, art references and documentation agree.
