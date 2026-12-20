@@ -304,7 +304,10 @@ export class Game extends GameSystems {
     this.finishArenaStructuresTurn(ending.team);
     this.finishJungleTeamTurn(ending.team);
     this.tickZones();
-    for (const troop of this.board.troops) this.applyHeroHook(troop, 'onTurnEnd');
+    for (const troop of this.board.troops) {
+      this.applyHeroHook(troop, 'onTurnEnd');
+      this.finishEnergyTurn(troop);
+    }
     this.tickStrikes();
     for (const troop of this.board.troops) {
       this.tickDelayedDamage(troop);

@@ -89,6 +89,7 @@ export class Renderer {
     );
   }
   draw(game, hover, selectedMode, selectedCard = null) {
+    this.game = game;
     const c = this.ctx,
       w = this.canvas.width,
       h = this.canvas.height;
@@ -772,6 +773,8 @@ export class Renderer {
     const gap = 4 * Math.sqrt(t.size);
     const barY = -bodyRadius - gap / t.size - barHeight;
     this.drawHealthBar(t, -barWidth / 2, barY, barWidth, barHeight, color);
+    if (t.stats.usesEnergy)
+      this.drawEnergyBar(t, -barWidth / 2, barY - barHeight - 3, barWidth, 3);
     const jungleBuffs = t.effects.filter((effect) => effect.isJungleBuff);
     if (jungleBuffs.length) {
       c.save();
@@ -824,6 +827,24 @@ export class Renderer {
     } else if (target.damageBarUntil <= now) target.damageBarHp = target.hp;
     c.fillStyle = color;
     c.fillRect(x, y, width * ratio, height);
+  }
+  drawEnergyBar(target, x, y, width, height) {
+    const c = this.ctx;
+    const maximum = GAME_PARAMS.energy.maximum;
+    const now = Date.now();
+    const value = this.game?.energyDisplayValue(target, now) ?? target.energy;
+    const ratio = Math.max(0, Math.min(1, value / maximum));
+    c.fillStyle = '#07111b';
+    c.fillRect(x, y, width, height);
+    c.shadowColor = '#38bdf8';
+    c.shadowBlur = ratio > 0 ? 5 : 0;
+    const fill = c.createLinearGradient(x, y, x + width, y);
+    fill.addColorStop(0, '#1674c4');
+    fill.addColorStop(0.55, '#39c6ff');
+    fill.addColorStop(1, '#9deaff');
+    c.fillStyle = fill;
+    c.fillRect(x, y, width * ratio, height);
+    c.shadowBlur = 0;
   }
   drawNeutralDragon(dragon, turnNumber) {
     if (!dragon?.alive) return;
@@ -1097,37 +1118,63 @@ export class Renderer {
   drawDamageNumbers(game) {
     const c = this.ctx;
     const now = Date.now();
-    game.damageNumbers = game.damageNumbers.filter((number) => now - number.createdAt < 1800);
+    const lifetime = GAME_PARAMS.floatingNumbers.durationSeconds * 1000;
+    game.damageNumbers = game.damageNumbers.filter((number) => now - number.createdAt < lifetime);
     for (const number of game.damageNumbers) {
-      const progress = Math.max(0, Math.min(1, (now - number.createdAt) / 1800));
+      const progress = Math.max(0, Math.min(1, (now - number.createdAt) / lifetime));
       const healing = number.kind === 'healing';
-      const height = healing ? -58 * progress : -132 * progress + 132 * progress * progress;
-      const horizontal = healing ? 0 : number.direction * 28 * progress;
+      const energyGain = number.kind === 'energy-gain';
+      const energyLoss = number.kind === 'energy-loss';
+      const energyConsumption = number.kind === 'energy-consumption';
+      const energyNumber = energyGain || energyLoss || energyConsumption;
+      const height = energyGain
+        ? -55 * (1 - Math.exp(-7 * progress)) + 8 * Math.exp(-10 * progress) * Math.sin(progress * 16)
+        : energyLoss
+          ? -92 * progress + 92 * progress * progress
+          : healing || energyConsumption
+            ? -58 * progress
+            : -132 * progress + 132 * progress * progress;
+      const horizontal = healing || energyConsumption || energyGain
+        ? 0
+        : number.direction * 28 * progress;
       const alpha = progress < 0.72 ? 1 : Math.max(0, (1 - progress) / 0.28);
-      const vivid = healing
+      const vivid = energyGain
+        ? [65, 224, 255]
+        : energyConsumption
+          ? [159, 239, 255]
+        : energyLoss
+          ? [104, 169, 236]
+        : healing
         ? [80, 255, 130]
         : number.damageType === 'true' ? [255, 205, 72]
         : number.damageType === 'magic' ? [77, 157, 255] : number.damageType === 'mixed' ? [197, 178, 255] : [255, 74, 72];
       const dull = [142, 148, 158];
-      const intensity = healing ? 1 : Math.max(0, Math.min(1, number.intensity));
+      const intensity = healing || energyNumber ? 1 : Math.max(0, Math.min(1, number.intensity));
       const rgb = vivid.map((channel, index) => Math.round(dull[index] + (channel - dull[index]) * intensity));
       c.save();
       const arenaScale = arenaTransformScale(this.canvas.width, this.canvas.height);
       c.translate(number.x, number.y);
       c.scale(1 / arenaScale.x, 1 / arenaScale.y);
       c.globalAlpha = alpha;
+      const gainPop = energyGain ? Math.exp(-10 * progress) * Math.sin(progress * 16) : 0;
+      c.translate(horizontal, height);
+      c.scale(1 + gainPop * 0.18, 1 + gainPop * 0.18);
+      c.shadowColor = energyNumber ? `rgb(${rgb.join(',')})` : 'transparent';
+      c.shadowBlur = energyNumber ? 10 : 0;
       c.font = '900 17px Segoe UI, sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.lineWidth = 3;
       c.strokeStyle = '#11151dcc';
-      const text = `${healing ? '+' : ''}${number.amount}`;
-      const textX = horizontal + (!healing && number.shield ? 7 : 0);
-      const textY = height;
+      const amount = Number.isInteger(number.amount) ? String(number.amount) : number.amount.toFixed(1);
+      const sign = healing || energyGain ? '+' : energyLoss || energyConsumption ? '−' : '';
+      const text = `${sign}${amount}`;
+      const textX = !healing && !energyNumber && number.shield ? 7 : 0;
+      const textY = 0;
       c.strokeText(text, textX, textY);
       c.fillStyle = `rgb(${rgb.join(',')})`;
       c.fillText(text, textX, textY);
-      if (!healing && number.shield) {
+      if (!healing && !energyNumber && number.shield) {
         const shieldX = textX - c.measureText(text).width / 2 - 9;
         c.fillStyle = '#bdeaff';
         c.strokeStyle = '#152333';

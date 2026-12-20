@@ -4,10 +4,10 @@ export const heroId = 'hugo';
 
 export function addEnergy(game, hero, amount) {
   if (amount <= 0) return;
-  hero.energy += amount;
+  game.gainEnergy(hero, amount, 'hugo-energy');
   const threshold = hero.stats.resourceThreshold || 50;
   while (hero.energy >= threshold) {
-    hero.energy -= threshold;
+    game.consumeEnergy(hero, threshold, 'change-of-turf');
     const patch = game.board.grassPatches.find((active) => active.owner === hero);
     if (patch) {
       patch.x = hero.x;

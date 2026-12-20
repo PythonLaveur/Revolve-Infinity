@@ -12,7 +12,7 @@ export const HERO_STATS = {
   "name": "Hugo",
   "icon": "H",
   "resourceLabel": "Energy",
-  "resourceMaximum": 50,
+  "usesEnergy": true,
   "resourceThreshold": 50,
   "hp": 220,
   "force": 60,

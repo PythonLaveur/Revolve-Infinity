@@ -12,7 +12,7 @@ export const HERO_STATS = {
   "name": "Rayka",
   "icon": "Y",
   "resourceLabel": "Energy",
-  "resourceDecayGraceTurns": 2,
+  "usesEnergy": true,
   "energyDefenseMultiplier": 0.015,
   "hp": 162,
   "force": 22,

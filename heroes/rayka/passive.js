@@ -44,15 +44,6 @@ export function beforeBasicAttack(game, rayka, target, profile) {
   return { handled: true, result: 0 };
 }
 
-export function onTurnStart(_game, rayka) { rayka.energyGeneratedThisTurn = false; }
-export function onTurnEnd(_game, rayka) {
-  if (rayka.energyGeneratedThisTurn) rayka.energyIdleTurns = 0;
-  else {
-    rayka.energyIdleTurns += 1;
-    if (rayka.energyIdleTurns > (rayka.stats.resourceDecayGraceTurns ?? 2))
-      rayka.energy *= rayka.stats.resourceDecayMultiplier ?? 0.9;
-  }
-}
 export function onHealthDamage(_game, rayka, target, _source, healthDamage) {
   if (rayka.hp <= 0 || rayka.burrowed || rayka.team === target?.team || !target?.stats) return;
   for (const effect of rayka.effects.filter((active) => active.type === 'damage-to-shield')) {
@@ -70,5 +61,5 @@ export function attackLog(game, rayka, targetName) {
   return `${game.teamName(rayka.team)} ${rayka.stats.name} summoned a thunderstorm at ${targetName}`;
 }
 export default function createHeroBehavior() {
-  return { heroId, createRaykaThunderstorm, beforeBasicAttack, onTurnStart, onTurnEnd, onHealthDamage, attackLog };
+  return { heroId, createRaykaThunderstorm, beforeBasicAttack, onHealthDamage, attackLog };
 }

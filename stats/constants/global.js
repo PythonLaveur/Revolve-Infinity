@@ -64,6 +64,17 @@ export const GLOBAL_PARAMS = {
     "large": 0.4,
     "small": 0.2
   },
+  "energy": {
+    "maximum": 100,
+    "idleGraceTurns": 2,
+    "idleLossPerTurn": 10,
+    "apValuePerPoint": 2,
+    "inkValuePerPoint": 2,
+    "barAnimationSeconds": 0.24
+  },
+  "floatingNumbers": {
+    "durationSeconds": 1.8
+  },
   "hands": {
     "heroCards": 3,
     "abilityCards": 9,

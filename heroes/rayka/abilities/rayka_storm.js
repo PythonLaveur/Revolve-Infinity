@@ -10,10 +10,7 @@ export function validateAbility(_game, rayka, data) {
 
 export function activateAbility(game, rayka, data) {
   if (!data.raykaStormEmpower) return false;
-  const consumed = rayka.energy;
-  rayka.energy = 0;
-  rayka.energyIdleTurns = 0;
-  rayka.energyGeneratedThisTurn = false;
+  const consumed = game.consumeEnergy(rayka, rayka.energy, data.id);
   rayka.addEffect({
     id: `${data.id}-active`, type: 'rayka-storm-empower', energyConsumed: consumed,
     stormMultiplier: 1 + consumed * data.energyDamageAndRadiusPerStack,
@@ -37,8 +34,7 @@ export function onZoneHit(game, rayka, zone, target, healthDamage) {
   );
   if (!aegis) return;
   game.applyHealing(rayka, healthDamage * aegis.healMultiplier, rayka);
-  rayka.energy += aegis.energyPerHit;
-  rayka.energyGeneratedThisTurn = true;
+  game.gainEnergy(rayka, aegis.energyPerHit, zone.id);
 }
 
 export function chainZone(_game, rayka, zone, target) {

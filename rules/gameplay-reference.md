@@ -60,6 +60,12 @@ Après une passe d'attaques, les unités encore mobiles et disposant de mouvemen
 
 Les unités fraîchement déployées sont étourdies jusqu'au prochain début de tour de leur équipe et ne peuvent pas agir pendant cet état. La gestion précise de l'AC à la perte ou à la reprise du focus appartient aux stats et règles de l'unité.
 
+## Énergie des unités
+
+Une unité dont les stats déclarent `usesEnergy` a une réserve plafonnée à 100 et une barre bleue au-dessus de ses PV. Un point d'énergie représente une valeur d'équilibrage de 2 AP ou 2 Ink. Le gain, la perte hostile, la consommation et la décroissance passent par le système commun. Une génération réinitialise le délai d'inactivité; après deux tours complets sans génération, l'unité perd 10 énergie à chaque fin de tour. Une consommation par une compétence n'est pas une perte hostile et ne compte pas comme une génération.
+
+La barre s'anime. Les nombres de gain ont un bref rebond cyan, les consommations montent verticalement et les pertes suivent une trajectoire parabolique. Les valeurs sont centralisées dans `stats/constants/global.js`.
+
 ## Cibles, portée et statistiques communes
 
 Les portées d'attaque et de vision se mesurent depuis le bord des unités. Entre deux entités, on soustrait leurs deux rayons à la distance entre leurs centres; pour une cible ponctuelle, on soustrait le rayon de l'attaquant. `size` est explicite dans les fiches, y compris quand il vaut 1. `mass` est distinct de `size`.

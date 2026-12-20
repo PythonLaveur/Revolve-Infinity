@@ -3,6 +3,8 @@ export const HERO_STATS = {
   id: 'david_lisnard',
   name: 'David Lisnard',
   icon: 'DL',
+  resourceLabel: 'Energy',
+  usesEnergy: true,
   description: 'A close-range chainsaw fighter who builds energy under pressure and spends it to empower attacks and abilities.',
   placeholder: false,
   criticalChance: 0,

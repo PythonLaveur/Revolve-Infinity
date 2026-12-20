@@ -10,12 +10,14 @@ import { TurnMovementSystem } from './movement/automatic_movement.js';
 import { FrameUpdateSystem } from './frame_update.js';
 import { AcademySystem } from '../academy/system.js';
 import { JungleSystem } from '../jungle/system.js';
+import { EnergyResolutionSystem } from '../resources/energy.js';
 
 // These systems share the Game instance as their context, while keeping each
 // gameplay domain in its own module. Game itself remains the match coordinator.
 class GameState {}
 
-const WithDamageResolution = DamageResolutionSystem(GameState);
+const WithEnergy = EnergyResolutionSystem(GameState);
+const WithDamageResolution = DamageResolutionSystem(WithEnergy);
 const WithCombat = CombatSystem(WithDamageResolution);
 const WithDeployment = DeploymentSystem(WithCombat);
 const WithManualMovement = ManualMovementSystem(WithDeployment);

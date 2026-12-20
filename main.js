@@ -459,8 +459,8 @@ function showTroopInspector() {
       return `<button type="button" class="effect-status-icon ${effect.isJungleBuff ? 'jungle-buff-icon' : ''} effect-${escapeHtml(effect.category || effectMetadata(effect).category)}" data-effect-index="${index}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${stackCount}<span>${escapeHtml(icon)}</span><small>${escapeHtml(effectDurationText(effect))}</small></button>`;
     }).join('')
     : '<span class="effect-empty-inline">None</span>';
-  const resourceDisplay = s.resourceLabel
-    ? `<span>${s.resourceLabel.toUpperCase()} <b>${activeTroop.energy.toFixed(1)}${s.resourceMaximum ? `/${s.resourceMaximum}` : ''}</b></span>${s.resourceDecayGraceTurns !== undefined ? `<span>DECAY GRACE <b>${Math.max(0, s.resourceDecayGraceTurns - activeTroop.energyIdleTurns)} turns</b></span>` : ''}`
+  const resourceDisplay = s.usesEnergy
+    ? `<span>${(s.resourceLabel || 'Energy').toUpperCase()} <b>${activeTroop.energy.toFixed(1)}/${GAME_PARAMS.energy.maximum}</b></span><span>DECAY IN <b>${Math.max(0, GAME_PARAMS.energy.idleGraceTurns - activeTroop.energyIdleTurns)} turns</b></span>`
     : '';
   const isOwner = activeTroop.team === game.turns.currentTeam;
   const controllable = isOwner && !activeTroop.isMinion && !activeTroop.isDrone && !activeTroop.isClone && !activeTroop.isSummon && !s.isMinion && !s.isSummon;
