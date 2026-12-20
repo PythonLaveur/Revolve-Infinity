@@ -1,4 +1,5 @@
 import { UNIT_ICON_IMAGES } from '../../assets/heroes/icons.js';
+import { WEAPON_IMAGES } from '../../assets/heroes/weapons.js';
 import { NEUTRAL_DRAGON_STATS } from '../../stats/dragons/dragon.js';
 import { RADIUS_PER_SIZE } from '../../combat/units/stats.js';
 import { applyArenaTransform, arenaTransformScale } from './arena_coordinates.js';
@@ -702,6 +703,9 @@ export class Renderer {
     c.scale(1 / arenaScale.x, 1 / arenaScale.y);
     c.scale(t.size, t.size);
     const color = t.team === 0 ? '#55e1dd' : '#ff6978';
+    const spin = this.game?.board.attackAnimations.find((animation) =>
+      animation.attacker === t && animation.style === 'spin',
+    );
     if (t.momentumMagnitude > 0.001 && t.momentumMaximum > 0) {
       const progress = Math.min(1, t.momentumMagnitude / t.momentumMaximum);
       const length = GAME_PARAMS.momentum.maximumVisualLength * progress / t.size;
@@ -735,6 +739,11 @@ export class Renderer {
       c.quadraticCurveTo(23, -17, 26, -9);
       c.stroke();
     }
+    c.save();
+    if (spin) {
+      const progress = Math.max(0, Math.min(1, spin.elapsed / spin.duration));
+      c.rotate(Math.PI * 2 * spin.spinRevolutions * progress);
+    }
     c.fillStyle = color;
     c.shadowColor = color;
     c.shadowBlur = t === window.activeTroop ? 10 : (t.isMoving && t.isMoving() ? 8 : 3.5);
@@ -747,7 +756,7 @@ export class Renderer {
     if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE * 0.946, -RADIUS_PER_SIZE * 0.946, RADIUS_PER_SIZE * 1.892, RADIUS_PER_SIZE * 1.892);
     else c.arc(0, 0, RADIUS_PER_SIZE * 0.946, 0, Math.PI * 2);
     c.fill();
-    const icon = UNIT_ICON_IMAGES[t.stats.id];
+    const icon = UNIT_ICON_IMAGES[t.visualIconId || t.stats.id];
     if (icon?.complete && icon.naturalWidth > 0) {
       c.save();
       c.beginPath();
@@ -769,6 +778,15 @@ export class Renderer {
       c.textBaseline = 'middle';
       c.fillText(t.stats.icon || t.stats.name?.[0] || '?', 0, 0);
     }
+    const weapon = WEAPON_IMAGES[t.stats.weaponSprite];
+    if (weapon?.complete && weapon.naturalWidth > 0) {
+      c.save();
+      c.rotate(t.facing || 0);
+      c.drawImage(weapon, RADIUS_PER_SIZE * 0.45, -RADIUS_PER_SIZE * 0.64,
+        RADIUS_PER_SIZE * 2.75, RADIUS_PER_SIZE * 1.38);
+      c.restore();
+    }
+    c.restore();
     if (!t.stats.isBuilding) {
       c.save();
       c.scale(1 / Math.sqrt(t.size), 1 / Math.sqrt(t.size));
@@ -1103,7 +1121,15 @@ export class Renderer {
       c.lineJoin = 'round';
       c.shadowColor = attacker.team === 0 ? '#55e1dd' : '#ff6978';
       c.shadowBlur = 10;
-      if (animation.style === 'swing' || animation.style === 'hook') {
+      if (animation.style === 'spin') {
+        c.lineWidth = 3;
+        for (let ring = 0; ring < 3; ring++) {
+          c.beginPath();
+          c.arc(0, 0, 18 + ring * 8, -Math.PI * 0.8 + progress * Math.PI * 1.8,
+            -Math.PI * 0.45 + progress * Math.PI * 1.8);
+          c.stroke();
+        }
+      } else if (animation.style === 'swing' || animation.style === 'hook') {
         c.lineWidth = animation.style === 'swing' ? 5 : 7;
         const radius = animation.style === 'swing' ? 27 : 20;
         const startAngle = animation.style === 'swing' ? -1.65 : 1.45;

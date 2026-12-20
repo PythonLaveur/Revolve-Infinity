@@ -1,4 +1,4 @@
-import { edgeDistanceBetween } from './units/stats.js';
+import { collisionRadiusOf, edgeDistanceBetween } from './units/stats.js';
 import { applyResistance, scaleDamage } from './units/damage.js';
 import { aggroAdjustedDistance } from './units/troop.js';
 
@@ -92,6 +92,8 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
     const profile = troop.stats.basicAttack;
     this.spendAC(troop, troop.stats.attackCost);
     if (troop.hp <= 0) return false;
+    troop.combatActionSequence = (troop.combatActionSequence || 0) + 1;
+    troop.currentCombatActionId = `basic-attack:${troop.combatActionSequence}`;
     const overriddenAttack = this.applyHeroHook(troop, 'beforeBasicAttack', resolvedTarget, profile);
     if (overriddenAttack?.handled) {
       this.board.removeDefeated();
@@ -130,13 +132,16 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
     );
     this.history.reduction(troop, resolvedTarget, raw * damageMultiplier - damage);
     const splashRadius = troop.stats.basicAttack.aoeRadius || 0;
+    const splashCenter = profile.aoeCenter === 'attacker' ? troop : resolvedTarget;
     const hitsAir = splashRadius > 0 && this.board.troops.some((unit) =>
       unit.team !== troop.team && unit.hp > 0 && unit.stats?.movementType === 'air' &&
-      Math.hypot(unit.x - resolvedTarget.x, unit.y - resolvedTarget.y) <= splashRadius + unit.collisionRadius,
+      Math.hypot(unit.x - splashCenter.x, unit.y - splashCenter.y) <= splashRadius + unit.collisionRadius,
     );
     const totalDamage = this.applyDamage(resolvedTarget, damage, troop, {
       ranged: troop.stats.attackStyle === 'ranged',
       damageType: profile.damageType,
+      actionId: troop.currentCombatActionId,
+      sourceActionType: 'basic-attack',
       critical: isCritical,
       criticalMultiplier,
       alsoHitsAir: hitsAir,
@@ -152,10 +157,11 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
         isNegative: true,
         displayLabel: 'Slowed by a jungle hunter',
       });
+    const hitTargets = [resolvedTarget];
     if (splashRadius > 0) {
       this.showDamageArea({
-        x: resolvedTarget.x,
-        y: resolvedTarget.y,
+        x: splashCenter.x,
+        y: splashCenter.y,
         radius: splashRadius,
         team: troop.team,
       });
@@ -165,11 +171,11 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       for (const splashTarget of splashTargets) {
         if (
           splashTarget === resolvedTarget ||
-          !splashTarget.stats ||
+          (!splashTarget.stats && !splashTarget.isArenaStructure) ||
           splashTarget.hp <= 0 ||
           !troop.canTarget(splashTarget) ||
-          Math.hypot(splashTarget.x - resolvedTarget.x, splashTarget.y - resolvedTarget.y) >
-            splashRadius
+          Math.hypot(splashTarget.x - splashCenter.x, splashTarget.y - splashCenter.y) >
+            splashRadius + collisionRadiusOf(splashTarget)
         )
           continue;
         const splashResistance =
@@ -181,12 +187,15 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
             profile.damageType,
             profile.damageType === 'physical' ? troop.flatArmorPen : troop.flatMagicPen,
             profile.damageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent,
-          ),
+          ) * (splashTarget.stats ? 1 : (troop.stats.structureDamageMultiplier ?? 1)),
         );
         this.history.reduction(troop, splashTarget, raw - splashDamage);
+        hitTargets.push(splashTarget);
         this.applyDamage(splashTarget, splashDamage, troop, {
           ranged: troop.stats.attackStyle === 'ranged',
           damageType: profile.damageType,
+          actionId: troop.currentCombatActionId,
+          sourceActionType: 'basic-attack',
           critical: isCritical,
           criticalMultiplier,
           alsoHitsAir: hitsAir,
@@ -194,7 +203,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
         });
       }
     }
-    this.applyHeroHook(troop, 'onBasicAttack', resolvedTarget, totalDamage);
+    this.applyHeroHook(troop, 'onBasicAttack', resolvedTarget, totalDamage, profile, hitTargets);
     troop.focus = resolvedTarget;
     this.board.removeDefeated();
     this.resolveStructureOutcomes();
@@ -207,7 +216,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
     const ranged = attacker.stats.attackStyle === 'ranged';
     const distance = Math.hypot(target.x - attacker.x, target.y - attacker.y);
     const styles = ['swing', 'punch', 'hook', 'shove', 'stab'];
-    const style = ranged ? null : styles[this.meleeAttackAnimationIndex++ % styles.length];
+    const style = ranged ? null : profile.animation || styles[this.meleeAttackAnimationIndex++ % styles.length];
     this.board.attackAnimations.push({
       kind: ranged ? 'projectile' : 'melee',
       style,
@@ -216,7 +225,8 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       from: { x: attacker.x, y: attacker.y },
       damageType: healing ? 'heal' : profile.damageType,
       elapsed: 0,
-      duration: ranged ? Math.max(0.18, Math.min(0.8, distance / 780)) : 0.42,
+      duration: ranged ? Math.max(0.18, Math.min(0.8, distance / 780)) : (profile.animationDuration || 0.42),
+      spinRevolutions: profile.spinRevolutions || 0,
     });
   }
   spendAC(troop, amount) {

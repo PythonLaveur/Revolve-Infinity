@@ -1,30 +1,52 @@
 import { UNIT_ICON_URLS } from '../../assets/heroes/icons.js';
+import { ABILITY_ICON_URLS } from '../../assets/heroes/ability_icons.js';
 import { GAME_PARAMS } from '../../stats/constants/index.js';
 
 function makeCard(card, {
   preview = false,
   activeTroop = null,
+  playerTeam = null,
   selectedRedraw = [],
   heroesInPlay = new Set(),
+  abilityOwners = [],
   resourceAmount = 0,
   onInfo = null,
   onSelect = null,
+  selectedCard = null,
+  redrawMode = false,
 } = {}) {
   if (!card) return null;
   const el = document.createElement(preview ? 'div' : 'button');
   el.className = `card ${card.kind}${preview ? ' next-card' : ''}`;
-  if (!preview && card.kind === 'ability' && activeTroop && card.troopId === activeTroop.stats.id)
+  const isTemporaryAction = Boolean(card.temporaryAction);
+  const isSelectedCard = !preview && selectedCard === card;
+  if (!preview && card.kind === 'ability' && activeTroop?.team === playerTeam && card.troopId === activeTroop.stats.id)
     el.classList.add('highlight-ability');
-  if (!preview && selectedRedraw.includes(card)) el.classList.add('selected-redraw');
+  if (isTemporaryAction) el.classList.add('temporary-action');
+  if (isTemporaryAction && redrawMode) el.classList.add('redraw-protected');
+  if (isSelectedCard) el.classList.add('selected-card');
+  if (!preview && redrawMode && card.kind === 'ability' && !isTemporaryAction) el.classList.add('redraw-candidate');
+  if (!preview && selectedRedraw.includes(card) && !isTemporaryAction) el.classList.add('selected-redraw');
   const cost = card.kind === 'troop' ? card.inkCost : card.apCost;
   const heroMissing = !preview && card.kind === 'ability' && !heroesInPlay.has(card.troopId);
+  const matchingReadyHero = card.kind === 'ability' && activeTroop?.team === playerTeam &&
+    activeTroop.stats.id === card.troopId && activeTroop.hp > 0 && !activeTroop.stunned && !activeTroop.burrowed &&
+    activeTroop.ac >= (card.acCost || 0) && !activeTroop.effects.some((effect) => effect.type === 'silence');
+  const playable = card.kind === 'troop'
+    ? resourceAmount >= cost
+    : !heroMissing && matchingReadyHero && resourceAmount >= cost;
+  if (!preview && playable && (card.kind !== 'ability' || matchingReadyHero)) el.classList.add('playable-card');
   if (!preview) {
     const ratio = cost > 0 ? Math.max(0, Math.min(1, resourceAmount / cost)) : 1;
     if (ratio < 1) el.classList.add('resource-locked');
     el.style.setProperty('--blocked-portion', `${(1 - ratio) * 100}%`);
   }
   if (heroMissing) el.classList.add('no-hero');
-  el.innerHTML = `<div class="card-cost">${cost}</div><div class="card-art" style="--card:${card.color}">${card.kind === 'troop' && !UNIT_ICON_URLS[card.troopId] ? card.icon || 'V' : card.kind === 'ability' ? '✦' : ''}</div><div class="card-name">${card.name}</div><div class="card-type">${card.kind === 'troop' ? 'HERO' : 'SKILL'}</div>`;
+  const cardIconUrl = card.kind === 'troop'
+    ? UNIT_ICON_URLS[card.troopId]
+    : ABILITY_ICON_URLS[card.abilityId];
+  const typeLabel = card.temporaryLabel || (card.kind === 'troop' ? 'HERO' : 'SKILL');
+  el.innerHTML = `<div class="card-cost">${cost}</div><div class="card-art" style="--card:${card.color}">${!cardIconUrl ? (card.kind === 'troop' ? card.icon || 'V' : '✦') : ''}</div><div class="card-name">${card.name}</div><div class="card-type">${typeLabel}</div>`;
   if (heroMissing) {
     const cross = document.createElement('span');
     cross.className = 'card-no-hero';
@@ -32,7 +54,7 @@ function makeCard(card, {
     cross.setAttribute('aria-hidden', 'true');
     el.appendChild(cross);
   }
-  const iconUrl = card.kind === 'troop' ? UNIT_ICON_URLS[card.troopId] : null;
+  const iconUrl = cardIconUrl;
   if (iconUrl) {
     const image = document.createElement('img');
     image.src = iconUrl;
@@ -66,10 +88,11 @@ function makeCard(card, {
 }
 
 export class BottomPanel {
-  render(game, onSelect, activeTroop = null, onInfo = null, selectedRedraw = []) {
+  render(game, onSelect, activeTroop = null, onInfo = null, selectedRedraw = [], selectedCard = null, redrawMode = false) {
     const player = game.activePlayer();
-    const heroesInPlay = new Set(game.board.troops
-      .filter((troop) => troop.hp > 0 && troop.team === player.team && !troop.isClone && !troop.isMinion && !troop.isSummon)
+    const abilityOwners = game.board.troops
+      .filter((troop) => troop.hp > 0 && troop.team === player.team && !troop.isClone && !troop.isMinion && !troop.isSummon && !troop.stats.isBuilding);
+    const heroesInPlay = new Set(abilityOwners
       .map((troop) => troop.stats.id));
     const rows = [
       { hand: player.heroHand, target: 'heroHand', next: 'nextHeroCard', resource: player.ink },
@@ -81,11 +104,15 @@ export class BottomPanel {
       hand.cards.forEach((card) => {
         const el = makeCard(card, {
           activeTroop,
+          playerTeam: player.team,
           selectedRedraw,
           heroesInPlay,
+          abilityOwners,
           resourceAmount: resource,
           onInfo,
           onSelect,
+          selectedCard,
+          redrawMode: target === 'abilityHand' && redrawMode,
         });
         container.appendChild(el);
       });

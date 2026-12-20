@@ -1,5 +1,6 @@
 import { applyResistance } from '../combat/units/damage.js';
 import { MOVEMENT_CONTROL_EFFECT_TYPES } from '../combat/effects/catalog.js';
+import { GAME_PARAMS } from '../stats/constants/index.js';
 
 export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base {
   update(dt) {
@@ -21,6 +22,7 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
       .filter((effect) => effect.remainingSeconds > 0);
     const moveStep = 280 * dt;
     const movedThisFrame = new Set();
+    const completedDashLandings = [];
     const movementStartPositions = new Map(
       this.board.troops.map((troop) => [troop, { x: troop.x, y: troop.y }]),
     );
@@ -30,6 +32,7 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
         troop.waypoints = [];
       if (this.applyHeroHook(troop, 'onFrameUpdate', moveStep) === true) {
         if (troop.isMoving() || troop.detonateOnArrival) movedThisFrame.add(troop);
+        if (troop.resolveUnitCollisionsOnStop && !troop.isMoving()) completedDashLandings.push(troop);
         continue;
       }
       if (!troop.burrowed && troop.isMoving()) {
@@ -53,6 +56,7 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
           }
         } else troop.updateFocus(this.targetsFor(troop));
       }
+      if (troop.resolveUnitCollisionsOnStop && !troop.isMoving()) completedDashLandings.push(troop);
     }
     const positionsBeforeCollision = new Map(
       this.board.troops.map((troop) => [troop, { x: troop.x, y: troop.y }]),
@@ -63,6 +67,18 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
     } catch (error) {
       this.recordMovementDiagnostic('movement-collision-exception', null, { error: String(error?.stack || error) });
       console.error('Movement collision resolution failed:', error);
+    }
+    for (const troop of completedDashLandings) {
+      troop.ignoreUnitCollisions = false;
+      troop.resolveUnitCollisionsOnStop = false;
+      const landing = this.resolveDeploymentPushes([troop], {
+        timeLimitMs: GAME_PARAMS.deployment.manualPushBudgetMs,
+      });
+      if (!landing.success)
+        this.recordMovementDiagnostic('phase-displacement-landing-unresolved', troop, {
+          reason: landing.reason,
+          timeoutMs: GAME_PARAMS.deployment.manualPushBudgetMs,
+        });
     }
     for (const fairy of this.jungleWanderers?.aliveCreatures || []) {
       const intended = positionsBeforeCollision.get(fairy);

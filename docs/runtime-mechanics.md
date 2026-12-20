@@ -8,6 +8,7 @@ This is the code-facing companion to [`rules/gameplay-reference.md`](../rules/ga
 - Match phases are `menu`, `draft`, `loading`, and `battle`; `winner` ends play. Draft or All Random selects heroes, then selected hero behavior roots are loaded asynchronously. A match can continue with generic behavior after a hero-module load error, which is reported to the game event log.
 - Hero modules are loaded by ID only for selected heroes. Summons and clones walk their `summonedBy` chain to locate the owning hero's hooks. Ability hooks are selected by the registered ability ID, not by a transient zone/projectile instance ID.
 - The board holds troops, fixed arena structures, terrain, zones, delayed strikes, projectiles, effects, and neutral encounters. `Player` owns two hands/decks, resources, Academy progression, Hunting Strategy, pending next-deployment effects, and permanent dragon stack counters.
+- A `Hand` keeps its configured size in regular cards; temporary ability actions may be displayed alongside them without consuming a deck slot. Playing, discarding, and expiring a temporary card never draws or recycles a deck card. Expiring actions are removed at the owner's end of turn using their configured turn number.
 
 ## Shared unit model and defaults
 
@@ -28,6 +29,8 @@ Attack and sight range effects multiply their base range. Neutral camp monsters 
 ## Effective attributes and modifiers
 
 The unit reads base stats, Academy deployment modifiers, effects, dragon stacks and derived passives in a defined order. Academy upgrades are applied to a newly deployed copy of stats; existing units do not receive new purchases. Effects with a shared modifier group combine additively in their bonus over 1, then distinct groups multiply. Academy-derived passives read a common pre-passive snapshot and are applied simultaneously, so one derived passive cannot feed another. Dragon effects are team-owned and affect existing units when effective attributes are recalculated.
+
+Effect applications merge or add stacks only when the ID, remaining duration, and all effect characteristics match, including numeric values. Applications with a different duration or value remain separate effect instances, even when they share an ID. Effect stack counts above one appear as a badge over the effect icon.
 
 Movement available to the route planner includes speed modifiers. Physical `movementRemaining` is spent after accounting for the multiplier, so speed changes the distance represented by that budget.
 
@@ -75,7 +78,7 @@ Hard control used by the shared combat resolver includes stun, airborne and knoc
 
 Manual deployment validates resources, bounds, terrain, fixed structures, neutral dragon, enemy inhibition and fixed troop buildings before solving unit overlap. It plans pushes without mutating positions; failure cancels the card and cost. After the placement plan succeeds, it records one deployment per card (a multi-unit card is one squad event), spends Ink, replaces the card and applies the planned positions. Each manually deployed member receives a standard timed `stun` effect, so it uses shared control handling, duration reduction and expiration. Queued deployment effects are keyed to a hero ID: only that hero's next successful card deployment consumes them, and squad deployments apply them to every member. Automatic summons try the push solver, then a short nearby position search; summon creation is not cancelled by a failed push solve.
 
-Manual movement is limited to the active team's controllable unit, requires no current animation, and is blocked by confusion. It keeps movement within the available terrain-adjusted budget and rejects a command that would take an existing focus beyond attack range. Terrain is tested along the whole segment. Automatic pathfinding ignores mobile troops while planning but respects hard terrain and structures; collision response then handles pushable troops. Ground river crossing uses the unit center on a bridge. The exact movement queue and timers are documented in [`rules/movement.md`](../rules/movement.md).
+Manual movement is limited to the active team's controllable unit, requires no current animation, and is blocked by confusion. It keeps movement within the available terrain-adjusted budget and rejects a command that would take an existing focus beyond attack range. Terrain is tested along the whole segment. Automatic pathfinding ignores mobile troops while planning but respects hard terrain and structures; collision response then handles pushable troops. A skill displacement may temporarily ignore mobile unit collisions while retaining terrain and fixed-structure constraints; on stop, the deployment push solver resolves any overlap around that unit. Ground river crossing uses the unit center on a bridge. The exact movement queue and timers are documented in [`rules/movement.md`](../rules/movement.md).
 
 ## Arena structures, neutral systems, and end-turn ordering
 

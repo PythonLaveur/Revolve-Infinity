@@ -16,7 +16,7 @@ Une source qu’il n’a pas reçue pendant les huit derniers tours lui donne tr
 
 ## Compétence 1 — Court-circuit administratif
 
-David fonce dans la direction visée, traverse les unités et inflige des dégâts physiques aux ennemis qu’il croise. Chaque ennemi touché lui donne de l’énergie, avec un gain réduit contre les sbires.
+David fonce dans la direction visée, traverse les troupes sans les pousser ni être bloqué par elles, et inflige des dégâts physiques aux ennemis qu’il croise. Le terrain et les structures fixes restent bloquants. À la fin de la charge, le solveur de déploiement repousse les unités impliquées pour dégager le chevauchement d’arrivée. Chaque ennemi touché lui donne de l’énergie, avec un gain réduit contre les sbires.
 
 Avec au moins 50 énergie au lancement, il la consomme entièrement et peut relancer la compétence. La portée et les dégâts de cette seconde charge augmentent avec l’énergie consommée lors de la première.
 
@@ -34,4 +34,4 @@ Avec au moins 50 énergie au lancement, David la consomme entièrement. L’éne
 
 ## Source des valeurs
 
-Les coefficients, portées, coûts et durées sont définis dans les feuilles de stats du dossier `stats/heroes/david_lisnard/`. Les valeurs de cette première version sont des valeurs d’équilibrage provisoires. Les comportements de combat seront implémentés dans `heroes/david_lisnard/` après validation de la direction artistique.
+Les PV et dégâts de base prennent la Valkyrie niveau 9 comme repère : David a 90 % de ses PV effectifs et ses dégâts par coup sont convertis sur l’échelle du jeu. Sa portée de mêlée reprend l’équivalent de 1,2 case. Son coût de déploiement est de 700 Ink. Les autres coefficients, coûts et durées sont définis dans les feuilles de stats du dossier `stats/heroes/david_lisnard/`. Le comportement est implémenté dans `heroes/david_lisnard/`; l’équilibrage peut être ajusté depuis les feuilles de stats sans modifier la logique. Le splash art et les icônes sont intégrés dans `assets/heroes/`.

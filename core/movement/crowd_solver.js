@@ -131,6 +131,7 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
         const a = movable[i];
         for (let j = i + 1; j < movable.length; j++) {
           const b = movable[j];
+          if (a.ignoreUnitCollisions || b.ignoreUnitCollisions) continue;
           if ((a.stats.movementType || 'ground') !== (b.stats.movementType || 'ground')) continue;
           let dx = b.x - a.x;
           let dy = b.y - a.y;
@@ -246,6 +247,7 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
     const a = movable[i];
     for (let j = i + 1; j < movable.length; j++) {
       const b = movable[j];
+      if (a.ignoreUnitCollisions || b.ignoreUnitCollisions) continue;
       if ((a.stats.movementType || 'ground') !== (b.stats.movementType || 'ground')) continue;
       maximumRemainingOverlap = Math.max(
         maximumRemainingOverlap,

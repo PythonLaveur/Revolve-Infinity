@@ -243,7 +243,10 @@ export class Game extends GameSystems {
     }
     const count = cards
       ? player.abilityHand.discardSelected(cards, GAME_PARAMS.hands.redrawMax)
-      : player.abilityHand.discardSelected(player.abilityHand.cards.slice(0, GAME_PARAMS.hands.redrawMax), GAME_PARAMS.hands.redrawMax);
+      : player.abilityHand.discardSelected(
+          player.abilityHand.cards.filter((card) => !card.temporaryAction).slice(0, GAME_PARAMS.hands.redrawMax),
+          GAME_PARAMS.hands.redrawMax,
+        );
     if (!count) {
       this.message = 'No skill cards selected';
       return false;
@@ -309,6 +312,7 @@ export class Game extends GameSystems {
       this.applyHeroHook(troop, 'onTurnEnd');
       this.finishEnergyTurn(troop);
     }
+    this.players[ending.team]?.abilityHand.expireTemporaryActions(this.turns.turnNumber);
     this.tickStrikes();
     for (const troop of this.board.troops) {
       this.tickDelayedDamage(troop);

@@ -1,4 +1,5 @@
-import { UNIT_ICON_URLS } from '../assets/heroes/icons.js';
+import { HERO_SPLASH_URLS, UNIT_ICON_URLS } from '../assets/heroes/icons.js';
+import { HERO_PASSIVE_ICON_URLS } from '../assets/heroes/ability_icons.js';
 import { GAME_PARAMS } from '../stats/constants/index.js';
 
 export class DraftPanel {
@@ -74,7 +75,13 @@ export class DraftPanel {
         const hero = game.stats[id];
         const abilities = Object.values(game.abilities).filter((ability) => ability.troop === id);
         const modal = this.root.querySelector('.draft-hero-modal');
-        modal.innerHTML = `<div class="draft-hero-modal-card"><button class="draft-modal-close" aria-label="Close">×</button><h2>${hero.name}</h2><p>${hero.description || ''}</p><h3>Abilities</h3>${abilities.map((ability) => `<article><b>${ability.name}</b><small>${ability.apCost} AP · ${ability.acCost} AC</small><p>${ability.description || 'Hero ability.'}</p></article>`).join('')}</div>`;
+        const splash = HERO_SPLASH_URLS[id]
+          ? `<img class="draft-hero-splash" src="${HERO_SPLASH_URLS[id]}" alt="${hero.name}">`
+          : '';
+        const passiveIcon = HERO_PASSIVE_ICON_URLS[id]
+          ? `<img class="draft-passive-icon" src="${HERO_PASSIVE_ICON_URLS[id]}" alt="${hero.name} passive">`
+          : '';
+        modal.innerHTML = `<div class="draft-hero-modal-card"><button class="draft-modal-close" aria-label="Close">×</button>${splash}<h2>${passiveIcon}${hero.name}</h2><p>${hero.description || ''}</p><h3>Abilities</h3>${abilities.map((ability) => `<article><b>${ability.name}</b><small>${ability.apCost} AP · ${ability.acCost} AC</small><p>${ability.description || 'Hero ability.'}</p></article>`).join('')}</div>`;
         modal.classList.remove('hidden');
         modal.querySelector('.draft-modal-close').onclick = () => modal.classList.add('hidden');
       };

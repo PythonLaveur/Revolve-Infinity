@@ -43,6 +43,30 @@ function syncMovementControl(unit) {
   unit.stunned = unit.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type));
 }
 
+const EFFECT_APPLICATION_FIELDS = new Set(['id', 'stacks', 'refreshOnly', 'stacking']);
+
+function sameValue(left, right) {
+  if (Object.is(left, right)) return true;
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
+  if (Array.isArray(left) || Array.isArray(right))
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((value, index) => sameValue(value, right[index]));
+  const leftPrototype = Object.getPrototypeOf(left);
+  const rightPrototype = Object.getPrototypeOf(right);
+  if (leftPrototype !== Object.prototype || rightPrototype !== Object.prototype) return false;
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  return leftKeys.length === rightKeys.length && leftKeys.every((key) => Object.hasOwn(right, key) && sameValue(left[key], right[key]));
+}
+
+function sameStackCharacteristics(existing, incoming) {
+  const keys = new Set([...Object.keys(existing), ...Object.keys(incoming)]);
+  for (const key of keys) {
+    if (EFFECT_APPLICATION_FIELDS.has(key)) continue;
+    if (!sameValue(existing[key], incoming[key])) return false;
+  }
+  return true;
+}
+
 /** Shared lifecycle for temporary effects applied to units. */
 export class EffectSystem {
   static reduceControlDurations(unit, turns, onRemoved = null) {
@@ -75,9 +99,13 @@ export class EffectSystem {
       unit.waypoints = [];
       unit.dashingTo = null;
     }
-    const existing = unit.effects.find((effect) => effect.id === adjustedData.id);
+    const existing = unit.effects.find((effect) =>
+      effect.id === adjustedData.id && sameStackCharacteristics(effect, adjustedData),
+    );
+    let appliedEffect;
     if (existing && adjustedData.refreshOnly) {
       Object.assign(existing, adjustedData, { stacks: existing.stacks || 1 });
+      appliedEffect = existing;
     } else if (existing && (
       adjustedData.stacking === 'add' ||
       adjustedData.statModifiers || adjustedData.type === 'move-speed'
@@ -85,10 +113,21 @@ export class EffectSystem {
       const stacks = (Number(existing.stacks) || 1) + (Number(adjustedData.stacks) || 1);
       const maxStacks = Number(adjustedData.maxStacks || existing.maxStacks);
       Object.assign(existing, adjustedData, { stacks: Number.isFinite(maxStacks) ? Math.min(maxStacks, stacks) : stacks });
-    } else if (existing) Object.assign(existing, adjustedData);
-    else unit.effects.push(new Effect(adjustedData));
+      appliedEffect = existing;
+    } else if (existing) {
+      Object.assign(existing, adjustedData);
+      appliedEffect = existing;
+    } else {
+      appliedEffect = new Effect(adjustedData);
+      unit.effects.push(appliedEffect);
+    }
     unit.game?.history?.effectApplied(unit, adjustedData);
-    return unit.effects.find((effect) => effect.id === adjustedData.id);
+    if (
+      appliedEffect?.sourceUnit &&
+      appliedEffect.sourceUnit.team !== unit.team &&
+      isNegativeEffect(appliedEffect)
+    ) unit.game?.notifyHeroHooks?.('onHostileEffectApplied', unit, appliedEffect, appliedEffect.sourceUnit);
+    return appliedEffect;
   }
 
   static tickTurns(unit) {

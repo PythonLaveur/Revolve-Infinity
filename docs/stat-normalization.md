@@ -22,7 +22,7 @@ The selected role baselines are design estimates for this roster, not claims tha
 | Hugo | 280 | 0% | 10% | 4% | 0% | 319 |
 | Kaguya | 145 | 0% | 0% | 6% | 7% | 163 |
 | Medic | 130 | 0% | 0% | 5% | 2% | 140 |
-| David Lisnard | 215 | 0% | 0% | 4% | 0% | 224 |
+| David Lisnard | 284 | 0% | 0% | 0% | 0% | **284** |
 | Ninja (each) | 15.6 | 20% | 0% | 0% | 1% | 19 |
 | Ranger | 115 | 15% | 0% | 3% | 2% | 138 |
 | Rayka | 190 | 5% | 0% | 2% | 4% | 211 |
@@ -35,6 +35,8 @@ The selected role baselines are design estimates for this roster, not claims tha
 | Warden | 235 | 0% | 8% | 6% | 2% | 272 |
 
 Resistance profiles are role-based. The average remains 50 / 50; fragile skirmishers sit lower, while tanks and specialists trade one resistance type against the other. Resistance bonuses compensate for percent penetration; specialist bonuses compensate for opponents choosing whichever damage type is more effective. The bonuses are balance allowances folded into HP, not extra runtime effects.
+
+David Lisnard uses Valkyrie level 9 as a direct reference: `1,579 / 5 × 0.90 = 284.2` effective HP. With his 45 / 45 resistance profile, this is stored as 196 raw HP. His 44 damage per attack and 15 AC cost preserve approximately Valkyrie's converted 146.7 DPS under the basic-attack cost formula.
 
 ## Attack attributes and force
 
@@ -64,7 +66,7 @@ Minion and jungle-monster basic attacks use that ratio directly as their primary
 | Duelist | 34 | ATK 21 | 16 |
 | Hugo | 30 | ATK 20 | 15 |
 | Medic | 30 | ATK 10 | 30 |
-| David Lisnard | 35 | ATK 25 | 14 |
+| David Lisnard | 44 | ATK 29 | 15 |
 | Ninja | 32 | APT 29 | 11 |
 | Ranger | 14 | ATK 18 | 8 |
 | Rayka | 18 over 2 storm turns | APT 29 | 6 |

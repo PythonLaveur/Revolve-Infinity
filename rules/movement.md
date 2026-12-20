@@ -32,6 +32,8 @@ La résolution est appliquée séquentiellement par unité, et non en lançant t
 
 Un ordre manuel calcule une trajectoire en contournant les obstacles fixes, sans contourner les troupes mobiles. En se déplaçant, l'unité pousse les unités sur sa trajectoire. Les obstacles peuvent bloquer le trajet et réduire le déplacement réalisé.
 
+Un déplacement de compétence peut demander une phase temporaire sans collision entre troupes mobiles. Pendant cette phase, l'unité traverse les autres troupes sans les pousser et sans être bloquée ni déplacée par elles. Le terrain et les structures fixes restent contraignants. À l'arrêt, le jeu réactive les collisions et lance le solveur de poussée de déploiement avec l'unité comme point d'entrée, afin de résoudre les chevauchements selon les masses et les obstacles; un échec est ajouté aux diagnostics du match.
+
 Un déploiement peut chevaucher une unité mobile, contrairement à un bord, un obstacle fixe ou une zone d'interdiction de tour. Le solveur calcule les déplacements des deux unités selon leurs masses et propage la correction uniquement par contacts réels. Les obstacles bornent les directions réalisables. Le déploiement manuel est annulé si la chaîne n'a pas de solution dans son budget de 3 secondes. Les invocations ont un budget de 1 seconde puis une recherche de position de repli qui ne pousse pas d'autres unités; elles ne sont pas annulées par une invocation impossible.
 
 ## Données de référence

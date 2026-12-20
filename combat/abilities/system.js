@@ -52,7 +52,7 @@ export function cast(game, card, caster, x, y, target = null) {
             : isAlly || isEnemy;
       const targetAllowed = game.board.troops.includes(target)
         ? !target.burrowed
-        : (isArenaStructure || isNeutralDragon) && hasDirectAbilityDamage(data) && data.targetTeam !== 'ally';
+        : (isArenaStructure || isNeutralDragon) && (hasDirectAbilityDamage(data) || data.targetArenaStructures) && data.targetTeam !== 'ally';
       const valid =
         target &&
         !target.isUntargetable &&
@@ -129,11 +129,15 @@ export function cast(game, card, caster, x, y, target = null) {
       game.message = 'Troop was defeated by its bleed before casting';
       return false;
     }
-    const customCast = game.applyHeroHook(caster, 'castAbility', data, { x, y, target, teleportDestination, dashPath, summonPlacement });
+    caster.combatActionSequence = (caster.combatActionSequence || 0) + 1;
+    const actionData = { ...data, actionInstanceId: `${data.id}:${caster.combatActionSequence}` };
+    const customCast = game.applyHeroHook(caster, 'castAbility', actionData, {
+      x, y, target, card, actionId: actionData.actionInstanceId, teleportDestination, dashPath, summonPlacement,
+    });
     if (customCast?.handled) {
       // Hero module handled this ability's unique targeting behavior.
     } else if (targeting === 'self') {
-      game.applyAbilityToTarget(data, caster, caster);
+      game.applyAbilityToTarget(actionData, caster, caster);
     } else if (targeting === 'area' && data.delayedStrike) {
       game.board.strikes.push({
         abilityId: data.id,
@@ -170,7 +174,7 @@ export function cast(game, card, caster, x, y, target = null) {
           const first = caster.waypoints[0];
           caster.facing = Math.atan2(first.y - caster.y, first.x - caster.x);
         }
-      } else game.applyAbilityToTarget(data, caster, target, teleportDestination);
+      } else game.applyAbilityToTarget(actionData, caster, target, teleportDestination);
     } else if (targeting === 'area' && data.projectile) {
       game.board.projectiles.push({
         abilityId: data.id,
@@ -191,11 +195,11 @@ export function cast(game, card, caster, x, y, target = null) {
         remainingTurns: data.duration,
       });
     } else if (targeting === 'area') {
-      game.applyAbilityArea(data, caster, x, y);
+      game.applyAbilityArea(actionData, caster, x, y);
     } else if (targeting === 'direction') {
-      game.applyDirectionalAbility(data, caster, directionalTargets, x, y);
+      game.applyDirectionalAbility(actionData, caster, directionalTargets, x, y);
     }
-    player.abilityHand.play(card);
+    if (!customCast?.keepCard) player.abilityHand.play(card);
     game.board.removeDefeated();
     game.resolveStructureOutcomes();
     game.addEvent(`${game.teamName(caster.team)} ${card.name} cast.`, caster.team);
@@ -244,6 +248,12 @@ export function applyAbilityArea(game, data, caster, x, y) {
 
 export function applyAbilityToTarget(game, data, caster, target, teleportDestination = null, damageFlags = {}) {
     if (game.applyHeroHook(caster, 'activateAbility', data, target, teleportDestination)) return;
+    const addEffect = (effect) => target.addEffect({
+      ...effect,
+      sourceUnit: caster,
+      sourceActionId: data.actionInstanceId || data.id,
+      sourceActionType: data.id,
+    });
     if (data.domeHealth || data.domeHealthScaling) {
       caster.addEffect({
         id: `${data.id}-dome`,
@@ -264,6 +274,9 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
           type: data.groupEffect,
           stunDuration: data.stunDuration,
           remainingTurns: data.duration,
+          sourceUnit: caster,
+          sourceActionId: data.actionInstanceId || data.id,
+          sourceActionType: data.id,
         });
       }
       return;
@@ -293,7 +306,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
     if (healing > 0) game.applyHealing(target, healing, caster);
     if (data.acGenerationMultiplier) {
       const multiplier = 1 + (data.acGenerationMultiplier - 1) * buffMultiplier;
-      target.addEffect({
+      addEffect({
         id: `${data.id}-ac-generation`,
         type: 'ac-generation',
         multiplier,
@@ -301,7 +314,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
       });
     }
     if (data.rangeMultiplier) {
-      const rangeEffect = target.addEffect({
+      const rangeEffect = addEffect({
         id: `${data.id}-range`,
         type: 'attack-range',
         multiplier: data.rangeMultiplier,
@@ -315,7 +328,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
       ) target.focus = null;
     }
     if (data.defenseArmor || data.defenseMagicResist) {
-      target.addEffect({
+      addEffect({
         id: `${data.id}-defense`,
         type: 'defense',
         armor: (data.defenseArmor || 0) * buffMultiplier,
@@ -326,7 +339,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
     const shieldAmount =
       (data.shieldAmount || scaleDamage(caster.effectiveScalingStats, data.shieldScaling || {})) * buffMultiplier;
     if (shieldAmount > 0) {
-      target.addEffect({
+      addEffect({
         id: `${data.id}-shield`,
         type: data.momentumShield ? 'momentum-shield' : 'shield',
         sourceUnit: data.momentumShield ? caster : null,
@@ -339,7 +352,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
       });
     }
     if (data.damageTakenToShield) {
-      target.addEffect({
+      addEffect({
         id: `${data.id}-damage-to-shield`,
         type: 'damage-to-shield',
         multiplier: data.damageTakenToShield * buffMultiplier,
@@ -348,7 +361,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
       });
     }
     if (data.reflectMultiplier) {
-      target.addEffect({
+      addEffect({
         id: `${data.id}-reflection`,
         type: 'damage-reflect',
         multiplier: data.reflectMultiplier * buffMultiplier,
@@ -357,7 +370,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
       });
     }
     if (data.silence && target.stats) {
-      target.addEffect({
+      addEffect({
         id: `${data.id}-silence`,
         type: 'silence',
         remainingTurns: data.duration,
@@ -426,6 +439,8 @@ export function damageWithAbility(game, data, caster, target, damageFlags = {}) 
     const dealt = game.applyDamage(target, mitigatedDamage, caster, {
       ranged: ['area', 'direction', 'unit'].includes(data.targeting),
       damageType: type,
+      actionId: data.actionInstanceId || data.id,
+      sourceActionType: data.id,
       ...damageFlags,
       mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, applyResistance(raw, resistance, type, armorPen, percentPen) / raw)) : 1,
     });

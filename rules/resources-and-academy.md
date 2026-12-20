@@ -12,6 +12,8 @@ Les cartes de héros et de compétences ont deux decks indépendants. La main de
 
 Une action de défausse peut sélectionner jusqu'à trois compétences et coûte 100 AP ou 100 Ink si au moins une carte éligible est remplacée. Les cartes de héros ne peuvent pas être défaussées par cette action. Un achat de carte indisponible pour cause de ressource insuffisante ne change ni la main ni la pioche.
 
+Une action temporaire de compétence peut être ajoutée directement à la main. Elle est affichée en violet, ne compte pas dans les 9 cartes ordinaires, n'appartient pas au deck et ne peut pas être défaussée. La jouer ou la laisser expirer la retire sans piocher ni recycler de carte. L'interface distingue les cartes jouables, la carte actuellement sélectionnée et les compétences marquées pour défausse.
+
 ## Hunting Strategy et XP
 
 Hunting Strategy va de 0 à 2 par incréments de 0,5, commence à 1 et coûte 25 AP par incrément parcouru. Une demande est arrondie au pas permis puis bornée. Si les AP manquent, la stratégie ne change pas. À 0, les unités contrôlées perdent leur focus neutre et ignorent les camps et le dragon comme cibles. À 1, elles ne reçoivent pas de priorité spéciale. À 2, si une unité n'a pas déjà un focus neutre, le monstre neutre visible le plus proche ajusté par aggro peut remplacer son focus courant, même s'il s'agit d'une autre unité ennemie.
