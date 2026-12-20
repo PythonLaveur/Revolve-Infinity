@@ -4,7 +4,6 @@ Each hero folder contains its balance sheet, individual ability sheets, and a pl
 
 ## Heroes
 
-- [Alchemist](alchemist/gameplay.md)
 - [Artificer](artificer/gameplay.md)
 - [Burrower](burrower/gameplay.md)
 - [David Lisnard](david_lisnard/gameplay.md)
@@ -18,6 +17,7 @@ Each hero folder contains its balance sheet, individual ability sheets, and a pl
 - [Reby](reby/gameplay.md)
 - [Rookie](rookie/gameplay.md)
 - [Scout](scout/gameplay.md)
+- [Susan](susan/gameplay.md)
 - [Sentinel](sentinel/gameplay.md)
 - [Spark](spark/gameplay.md)
 - [Vanguard](vanguard/gameplay.md)

@@ -15,7 +15,6 @@ The selected role baselines are design estimates for this roster, not claims tha
 
 | Hero | Baseline effective HP | Fragile DPS | Tank | Resistance | Specialist | Final effective HP (approx.) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Alchemist | 135 | 5% | 0% | 3% | 7% | 155 |
 | Artificer | 180 | 0% | 3% | 5% | 0% | 195 |
 | Burrower | 150 | 10% | 0% | 6% | 12% | 192 |
 | Duelist | 170 | 15% | 0% | 3% | 2% | 204 |
@@ -60,7 +59,6 @@ Minion and jungle-monster basic attacks use that ratio directly as their primary
 
 | Hero | Raw damage per attack used | DPS stat | AC cost |
 | --- | ---: | ---: | ---: |
-| Alchemist | 13 | ATK 16 | 8 |
 | Artificer | 14 | ATK 18 | 8 |
 | Burrower | 31 | ATK 24 | 13 |
 | Duelist | 34 | ATK 21 | 16 |
