@@ -1,9 +1,10 @@
-import ability0 from './sentinel_guard.js';
-import ability1 from './sentinel_surge.js';
-import ability2 from './sentinel_strike.js';
+import sentinel_guard from './sentinel_guard.js';
+import sentinel_surge from './sentinel_surge.js';
+import sentinel_strike from './sentinel_strike.js';
+
 export const ABILITY_BEHAVIORS = {
-  "sentinel_guard": ability0,
-  "sentinel_surge": ability1,
-  "sentinel_strike": ability2,
+  'sentinel_guard': sentinel_guard,
+  'sentinel_surge': sentinel_surge,
+  'sentinel_strike': sentinel_strike,
 };
 export default ABILITY_BEHAVIORS;

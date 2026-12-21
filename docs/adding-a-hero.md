@@ -45,7 +45,7 @@ Keep numeric data separate from behavior:
 - `stats/troops.js` adds the hero's stats to the troop catalog.
 - `stats/abilities.js` includes its ability exports through the hero index.
 - `heroes/<hero_id>/main.js` composes the hero behavior and exports the factory and id expected by `heroes/registry.js`.
-- `heroes/<hero_id>/passive.js` owns passive hooks; each file in `heroes/<hero_id>/abilities/` owns its ability-specific behavior.
+- `heroes/<hero_id>/passive.js` contains passive hooks only. Create one `heroes/<hero_id>/abilities/<ability_id>.js` module for each of the hero's three abilities, then export all three by ability ID from `abilities/index.js`. Custom ability hooks live in their own module. A generic ability module exports its ID and uses the common data-driven resolver; it must not forward dummy hooks to `passive.js` or duplicate generic effects. Do not put ability-ID dispatch branches in `passive.js`; the shared dispatcher locates the ability module from the originating ability ID, even when another hero casts it.
 
 Use the common damage, healing, effects, targeting, movement and history systems. Add a reusable generic option or hook before introducing a shared-code special case. Keep a genuinely unique mechanic in the owning hero module.
 

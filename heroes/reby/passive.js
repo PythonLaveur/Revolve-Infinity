@@ -2,7 +2,7 @@ import { HERO_STATS } from '../../stats/heroes/reby/index.js';
 export { HERO_STATS };
 import { Troop } from '../../combat/units/troop.js';
 import { collisionRadiusOf } from '../../combat/units/stats.js';
-import { applyResistance, scaleDamage } from '../../combat/units/damage.js';
+import { applyResistance } from '../../combat/units/damage.js';
 
 export const heroId = 'reby';
 
@@ -208,95 +208,7 @@ export function planDroneMovement(game, drone) {
   
 }
 
-export function summonBuilding(game, team, x, y, role, caster, ability, validatedPlacement = null) {
-    const template = caster.stats.foundryBuildings[role];
-    const stats = {
-      ...template,
-      hp: scaleDamage(caster.effectiveScalingStats, ability.buildingHealthScaling || {}),
-      buildingLifetimeTurns: ability.buildingLifetimeTurns,
-      spawnRole: role,
-      spawnIntervalTurns: ability.spawnIntervalTurns || 4,
-      spawnedHp: scaleDamage(caster.effectiveScalingStats, ability.spawnedHpScaling || {}),
-      spawnedAtk: scaleDamage(caster.effectiveScalingStats, ability.spawnedAtkScaling || {}),
-      spawnedUnitStats: caster.stats.foundryUnits,
-    };
-    const position = validatedPlacement || game.findPlacementPosition(team, x, y, stats);
-    if (!position) return null;
-    const building = new Troop(stats, team, position.x, position.y);
-    building.summonedBy = caster;
-    building.stunned = false;
-    building.isSummon = true;
-    building.spawnTurns = ability.spawnIntervalTurns || 4;
-    game.addTroop(building);
-    return building;
-  
-}
-export function placeSummonedBuilding(game, caster, ability, x, y, validatedPlacement = null) {
-  return summonBuilding(game, caster.team, x, y, ability.summonBuilding, caster, ability, validatedPlacement);
-}
-export function spawnFoundryTroop(game, building) {
-    const ranged = building.stats.spawnRole === 'ranged';
-    const template = building.stats.spawnedUnitStats[ranged ? 'ranged' : 'melee'];
-    const stats = {
-      ...template,
-      hp: building.stats.spawnedHp,
-      atk: building.stats.spawnedAtk,
-      color: building.team === 0 ? '#55e1dd' : '#ff6978',
-    };
-    const enemy = building.selectTarget(game.targetsFor(building), {
-      maxRange: building.sightRange,
-      allowOutOfRangeFallback: true,
-    });
-    const angleToEnemy = enemy
-      ? Math.atan2(enemy.y - building.y, enemy.x - building.x)
-      : building.team === 0
-        ? 0
-        : Math.PI;
-    let position = null;
-    for (const distance of [48, 68, 88]) {
-      for (const lateral of [0, -26, 26, -52, 52]) {
-        const angle = angleToEnemy;
-        const candidate = {
-          x: building.x + Math.cos(angle) * distance - Math.sin(angle) * lateral,
-          y: building.y + Math.sin(angle) * distance + Math.cos(angle) * lateral,
-        };
-        const collisionRadius = game.collisionRadiusForStats(stats);
-        if (
-          candidate.x < collisionRadius ||
-          candidate.x > game.board.width - collisionRadius ||
-          candidate.y < collisionRadius ||
-          candidate.y > game.board.height - collisionRadius
-        )
-          continue;
-        if (
-          game.isBlockedByTerrain(candidate.x, candidate.y, collisionRadius, 'ground')
-        )
-          continue;
-        position = candidate;
-        break;
-      }
-      if (position) break;
-    }
-    if (!position) return false;
-    const troop = new Troop(stats, building.team, position.x, position.y);
-    troop.summonedBy = building.summonedBy;
-    troop.stunned = false;
-    troop.facing = angleToEnemy;
-    game.addTroop(troop);
-    return true;
-  
-}
-
 export function onBuildingTurn(game, building) {
-  if (building.stats.spawnRole) {
-    building.spawnTurns -= 1;
-    if (building.spawnTurns <= 0) {
-      building.spawnTurns = spawnFoundryTroop(game, building)
-        ? building.stats.spawnIntervalTurns
-        : 1;
-    }
-    return true;
-  }
   if (building.stats.id !== heroId) return false;
   building.spawnTurns -= 1;
   if (building.spawnTurns <= 0) {
@@ -313,8 +225,6 @@ export function onBuildingTurn(game, building) {
   }
   return true;
 }
-
-export function spawnBuildingUnit(game, building) { return spawnFoundryTroop(game, building); }
 export function planTurnMovement(game, unit, deadline) {
   if (!unit.isDrone) return null;
   const movement = planDroneMovement(game, unit, deadline);
@@ -342,7 +252,6 @@ export default function createHeroBehavior() {
   return {
     heroId,
     onBuildingTurn,
-    spawnBuildingUnit,
     planTurnMovement,
     onFrameUpdate,
   };

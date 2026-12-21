@@ -128,7 +128,7 @@ export class Renderer {
     }
     for (const structure of [...game.board.turrets, ...game.board.towers]) {
       if (structure.hp <= 0) continue;
-      const inhibitionRange = structure.radius + structure.range * structure.inhibitionRangeMultiplier;
+      const inhibitionRange = structure.radius + structure.attackRange * structure.inhibitionRangeMultiplier;
       const emphasizedEnemyTurret = selectedMode === 'deploy' && selectedCard?.kind === 'troop' &&
         game.board.turrets.includes(structure) && structure.team !== game.turns.currentTeam;
       c.fillStyle = emphasizedEnemyTurret
@@ -698,13 +698,17 @@ export class Renderer {
     const c = this.ctx;
     c.save();
     const airborne = t.effects.some((effect) => effect.type === 'airborne');
-    c.translate(t.x, t.y - (airborne ? 25 * t.size : 0));
+    const jumping = Boolean(t.isSusanBondJumping);
+    c.translate(t.x, t.y - (airborne || jumping ? 25 * t.size : 0));
     const arenaScale = arenaTransformScale(this.canvas.width, this.canvas.height);
     c.scale(1 / arenaScale.x, 1 / arenaScale.y);
     c.scale(t.size, t.size);
     const color = t.team === 0 ? '#55e1dd' : '#ff6978';
     const spin = this.game?.board.attackAnimations.find((animation) =>
       animation.attacker === t && animation.style === 'spin',
+    );
+    const weaponSwing = this.game?.board.attackAnimations.find((animation) =>
+      animation.attacker === t && animation.style === 'weapon-swing',
     );
     if (t.momentumMagnitude > 0.001 && t.momentumMaximum > 0) {
       const progress = Math.min(1, t.momentumMagnitude / t.momentumMaximum);
@@ -738,6 +742,11 @@ export class Renderer {
       c.moveTo(15, -7);
       c.quadraticCurveTo(23, -17, 26, -9);
       c.stroke();
+    } else if (jumping) {
+      c.fillStyle = '#07111b88';
+      c.beginPath();
+      c.ellipse(0, 25 / t.size, 18, 7, 0, 0, Math.PI * 2);
+      c.fill();
     }
     c.save();
     if (spin) {
@@ -778,13 +787,41 @@ export class Renderer {
       c.textBaseline = 'middle';
       c.fillText(t.stats.icon || t.stats.name?.[0] || '?', 0, 0);
     }
-    const weapon = WEAPON_IMAGES[t.stats.weaponSprite];
+    const weaponId = weaponSwing?.weaponSprite || t.weaponSprite || t.stats.weaponSprite;
+    const weapon = WEAPON_IMAGES[weaponId];
     if (weapon?.complete && weapon.naturalWidth > 0) {
       c.save();
-      c.rotate(t.facing || 0);
-      c.drawImage(weapon, RADIUS_PER_SIZE * 0.45, -RADIUS_PER_SIZE * 0.64,
-        RADIUS_PER_SIZE * 2.75, RADIUS_PER_SIZE * 1.38);
+      const weaponVisual = t.stats.weaponVisuals?.[weaponId];
+      const weaponTarget = weaponSwing?.target || t.focus;
+      const weaponFacing = weaponTarget && weaponTarget.hp > 0
+        ? Math.atan2(weaponTarget.y - t.y, weaponTarget.x - t.x)
+        : (t.facing || 0);
+      c.rotate(weaponFacing + (weaponVisual?.angleOffset || 0));
+      if (weaponSwing) {
+        const progress = Math.max(0, Math.min(1, weaponSwing.elapsed / weaponSwing.duration));
+        c.rotate(-1.05 + Math.sin(progress * Math.PI) * 2.25);
+      }
+      c.drawImage(weapon,
+        RADIUS_PER_SIZE * (weaponVisual?.x ?? 0.45),
+        RADIUS_PER_SIZE * (weaponVisual?.y ?? -0.64),
+        RADIUS_PER_SIZE * (weaponVisual?.width ?? 2.75),
+        RADIUS_PER_SIZE * (weaponVisual?.height ?? 1.38));
       c.restore();
+    }
+    if (t.stats.id === 'susan' && t.effects.some((effect) => effect.type === 'susan-gene-awaken')) {
+      const origami = WEAPON_IMAGES.susanOrigami;
+      if (origami?.complete && origami.naturalWidth > 0) {
+        const awaken = t.effects.find((effect) => effect.type === 'susan-gene-awaken');
+        const count = awaken.origamiCount;
+        const orbit = Date.now() / (t.stats.origamiOrbitPeriodSeconds * 1000) * Math.PI * 2;
+        for (let index = 0; index < count; index++) {
+          const angle = orbit + index * Math.PI * 2 / count;
+          const x = Math.cos(angle) * t.stats.origamiOrbitDistance / t.size;
+          const y = Math.sin(angle) * t.stats.origamiOrbitDistance * t.stats.origamiOrbitVerticalRatio / t.size;
+          const visualSize = t.stats.origamiVisualSize / t.size;
+          c.drawImage(origami, x - visualSize / 2, y - visualSize / 2, visualSize, visualSize);
+        }
+      }
     }
     c.restore();
     if (!t.stats.isBuilding) {
@@ -1070,6 +1107,29 @@ export class Renderer {
       const progress = Math.max(0, Math.min(1, animation.elapsed / animation.duration));
       const attacker = animation.attacker;
       const target = animation.target;
+      if (animation.kind === 'origami-projectile') {
+        const dx = target.x - animation.from.x;
+        const dy = target.y - animation.from.y;
+        const length = Math.hypot(dx, dy) || 1;
+        const x = animation.from.x + dx * progress;
+        const y = animation.from.y + dy * progress - Math.sin(Math.PI * progress) * 20;
+        const origami = WEAPON_IMAGES.susanOrigami;
+        c.save();
+        c.translate(x, y);
+        c.rotate(Math.atan2(dy, dx) + Math.sin(progress * Math.PI * 2) * 0.25);
+        c.globalAlpha = 1 - progress * 0.15;
+        c.shadowColor = '#f1d9ff';
+        c.shadowBlur = 10;
+        if (origami?.complete && origami.naturalWidth > 0)
+          c.drawImage(origami, -10, -10, 20, 20);
+        else {
+          c.fillStyle = '#f5e4ff';
+          c.beginPath();
+          c.moveTo(0, -9); c.lineTo(8, 0); c.lineTo(0, 9); c.lineTo(-8, 0); c.closePath(); c.fill();
+        }
+        c.restore();
+        continue;
+      }
       if (animation.kind === 'projectile') {
         const start = animation.from;
         const dx = target.x - start.x;
@@ -1129,11 +1189,11 @@ export class Renderer {
             -Math.PI * 0.45 + progress * Math.PI * 1.8);
           c.stroke();
         }
-      } else if (animation.style === 'swing' || animation.style === 'hook') {
-        c.lineWidth = animation.style === 'swing' ? 5 : 7;
-        const radius = animation.style === 'swing' ? 27 : 20;
-        const startAngle = animation.style === 'swing' ? -1.65 : 1.45;
-        const sweep = (animation.style === 'swing' ? 2.5 : -2.15) * progress;
+      } else if (animation.style === 'swing' || animation.style === 'hook' || animation.style === 'weapon-swing') {
+        c.lineWidth = animation.style === 'swing' ? 5 : animation.style === 'weapon-swing' ? 6 : 7;
+        const radius = animation.style === 'swing' ? 27 : animation.style === 'weapon-swing' ? 34 : 20;
+        const startAngle = animation.style === 'swing' ? -1.65 : animation.style === 'weapon-swing' ? -1.25 : 1.45;
+        const sweep = (animation.style === 'swing' ? 2.5 : animation.style === 'weapon-swing' ? 2.6 : -2.15) * progress;
         c.beginPath();
         c.arc(9, 0, radius, startAngle, startAngle + sweep, sweep < 0);
         c.stroke();

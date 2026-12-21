@@ -28,6 +28,7 @@ The selected role baselines are design estimates for this roster, not claims tha
 | Reby | 200 | 0% | 0% | 0% | 0% | 200 |
 | Rookie | 100 | 20% | 0% | 0% | 0% | **120** |
 | Scout | 90 | 15% | 0% | 3% | 2% | 108 |
+| Susan | 292 | 0% | 0% | 0% | 0% | **292** |
 | Sentinel | 250 | 0% | 8% | 7% | 8% | 308 |
 | Spark | 145 | 8% | 0% | 3% | 0% | 161 |
 | Vanguard | 310 | 0% | 10% | 8% | 12% | 403 |
@@ -36,6 +37,8 @@ The selected role baselines are design estimates for this roster, not claims tha
 Resistance profiles are role-based. The average remains 50 / 50; fragile skirmishers sit lower, while tanks and specialists trade one resistance type against the other. Resistance bonuses compensate for percent penetration; specialist bonuses compensate for opponents choosing whichever damage type is more effective. The bonuses are balance allowances folded into HP, not extra runtime effects.
 
 David Lisnard uses Valkyrie level 9 as a direct reference: `1,579 / 5 × 0.90 = 284.2` effective HP. With his 45 / 45 resistance profile, this is stored as 196 raw HP. His 44 damage per attack and 15 AC cost preserve approximately Valkyrie's converted 146.7 DPS under the basic-attack cost formula.
+
+Susan uses the level-9 Clash Royale Knight as her reference: about 1,460 HP and 139 DPS, converted to a target of 292 effective HP and 27.8 DPS. Her 172 raw HP and 70 / 70 resistances give about 292 effective HP with the game's formula, leaning into defense while keeping raw HP moderate. Force 26.5 at 115% produces about 30 damage per basic attack; at 11 AC against ATT 28 this is about 27 damage per 10 AC. Her energy-based resistance multiplier is `1% × current energy`, doubled by Éveil génique. These are explicit values in `stats/heroes/susan/stats.js`.
 
 ## Attack attributes and force
 

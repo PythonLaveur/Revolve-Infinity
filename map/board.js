@@ -1,18 +1,34 @@
 import { BASE_STATS, TURRET_STATS, STRUCTURE_LAYOUT } from '../stats/turrets.js';
-import { RADIUS_PER_SIZE } from '../combat/units/stats.js';
 import { GAME_PARAMS } from '../stats/constants/index.js';
-import { CombatUnit } from '../combat/units/combat_unit.js';
+import { Troop } from '../combat/units/troop.js';
 
-class ArenaStructure extends CombatUnit {
+class ArenaStructure extends Troop {
   constructor(stats, position, type) {
-    super();
-    Object.assign(this, stats, position);
-    this.radius = stats.size * RADIUS_PER_SIZE;
-    this.maxHp = stats.hp;
+    const combatStats = {
+      ...stats,
+      id: type === 'base' ? 'king-tower' : `${position.layer}-tower`,
+      name: type === 'base' ? 'King tower' : `${position.layer} turret`,
+      isBuilding: true,
+      size: stats.size,
+      atk: stats.damage,
+      apt: 0,
+      force: 0,
+      movement: 0,
+      sight: stats.range,
+      attackTypes: ['ground', 'air'],
+      targetNeutralMonsters: false,
+      targetBridgeUnits: false,
+      basicAttack: { damageType: 'mixed', scaling: { atk: 1 }, canCrit: false },
+    };
+    super(combatStats, position.team, position.x, position.y);
+    this.layer = position.layer;
+    this.radius = this.collisionRadius;
+    this.range = stats.range;
+    this.inhibitionRangeMultiplier = stats.inhibitionRangeMultiplier;
+    this.damage = stats.damage;
     this.targetable = true;
     this.type = type;
     this.isArenaStructure = true;
-    this.ac = stats.initialAC;
   }
 }
 
@@ -73,6 +89,10 @@ export class Board {
   addTroop(troop) {
     troop.game = this.game || null;
     this.troops.push(troop);
+  }
+  setGame(game) {
+    this.game = game;
+    for (const structure of [...this.turrets, ...this.towers]) structure.game = game;
   }
   troopsFor(team) {
     return this.troops.filter((t) => t.team === team && t.hp > 0 && !t.burrowed);

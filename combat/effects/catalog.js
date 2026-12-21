@@ -1,5 +1,5 @@
 export const EFFECT_CATEGORIES = Object.freeze({ BUFF: 'buff', DEBUFF: 'debuff', OTHER: 'other' });
-export const CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused']);
+export const CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'blind']);
 export const MOVEMENT_CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup']);
 
 export const STANDARD_EFFECTS = Object.freeze({
@@ -14,6 +14,7 @@ export const STANDARD_EFFECTS = Object.freeze({
   stun: { label: 'Stun', icon: '✹', category: 'debuff' },
   confused: { label: 'Confusion', icon: '?', category: 'debuff' },
   silence: { label: 'Silence', icon: '⊘', category: 'debuff' },
+  blind: { label: 'Blind', icon: '◉', category: 'debuff' },
   bleed: { label: 'Bleed', icon: '🩸', category: 'debuff' },
   fragile: { label: 'Fragile', icon: '◇', category: 'debuff' },
   airborne: { label: 'Airborne', icon: '↑', category: 'debuff' },
@@ -47,7 +48,7 @@ export function effectCategory(effect = {}) {
   if (effect.isNegative || effect.isDebuff || effect.isControl) return EFFECT_CATEGORIES.DEBUFF;
   const metadata = effectMetadata(effect);
   if (metadata.category !== EFFECT_CATEGORIES.OTHER) return metadata.category;
-  if (['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'bleed', 'fragile'].includes(effect.type))
+  if (['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'blind', 'bleed', 'fragile'].includes(effect.type))
     return EFFECT_CATEGORIES.DEBUFF;
   if (['move-speed', 'ac-generation', 'attack-range', 'sight-range'].includes(effect.type) && Number(effect.multiplier) < 1)
     return EFFECT_CATEGORIES.DEBUFF;

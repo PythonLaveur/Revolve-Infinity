@@ -1,5 +1,5 @@
-import ability0 from './kaguya_shield_ricochet.js';
 import ability1 from './kaguya_force_field.js';
+import ability0 from './kaguya_shield_ricochet.js';
 import ability2 from './kaguya_sky_bomb.js';
 export const ABILITY_BEHAVIORS = {
   "kaguya_shield_ricochet": ability0,

@@ -79,6 +79,7 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
           reason: landing.reason,
           timeoutMs: GAME_PARAMS.deployment.manualPushBudgetMs,
         });
+      this.applyHeroHook(troop, 'onDashComplete');
     }
     for (const fairy of this.jungleWanderers?.aliveCreatures || []) {
       const intended = positionsBeforeCollision.get(fairy);

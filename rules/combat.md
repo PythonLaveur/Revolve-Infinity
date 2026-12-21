@@ -2,13 +2,13 @@
 
 ## Attaque de base
 
-Chaque troupe déclare un style d'attaque explicite (`melee`, `ranged`, `none`), des types de cibles admissibles, un coût AC, un profil de dégâts et des coefficients de scaling. Le coût d'attaque est payé avant la résolution. Un attaquant ne frappe que si sa cible est vivante, admissible et à portée bord-à-bord. Les unités étourdies, projetées/airborne, enfouies, les drones qui utilisent leur propre déclencheur et les bâtiments ordinaires ne passent pas par l'attaque automatique générique.
+Chaque unité qui attaque automatiquement déclare un style d'attaque (`melee`, `ranged`, `none`), des types de cibles admissibles, un coût AC, un profil de dégâts et des coefficients de scaling. Cela comprend les bâtiments qui ont un profil d'attaque, y compris les tourelles et les bases. Le coût d'attaque est payé avant la résolution. Un attaquant ne frappe que si sa cible est vivante, admissible et à portée bord-à-bord. Les unités étourdies, projetées/airborne, enfouies et les drones qui utilisent leur déclencheur spécial ne passent pas par cette attaque générique.
 
 Une attaque de mêlée ne peut jamais cibler une unité aérienne, même si `attackTypes` contient `air`. Une exception doit déclarer explicitement `canTargetAir: true` dans la fiche de stats.
 
 Les attaques automatiques s'ordonnent par AC restant après le coût de l'attaque, du plus élevé au plus faible. Chaque acteur attaque au plus une fois par passe, puis une nouvelle passe est construite après les changements de PV, de focus et de disponibilité. L'ordre d'inscription des acteurs tranche les égalités. Les capacités et commandes manuelles ne sont pas ordonnées par cette file.
 
-Les tourelles et bases ont aussi de l'AC. Elles accumulent leur AC lorsqu'elles ont une cible valide, conservent au plus leur coût d'attaque en AC excédentaire, et lancent leur projectile dans la phase de fin de tour de leur équipe. Elles ne tirent pas au début du tour adverse. Leur focus est conservé tant qu'il reste valide; sinon, elles choisissent une cible visible admissible selon la distance ajustée par aggro. Les monstres de jungle partagent la file AC de l'équipe qu'ils attaquent. Le dragon garde une séquence séparée et frappe l'équipe qu'il cible à la fin du tour correspondant.
+Les unités commencent leur tour sans focus avec leur AC initiale. Avec un focus valide, elles ajoutent leur génération d'AC à tout leur reliquat; aucun plafond égal au coût d'une attaque ne s'applique. Une incapacité dure remet l'AC à la valeur initiale. En fin de tour, une unité sans focus est également réinitialisée. Avant les effets de fin de tour, la résolution alterne attaque automatique, déplacement automatique, puis nouvelle attaque tant qu'un déplacement a eu lieu. Chaque acteur peut attaquer une fois par passe; les passes ordonnent les acteurs par AC restant après une attaque. Les tourelles et bases utilisent les mêmes règles et le même résolveur d'attaque que les autres unités; leurs attaques à distance utilisent le projectile commun. Les monstres de jungle partagent la file AC de l'équipe qu'ils attaquent. Le dragon garde une séquence séparée et frappe l'équipe qu'il cible à la fin du tour correspondant.
 
 ## Dégâts, résistances, boucliers et soins
 
@@ -32,7 +32,7 @@ Les hooks de héros reçoivent uniquement les événements liés au comportement
 
 ## Effets et contrôle
 
-Les effets sont catégorisés `buff`, `debuff` ou `other`. La ténacité réduit seulement les effets négatifs; l'arrondi stochastique conserve la valeur moyenne. L'optimisme prolonge les buffs avec le même principe. Les effets contrôlent leur propre portée temporelle en tours ou en secondes.
+Les effets sont catégorisés `buff`, `debuff` ou `other`. Le système commun les applique aux unités mobiles, bâtiments invoqués et tours d'arène; les tours utilisent aussi leurs attributs effectifs pour la défense, la portée et la génération d'AC. Les champs d'effet d'une zone suivent leurs filtres d'équipe sur les tours comme sur les autres unités. La ténacité réduit seulement les effets négatifs; l'arrondi stochastique conserve la valeur moyenne. L'optimisme prolonge les buffs avec le même principe. Les effets contrôlent leur propre portée temporelle en tours ou en secondes.
 
 À identifiant identique, `refreshOnly` renouvelle l'effet sans incrémenter les stacks. Les effets additifs ou les effets avec modificateurs de stats s'empilent selon leurs règles et `maxStacks`; autrement, l'entrée existante est actualisée. Pour un attribut donné, les stacks du même groupe additionnent les écarts à 1, puis les groupes distincts multiplient leurs multiplicateurs. Les icônes, libellés et catégories génériques proviennent du catalogue commun. Le rendu affiche l'icône et la durée restante; l'inspection donne les détails.
 

@@ -16,6 +16,7 @@ import { RESOURCE_STATS } from './resources/player.js';
 import { AcademyPanel } from './academy/panel.js';
 import { AimNoise } from './core/player/aim_noise.js';
 import { UNIT_ICON_IMAGES } from './assets/heroes/icons.js';
+import { WEAPON_IMAGES } from './assets/heroes/weapons.js';
 import { effectMetadata } from './combat/effects/catalog.js';
 
 const canvas = document.getElementById('battlefield');
@@ -589,7 +590,9 @@ function showCardInfo(card) {
     ? 'Fraction of target maximum HP'
     : scaleText || (data.damage ? 'Flat damage' : 'No damage scaling');
   const targeting = data.targeting || (data.heal ? 'self' : 'area');
-  const targetText = data.summonBuilding
+  const targetText = data.choiceOptions?.length
+    ? 'Target: choose an option'
+    : data.summonBuilding
     ? 'Target: place the building anywhere on the arena'
     : targeting === 'unit'
     ? `Target: ${data.targetTeam || 'unit'} within ${data.targetRange} units`
@@ -638,7 +641,47 @@ function selectCard(card) {
     renderUI();
     return;
   }
+  const ability = card.kind === 'ability' ? game.abilities[card.abilityId] : null;
+  if (ability?.choiceOptions?.length) {
+    openAbilityChoice(card, ability);
+    return;
+  }
   renderUI();
+}
+
+function openAbilityChoice(card, ability) {
+  const el = $('abilityModal');
+  el.classList.remove('hero-card-modal', 'academy-modal');
+  el.innerHTML = `<button class="modal-close" id="closeAbilityChoice">×</button><small>CHOOSE AN OPTION</small><h3>${ability.name}</h3><p>${ability.description || ''}</p><div class="ability-choice-list"></div>`;
+  const choices = el.querySelector('.ability-choice-list');
+  for (const option of ability.choiceOptions) {
+    const button = document.createElement('button');
+    button.className = 'ability-choice-option';
+    const currentForm = activeTroop.susanForm || activeTroop.stats.startingForm;
+    if (option.value === currentForm) {
+      button.disabled = true;
+      button.classList.add('current-choice');
+    }
+    const image = WEAPON_IMAGES[option.imageKey];
+    button.innerHTML = `${image?.src ? `<img src="${image.src}" alt="">` : ''}<span>${option.label}</span>`;
+    button.addEventListener('click', () => {
+      const choiceTarget = { abilityChoice: option.value };
+      if (game.cast(card, activeTroop, activeTroop.x, activeTroop.y, choiceTarget)) {
+        el.classList.add('hidden');
+        selectedCard = null;
+        selectedMode = 'select';
+        renderUI();
+      } else toast(game.message);
+    });
+    choices.appendChild(button);
+  }
+  el.classList.remove('hidden');
+  $('closeAbilityChoice').onclick = () => {
+    el.classList.add('hidden');
+    selectedCard = null;
+    selectedMode = 'select';
+    renderUI();
+  };
 }
 
 function basicAttack(target = null) {
@@ -1468,9 +1511,17 @@ function drawExtras() {
   if (selectedMode === 'ability' && selectedCard && activeTroop) {
     const ability = game.abilities[selectedCard.abilityId];
     if (ability.targeting === 'area') {
+      const bondValidation = ability.id === 'susan_bond'
+        ? game.applyHeroHook(activeTroop, 'validateAbility', ability, null, selectedCard, aimPoint.x, aimPoint.y)
+        : null;
+      const bondLandingValid = bondValidation?.valid !== false;
       c.save();
-      c.fillStyle = '#a08cff20';
-      c.strokeStyle = '#c0afffdd';
+      c.fillStyle = ability.id === 'susan_bond'
+        ? (bondLandingValid ? '#64f0aa24' : '#ff697824')
+        : '#a08cff20';
+      c.strokeStyle = ability.id === 'susan_bond'
+        ? (bondLandingValid ? '#70f0aadd' : '#ff6978dd')
+        : '#c0afffdd';
       c.lineWidth = 2;
       c.setLineDash([8, 6]);
       c.beginPath();
@@ -1482,6 +1533,13 @@ function drawExtras() {
         c.setLineDash([6, 6]);
         c.beginPath();
         c.arc(activeTroop.x, activeTroop.y, ability.castRange + activeTroop.collisionRadius, 0, Math.PI * 2);
+        c.stroke();
+      }
+      if (ability.id === 'susan_bond') {
+        c.strokeStyle = '#d8d0ff99';
+        c.setLineDash([4, 7]);
+        c.beginPath();
+        c.arc(activeTroop.x, activeTroop.y, ability.range + activeTroop.collisionRadius, 0, Math.PI * 2);
         c.stroke();
       }
       c.restore();

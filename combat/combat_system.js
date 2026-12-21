@@ -1,68 +1,10 @@
 import { collisionRadiusOf, edgeDistanceBetween } from './units/stats.js';
 import { applyResistance, scaleDamage } from './units/damage.js';
-import { aggroAdjustedDistance } from './units/troop.js';
 
 export const CombatSystem = (Base) => class CombatSystem extends Base {
-  turretAttackRange(turret) {
-    return turret.effects
-      .filter((effect) => effect.type === 'attack-range')
-      .reduce((range, effect) => range * effect.multiplier, turret.range);
-  }
-  turretAttackTarget(turret) {
-    const range = this.turretAttackRange(turret);
-    const canTarget = (target) => this.board.troops.includes(target) &&
-      target.team !== turret.team && !target.stats?.isNeutralMonster && target.hp > 0 &&
-      !target.burrowed && !target.isUntargetable && !this.isOnBridge(target.x, target.y) &&
-      edgeDistanceBetween(turret, target) <= range;
-    if (turret.focus && !canTarget(turret.focus)) turret.focus = null;
-    if (!turret.focus) {
-      turret.focus = this.board.troops
-        .filter(canTarget)
-        .sort((a, b) => aggroAdjustedDistance(turret, a) - aggroAdjustedDistance(turret, b))[0] || null;
-    }
-    return turret.focus;
-  }
-  attackTurret(turret, target) {
-    const disabled = turret.stunned || turret.effects.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
-    if (!target || turret.hp <= 0 || disabled || turret.ac < turret.attackCost) return false;
-    this.spendAC(turret, turret.attackCost);
-    if (turret.hp <= 0) return false;
-    this.board.projectiles.push({
-      from: { x: turret.x, y: turret.y },
-      to: target,
-      source: turret,
-      damage: turret.damage,
-      damageType: 'mixed',
-      team: turret.team,
-      progress: 0,
-    });
-    return true;
-  }
-  prepareArenaStructuresForTurn(team) {
-    for (const structure of [...this.board.turrets, ...this.board.towers]) {
-      if (structure.team !== team || structure.hp <= 0) continue;
-      const target = this.turretAttackTarget(structure);
-      structure.stunned = structure.effects.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
-      if (structure.stunned) {
-        structure.ac = structure.initialAC;
-      } else if (target) {
-        structure.ac = Math.round((structure.acPerTurn ?? 15) * structure.acGenerationMultiplier) +
-          Math.min(structure.ac, structure.attackCost);
-      } else {
-        structure.ac = structure.initialAC;
-      }
-    }
-  }
-  finishArenaStructuresTurn(team) {
-    for (const structure of [...this.board.turrets, ...this.board.towers]) {
-      if (structure.team !== team || structure.hp <= 0) continue;
-      if (this.turretAttackTarget(structure)) structure.ac = Math.min(structure.ac, structure.attackCost);
-      else structure.ac = structure.initialAC;
-    }
-  }
   attack(troop, target = null) {
     if (this.winner !== null || this.phase !== 'battle') return false;
-    if ((troop.stats.isBuilding && !troop.stats.isNeutralMonster) || troop.isDrone) return false;
+    if (!troop.stats.basicAttack || troop.isDrone) return false;
     if (troop.stunned || troop.burrowed) return false;
     const enemies = this.targetsFor(troop);
     if (target?.isNeutralDragonTarget && target.dragon === this.neutralDragon && !enemies.includes(target))
@@ -114,22 +56,24 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       ? (150 + (effective.criticalDamage || 0)) / 100
       : 1;
     const raw = (scaleDamage(troop.effectiveScalingStats, profile.scaling) + targetHpBonus) * criticalMultiplier;
-    const resistance = resolvedTarget.stats
-      ? profile.damageType === 'magic'
-        ? resolvedTarget.magicResist
-        : resolvedTarget.armor
-      : profile.damageType === 'magic'
-        ? resolvedTarget.magicResist || 0
-        : resolvedTarget.armor || 0;
-    const damageMultiplier = !resolvedTarget.stats
+    const calculateDamage = (victim) => {
+      if (profile.damageType === 'mixed') {
+        return Math.round(
+          applyResistance(raw / 2, victim.armor ?? victim.stats?.armor ?? 0, 'physical', troop.flatArmorPen, troop.armorPenPercent) +
+          applyResistance(raw / 2, victim.magicResist ?? victim.stats?.magicResist ?? 0, 'magic', troop.flatMagicPen, troop.magicPenPercent),
+        );
+      }
+      const resistance = profile.damageType === 'magic'
+        ? victim.magicResist ?? victim.stats?.magicResist ?? 0
+        : victim.armor ?? victim.stats?.armor ?? 0;
+      const flatPen = profile.damageType === 'physical' ? troop.flatArmorPen : troop.flatMagicPen;
+      const percentPen = profile.damageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent;
+      return Math.round(applyResistance(raw, resistance, profile.damageType, flatPen, percentPen));
+    };
+    const damageMultiplier = !resolvedTarget.stats || resolvedTarget.isArenaStructure
       ? (troop.stats.structureDamageMultiplier ?? 1)
       : 1;
-    const armorPen = profile.damageType === 'physical' ? troop.flatArmorPen : troop.flatMagicPen;
-    const percentPen =
-      profile.damageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent;
-    const damage = Math.round(
-      applyResistance(raw, resistance, profile.damageType, armorPen, percentPen) * damageMultiplier,
-    );
+    const damage = Math.round(calculateDamage(resolvedTarget) * damageMultiplier);
     this.history.reduction(troop, resolvedTarget, raw * damageMultiplier - damage);
     const splashRadius = troop.stats.basicAttack.aoeRadius || 0;
     const splashCenter = profile.aoeCenter === 'attacker' ? troop : resolvedTarget;
@@ -145,7 +89,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       critical: isCritical,
       criticalMultiplier,
       alsoHitsAir: hitsAir,
-      mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, applyResistance(raw, resistance, profile.damageType, armorPen, percentPen) / raw)) : 1,
+      mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, calculateDamage(resolvedTarget) / raw)) : 1,
     });
     const jungleSlow = troop.effects.find((effect) => effect.type === 'jungle-basic-slow');
     if (totalDamage > 0 && jungleSlow && resolvedTarget.addEffect)
@@ -178,17 +122,9 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
             splashRadius + collisionRadiusOf(splashTarget)
         )
           continue;
-        const splashResistance =
-          profile.damageType === 'magic' ? splashTarget.magicResist : splashTarget.armor;
-        const splashDamage = Math.round(
-          applyResistance(
-            raw,
-            splashResistance,
-            profile.damageType,
-            profile.damageType === 'physical' ? troop.flatArmorPen : troop.flatMagicPen,
-            profile.damageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent,
-          ) * (splashTarget.stats ? 1 : (troop.stats.structureDamageMultiplier ?? 1)),
-        );
+        const splashDamage = Math.round(calculateDamage(splashTarget) * (
+          !splashTarget.stats || splashTarget.isArenaStructure ? (troop.stats.structureDamageMultiplier ?? 1) : 1
+        ));
         this.history.reduction(troop, splashTarget, raw - splashDamage);
         hitTargets.push(splashTarget);
         this.applyDamage(splashTarget, splashDamage, troop, {
@@ -199,7 +135,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
           critical: isCritical,
           criticalMultiplier,
           alsoHitsAir: hitsAir,
-          mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, applyResistance(raw, splashResistance, profile.damageType, profile.damageType === 'physical' ? troop.flatArmorPen : troop.flatMagicPen, profile.damageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent) / raw)) : 1,
+          mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, calculateDamage(splashTarget) / raw)) : 1,
         });
       }
     }
@@ -215,6 +151,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
   startBasicAttackAnimation(attacker, target, profile, healing = false) {
     const ranged = attacker.stats.attackStyle === 'ranged';
     const distance = Math.hypot(target.x - attacker.x, target.y - attacker.y);
+    attacker.facing = Math.atan2(target.y - attacker.y, target.x - attacker.x);
     const styles = ['swing', 'punch', 'hook', 'shove', 'stab'];
     const style = ranged ? null : profile.animation || styles[this.meleeAttackAnimationIndex++ % styles.length];
     this.board.attackAnimations.push({

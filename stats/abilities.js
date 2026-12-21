@@ -15,5 +15,6 @@ import sentinelStats from './heroes/sentinel/index.js';
 import scoutStats from './heroes/scout/index.js';
 import davidLisnardStats from './heroes/david_lisnard/index.js';
 import artificerStats from './heroes/artificer/index.js';
+import susanStats from './heroes/susan/index.js';
 
-export const ABILITIES = [...rookieStats.ABILITIES, ...raykaStats.ABILITIES, ...rebyStats.ABILITIES, ...hugoStats.ABILITIES, ...ninjaStats.ABILITIES, ...kaguyaStats.ABILITIES, ...burrowerStats.ABILITIES, ...vanguardStats.ABILITIES, ...rangerStats.ABILITIES, ...wardenStats.ABILITIES, ...sparkStats.ABILITIES, ...medicStats.ABILITIES, ...duelistStats.ABILITIES, ...sentinelStats.ABILITIES, ...scoutStats.ABILITIES, ...davidLisnardStats.ABILITIES, ...artificerStats.ABILITIES].map((ability) => ({ ...ability, targeting: ability.targeting || (ability.heal ? 'self' : 'area') }));
+export const ABILITIES = [...rookieStats.ABILITIES, ...raykaStats.ABILITIES, ...rebyStats.ABILITIES, ...hugoStats.ABILITIES, ...ninjaStats.ABILITIES, ...kaguyaStats.ABILITIES, ...burrowerStats.ABILITIES, ...vanguardStats.ABILITIES, ...rangerStats.ABILITIES, ...wardenStats.ABILITIES, ...sparkStats.ABILITIES, ...medicStats.ABILITIES, ...duelistStats.ABILITIES, ...sentinelStats.ABILITIES, ...scoutStats.ABILITIES, ...davidLisnardStats.ABILITIES, ...artificerStats.ABILITIES, ...susanStats.ABILITIES].map((ability) => ({ ...ability, targeting: ability.targeting || (ability.heal ? 'self' : 'area') }));

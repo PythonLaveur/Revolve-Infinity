@@ -145,6 +145,8 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
     if (target?.stats?.isNeutralMonster && target.camp)
       amount *= 1 - target.camp.distanceEntityDamageReduction(target);
     const incomingAmount = Math.max(0, amount || 0);
+    if (incomingAmount > 0 && source && source.team !== target?.team)
+      this.notifyHeroHooks('onAttacked', target, source, incomingAmount, flags);
     if (!flags.skipDamageMitigationHooks && ranged) {
       for (const hero of damageResult.modifiers)
         this.applyHeroHook(hero, 'onDamageMitigated', amount, source);

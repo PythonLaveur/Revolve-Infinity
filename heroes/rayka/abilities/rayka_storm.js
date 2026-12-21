@@ -1,6 +1,40 @@
-import { createRaykaThunderstorm } from '../passive.js';
-
 export const abilityId = 'rayka_storm';
+
+export function createRaykaThunderstorm(game, rayka, x, y, overrides = {}) {
+  const empowerment = rayka.effects.find(
+    (effect) => effect.type === 'rayka-storm-empower' && effect.remainingTurns > 0,
+  );
+  const multiplier = overrides.damageMultiplier ?? empowerment?.stormMultiplier ?? 1;
+  const radius = overrides.radius ?? rayka.stats.basicAttack.thunderstormRadius * multiplier;
+  const duration = overrides.duration ?? (empowerment ? 4 : rayka.stats.basicAttack.thunderstormDuration);
+  const zone = {
+    id: `rayka-storm-${game.squadCounter++}`,
+    abilityId,
+    caster: rayka,
+    team: rayka.team,
+    x,
+    y,
+    radius,
+    remainingTurns: duration,
+    damagePerTurnScaling: rayka.stats.basicAttack.scaling,
+    damageMultiplier: multiplier,
+    affectsStructures: true,
+    structureDamageMultiplier: 0.5,
+    chainOnStructures: overrides.chainOnBuildings ?? true,
+    chainedStructures: new Set(),
+    visualizeDamage: false,
+    visual: {
+      fill: 'rgba(41, 153, 223, 0.17)',
+      stroke: '#ffe27a',
+      lineWidth: 4,
+      dash: [14, 7],
+      innerRadiusMultiplier: 0.72,
+      label: 'THUNDERSTORM',
+    },
+  };
+  game.board.zones.push(zone);
+  return zone;
+}
 
 export function validateAbility(_game, rayka, data) {
   if (data.requiresEnergy && rayka.energy <= 0)
@@ -46,4 +80,11 @@ export function chainZone(_game, rayka, zone, target) {
   });
 }
 
-export default { abilityId, validateAbility, activateAbility, onZoneHit, chainZone };
+export function beforeBasicAttack(game, rayka, target, profile) {
+  if (!profile.thunderstorm) return null;
+  createRaykaThunderstorm(game, rayka, target.x, target.y);
+  rayka.focus = target;
+  return { handled: true, result: 0 };
+}
+
+export default { abilityId, createRaykaThunderstorm, beforeBasicAttack, validateAbility, activateAbility, onZoneHit, chainZone };

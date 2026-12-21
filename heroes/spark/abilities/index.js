@@ -1,9 +1,10 @@
-import ability0 from './spark_guard.js';
-import ability1 from './spark_surge.js';
-import ability2 from './spark_strike.js';
+import spark_guard from './spark_guard.js';
+import spark_surge from './spark_surge.js';
+import spark_strike from './spark_strike.js';
+
 export const ABILITY_BEHAVIORS = {
-  "spark_guard": ability0,
-  "spark_surge": ability1,
-  "spark_strike": ability2,
+  'spark_guard': spark_guard,
+  'spark_surge': spark_surge,
+  'spark_strike': spark_strike,
 };
 export default ABILITY_BEHAVIORS;

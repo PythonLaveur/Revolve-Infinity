@@ -1,9 +1,9 @@
-import ability0 from './rookie_overdrive.js';
-import ability1 from './momentum_shield.js';
-import ability2 from './rocket.js';
+import rookieOverdrive from './rookie_overdrive.js';
+import momentumShield from './momentum_shield.js';
+import rocket from './rocket.js';
 export const ABILITY_BEHAVIORS = {
-  "rookie_overdrive": ability0,
-  "momentum_shield": ability1,
-  "rocket": ability2,
+  [rookieOverdrive.abilityId]: rookieOverdrive,
+  [momentumShield.abilityId]: momentumShield,
+  [rocket.abilityId]: rocket,
 };
 export default ABILITY_BEHAVIORS;

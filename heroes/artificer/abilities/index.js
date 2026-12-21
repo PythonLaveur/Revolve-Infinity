@@ -1,9 +1,10 @@
-import ability0 from './artificer_guard.js';
-import ability1 from './artificer_surge.js';
-import ability2 from './artificer_strike.js';
+import artificer_guard from './artificer_guard.js';
+import artificer_surge from './artificer_surge.js';
+import artificer_strike from './artificer_strike.js';
+
 export const ABILITY_BEHAVIORS = {
-  "artificer_guard": ability0,
-  "artificer_surge": ability1,
-  "artificer_strike": ability2,
+  'artificer_guard': artificer_guard,
+  'artificer_surge': artificer_surge,
+  'artificer_strike': artificer_strike,
 };
 export default ABILITY_BEHAVIORS;

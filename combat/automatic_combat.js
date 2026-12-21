@@ -6,7 +6,12 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
     if (!stacks) return 0;
     const perStack = NEUTRAL_DRAGON_STATS.teamBuffs.find((buff) => buff.id === 'water').maxHealthRegenPerStack;
     let totalHealed = 0;
-    for (const unit of player.units) {
+    const units = [
+      ...player.units,
+      ...this.board.turrets.filter((structure) => structure.team === player.team),
+      ...this.board.towers.filter((structure) => structure.team === player.team),
+    ];
+    for (const unit of units) {
       if (unit.hp <= 0) continue;
       const healed = this.applyHealing(unit, unit.maxHp * perStack * stacks);
       if (healed > 0) {
@@ -42,7 +47,6 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
     const attackers = [...player.units, ...structures, ...jungleMonsters];
     const unitOrder = new Map(attackers.map((unit, index) => [unit, index]));
     const targetFor = (attacker) => {
-      if (attacker.isArenaStructure) return this.turretAttackTarget(attacker);
       if (attacker.stats.isNeutralMonster)
         return attacker.camp?.attackTargetForTeam(attacker, player.team) || null;
 
@@ -61,10 +65,10 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
       // monsters, and arena structures share the same AC ordering.
       const candidates = [];
       for (const attacker of attackers) {
-        const attackCost = attacker.isArenaStructure ? attacker.attackCost : attacker.stats.attackCost;
+        const attackCost = attacker.stats.attackCost;
         const disabled = attacker.stunned || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
         if (attacker.hp <= 0 || disabled || attacker.burrowed ||
-          (attacker.stats?.isBuilding && !attacker.stats.isNeutralMonster) || attacker.isDrone || attacker.wanderer ||
+          !attacker.stats.basicAttack || attacker.isDrone || attacker.wanderer ||
           attacker.ac < attackCost) continue;
         const target = targetFor(attacker);
         if (!target) continue;
@@ -84,29 +88,21 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
       let attacksThisPass = 0;
       for (const { attacker } of candidates) {
         const target = targetFor(attacker);
-        const attackCost = attacker.isArenaStructure ? attacker.attackCost : attacker.stats.attackCost;
+        const attackCost = attacker.stats.attackCost;
         const disabled = attacker.stunned || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
         if (attacker.hp <= 0 || disabled || attacker.burrowed || attacker.ac < attackCost || !target) continue;
         const isMonster = Boolean(attacker.stats?.isNeutralMonster);
-        const isStructure = Boolean(attacker.isArenaStructure);
         const troop = attacker;
         const targetName = target.stats
           ? target.stats.name
           : target.layer
             ? `${target.layer} turret`
             : 'base';
-        const result = isStructure
-          ? this.attackTurret(attacker, target)
-          : isMonster
+        const result = isMonster
             ? attacker.camp?.attack(attacker, target)
             : this.attack(troop, target);
         if (result === false) continue;
         attacksThisPass += 1;
-        if (isStructure) {
-          const structureName = attacker.type === 'base' ? 'king tower' : `${attacker.layer} turret`;
-          this.addEvent(`${this.teamName(player.team)} ${structureName} fired at ${targetName}.`, player.team);
-          continue;
-        }
         if (isMonster) continue;
         const heroMessage = this.applyHeroHook(troop, 'attackLog', targetName, result);
         if (heroMessage) {

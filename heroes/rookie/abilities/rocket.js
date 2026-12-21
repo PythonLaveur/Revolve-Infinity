@@ -1,4 +1,4 @@
-import { applyRookieMark } from '../passive.js';
+import { applyRookieMark } from '../marks.js';
 
 export const abilityId = 'rocket';
 

@@ -1,4 +1,4 @@
-import { placeSummonedBuilding } from '../passive.js';
+import { placeSummonedBuilding, spawnFoundryTroop } from './spawner_helpers.js';
 
 export const abilityId = 'reby_melee_spawner';
 
@@ -8,4 +8,12 @@ export function castAbility(game, reby, ability, context) {
   return { handled: true };
 }
 
-export default { abilityId, castAbility };
+export function onBuildingTurn(game, _reby, building) {
+  if (building.summonAbilityId !== abilityId) return false;
+  building.spawnTurns -= 1;
+  if (building.spawnTurns <= 0)
+    building.spawnTurns = spawnFoundryTroop(game, building) ? building.stats.spawnIntervalTurns : 1;
+  return true;
+}
+
+export default { abilityId, castAbility, onBuildingTurn };

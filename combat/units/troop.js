@@ -154,7 +154,8 @@ export class Troop extends CombatUnit {
       );
       return base * (nearbyAlly ? 1 : effect.isolatedMultiplier);
     };
-    const energyMultiplier = 1 + this.energy * (this.stats.energyDefenseMultiplier || 0);
+    const energyDefenseMultiplier = (this.stats.energyDefenseMultiplier || 0) * this.skillStatMultiplier('energyDefenseMultiplier');
+    const energyMultiplier = 1 + this.energy * energyDefenseMultiplier;
     return {
       hp: this.stats.hp * this.skillStatMultiplier('hp'),
       atk: this.stats.atk * this.skillStatMultiplier('atk'),
@@ -210,6 +211,8 @@ export class Troop extends CombatUnit {
     return RADIUS_PER_SIZE * this.size;
   }
   canTarget(target) {
+    if ((target?.isNeutralDragonTarget || target?.stats?.isNeutralMonster) && this.stats.targetNeutralMonsters === false) return false;
+    if (target?.stats && this.stats.targetBridgeUnits === false && this.game?.isOnBridge?.(target.x, target.y)) return false;
     if (!target?.stats) return true;
     const targetType = target.stats.movementType || 'ground';
     if (this.stats.attackStyle === 'melee' && targetType === 'air' && this.stats.canTargetAir !== true)
@@ -223,6 +226,7 @@ export class Troop extends CombatUnit {
     return true;
   }
   huntingStrategyTarget(enemies, maxRange = this.sightRange) {
+    if (this.effects.some((effect) => effect.type === 'blind')) return null;
     if ((this.game?.players?.[this.team]?.huntLevel ?? 0) < 2 || this.stats.targetPreference === 'allies')
       return null;
     return (enemies || [])
@@ -235,6 +239,7 @@ export class Troop extends CombatUnit {
       .sort((a, b) => aggroAdjustedDistance(this, a) - aggroAdjustedDistance(this, b))[0] || null;
   }
   eligibleTargets(enemies) {
+    if (this.effects.some((effect) => effect.type === 'blind')) return [];
     if (this.stats.targetPreference === 'allies') {
       const allies = enemies.filter((unit) => unit.team === this.team && unit !== this && unit.hp > 0 && !unit.stats?.isBuilding);
       return allies.filter((unit) => unit.hp < unit.maxHp);
@@ -366,11 +371,6 @@ export class Troop extends CombatUnit {
   reset(enemies = null) {
     this.waypoints = [];
     if (enemies) this.validateFocus(enemies);
-    if (this.stats.isBuilding && !this.stats.isNeutralMonster) {
-      this.stunned = this.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type));
-      this.ac += this.stats.acPerTurn || 0;
-      return;
-    }
     if (this.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type))) {
       this.stunned = true;
       this.ac = this.initialAC;
@@ -379,7 +379,7 @@ export class Troop extends CombatUnit {
       this.ac = this.initialAC;
     } else {
       this.ac = this.focus
-        ? Math.round((this.stats.acPerTurn ?? 15) * this.acGenerationMultiplier) + Math.min(this.ac, this.stats.attackCost)
+        ? Math.round((this.stats.acPerTurn ?? 15) * this.acGenerationMultiplier) + this.ac
         : this.initialAC;
     }
     this.movementRemaining = this.stats.movement;
@@ -402,6 +402,7 @@ export class Troop extends CombatUnit {
       (!enemies.includes(this.focus) ||
         this.focus.hp <= 0 ||
         this.attackDistanceTo(this.focus) > this.attackRange ||
+        this.distanceToEdge(this.focus) > this.sightRange ||
         !this.eligibleTargets(enemies).includes(this.focus))
     )
       this.focus = null;
@@ -420,10 +421,8 @@ export class Troop extends CombatUnit {
   }
   prepareEndTurn(enemies) {
     this.waypoints = [];
-    if (this.stats.isBuilding) return;
     this.validateFocus(enemies);
     if (!this.focus) this.ac = this.initialAC;
-    else if (this.ac > this.stats.attackCost) this.ac = this.stats.attackCost;
   }
   updateFocus(enemies) {
     this.validateFocus(enemies);

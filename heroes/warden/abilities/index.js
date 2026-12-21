@@ -1,9 +1,10 @@
-import ability0 from './warden_guard.js';
-import ability1 from './warden_surge.js';
-import ability2 from './warden_strike.js';
+import warden_guard from './warden_guard.js';
+import warden_surge from './warden_surge.js';
+import warden_strike from './warden_strike.js';
+
 export const ABILITY_BEHAVIORS = {
-  "warden_guard": ability0,
-  "warden_surge": ability1,
-  "warden_strike": ability2,
+  'warden_guard': warden_guard,
+  'warden_surge': warden_surge,
+  'warden_strike': warden_strike,
 };
 export default ABILITY_BEHAVIORS;

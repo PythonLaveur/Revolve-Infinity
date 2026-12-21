@@ -1,37 +1,35 @@
 # Susan
 
-Susan est une combattante de mêlée qui adapte son style à trois passions : le baseball, le violon et la voie du samouraï. Elle accumule de l’énergie en affrontant de nouveaux adversaires, puis choisit le bon moment pour changer de forme culturelle, bondir sur une cible ou révéler sa forme géante.
+Susan est une combattante de mêlée qui adapte son arme à trois passions : le baseball, le violon et la voie du samouraï. Elle accumule de l’énergie en affrontant de nouveaux adversaires, puis peut bondir sur une cible ou révéler sa forme géante.
 
 ## Passif — Voie du multiculturalisme
 
-La première fois qu’un ennemi distinct attaque Susan, elle gagne 10 points d’énergie. Le gain est réduit contre les sbires selon leur poids d’effet : un héros ou un dragon compte pour 1, un grand sbire pour 0,4 et un petit sbire pour 0,2.
-
-Chaque point d’énergie augmente de 1 % le bonus d’armure et de résistance magique accordé par ce passif. Ce bonus dépend de l’énergie actuelle et baisse donc avec elle. L’énergie suit les règles communes : maximum de 100 et perte de 10 points par tour après deux tours sans génération.
+La première fois qu’un ennemi distinct l’attaque, même si les dégâts sont absorbés par un bouclier, Susan gagne 10 points d’énergie. Le gain est pondéré par le poids d’effet de l’attaquant : héros et dragons 1, grands sbires 0,4, petits sbires 0,2. Chaque point d’énergie augmente de 1 % les résistances de base de Susan. Le bonus suit les règles communes d’énergie : maximum 100, puis perte de 10 points par tour après deux tours sans génération.
 
 ## Attaque de base — Attaque passionnée
 
-Chaque attaque coûte 11 AC, inflige des dégâts physiques de mêlée égaux à 115 % de la Force de Susan et applique une marque correspondant à sa forme actuelle. Une marque dure quatre tours; une nouvelle marque du même type renouvelle la durée des marques déjà présentes sur la cible.
+Chaque attaque coûte 11 AC et inflige des dégâts physiques de mêlée égaux à 115 % de la Force. Susan frappe avec son arme actuelle; son corps ne tourne pas. L’arme affichée change avec sa passion. Chaque coup applique une marque de cette passion pendant quatre tours; un nouveau coup de la même passion renouvelle sa durée et ajoute une marque.
 
-- **Base-balleuse — Marque de baseball :** à quatre marques, la cible est aveuglée pendant deux tours et consomme les marques.
-- **Violoniste — Marque du violon :** à quatre marques, la cible est réduite au silence pendant deux tours et consomme les marques.
-- **Samouraï — Marque du samouraï :** à quatre marques, la cible saigne et consomme les marques. Le saignement est un effet standard et sa puissance dépend de la Force de Susan.
+- **Base-balleuse — Batte étoilée :** à quatre marques, aveugle la cible pendant deux tours et consomme les marques.
+- **Violoniste — Violon :** à quatre marques, réduit la cible au silence pendant deux tours et consomme les marques.
+- **Samouraï — Katana :** à quatre marques, applique un saignement standard de six tours dont l’intensité vaut 50 % de la Force effective de Susan, puis consomme les marques.
 
 ## Compétence 1 — Nouvelle passion
 
-**Coût : 3 AC, 0 AP.** Susan retire ses marques présentes sur les ennemis et choisit une nouvelle forme parmi base-balleuse, violoniste et samouraï.
+**Coût : 3 AC, 0 AP.** Retire les marques de Susan présentes sur les ennemis et passe à la passion suivante dans l’ordre baseball, violon, samouraï, puis baseball. L’arme visible change immédiatement.
 
 ## Compétence 2 — Bond
 
-**Coût : 18 AC, 200 AP.** Susan bondit vers une unité ciblée, portée 84. Cette portée est doublée si la cible se trouve dans la portée d’une tourelle alliée.
-
-Cette compétence ne peut être lancée si un ennemi se trouve déjà dans la portée d’attaque de Susan. Si la cible est ennemie, Susan lui inflige des dégâts physiques de mêlée égaux à 110 % de son ATT et l’étourdit pendant un tour. Un bond vers une unité alliée ne lui inflige aucun dégât.
+**Coût : 18 AC, 200 AP.** Bond est une compétence à ciblage de zone. Susan choisit un point à 84 unités; la portée peut atteindre 168 si une unité valide près du point se trouve dans la portée d’une tourelle alliée. Le point doit se trouver à 42 unités au plus d’une autre unité valide. Susan saute en ligne droite par-dessus toutes les unités sur sa trajectoire; les bâtiments et contraintes de terrain continuent de bloquer le saut. Elle ne peut pas lancer Bond si un ennemi est déjà dans sa portée d’attaque. Elle tient une pagaie pendant le saut. À l’atterrissage, les unités qui occupent la zone sont repoussées selon les règles de déploiement. L’unité valide la plus proche du point est la cible : si elle est ennemie, elle subit 110 % de l’ATT en dégâts physiques et un étourdissement d’un tour; si elle est alliée, elle ne subit aucun dégât.
 
 ## Compétence 3 — Éveil génique
 
-**Coût : 0 AC, 500 AP. Durée : 10 tours.** Susan prend sa forme géante, gagne 30 % de Force et double le bonus d’armure et de résistance magique fourni par son passif.
+**Coût : 0 AC, 500 AP. Durée : 10 tours.** Susan devient géante (taille ×2,5), gagne 30 % de Force et double le bonus de résistances accordé par son énergie. Trois petits origamis flottent autour d’elle. À la fin de chacun de ses tours, ils frappent ensemble l’ennemi visible le plus proche à 140 unités : 75 % de l’APT au total en dégâts magiques, puis 25 % de ralentissement pendant quatre tours. Les ralentissements successifs renouvellent la durée sans s’empiler.
 
-À chaque tour, des origamis attaquent l’ennemi le plus proche dans un rayon de cinq cases. Ils infligent des dégâts magiques égaux à 75 % de l’APT de Susan et ralentissent la cible de 25 % pendant quatre tours. Plusieurs applications de ce ralentissement ne s’empilent pas.
+## Statistiques initiales
 
-## Points de conception à compléter
+Susan prend le chevalier niveau 9 de Clash Royale comme référence défensive : environ 1 460 PV, soit une cible de 292 PV effectifs après conversion au ratio du jeu. Elle a 172 PV bruts et 70 d’armure / résistance magique, soit environ 292 PV effectifs avec la formule du jeu. Elle privilégie ainsi les résistances sans devenir une unité à très gros total de PV. Son profil explicite dans [stats.js](stats.js) comprend aussi Force 26,5, ATT 28, APT 10, portée 34, vue 170, mouvement 32, taille 1, masse 1,2 et coût 700 Ink. Son attaque de base inflige environ 30 dégâts bruts et coûte 11 AC, soit environ 27 dégâts par 10 AC, proche des 27,8 DPS convertis du chevalier.
 
-Le brouillon ne fixe pas encore les statistiques de base de Susan (PV, ATT, APT, Force, résistances, mouvement, portée, taille, masse et coût en Ink).
+## Présentation et animation
+
+La batte, le violon ou le katana est rendu à côté du sprite selon la passion. Son attaque joue un coup d’arme dirigé sur la cible, dans l’esprit d’un coup d’épée de chevalier; elle ne tournoie pas. La pagaie remplace temporairement l’arme pendant Bond. Pendant Éveil génique, les origamis orbitent visuellement autour de Susan et volent vers la cible quand leur attaque de fin de tour se résout.

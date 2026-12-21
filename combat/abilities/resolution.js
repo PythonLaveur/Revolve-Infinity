@@ -10,7 +10,12 @@ export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem e
       const ability = this.abilities[zone.abilityId];
       if (zone.effects?.length) {
         const dragonTarget = this.neutralDragonTargetFor(zone.team);
-        const targets = dragonTarget ? [...this.board.troops, dragonTarget] : this.board.troops;
+        const targets = [
+          ...this.board.troops,
+          ...this.board.turrets,
+          ...this.board.towers,
+          ...(dragonTarget ? [dragonTarget] : []),
+        ];
         for (const target of targets) {
           if (
             target.hp <= 0 ||
@@ -20,8 +25,8 @@ export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem e
           )
             continue;
           for (const fieldEffect of zone.effects) {
-            if (fieldEffect.target === 'enemy-troops' && (target.team === zone.team || target.stats.isBuilding)) continue;
-            if (fieldEffect.target === 'ally-troops' && (target.team !== zone.team || target.stats.isBuilding)) continue;
+            if (fieldEffect.target === 'enemy-troops' && target.team === zone.team) continue;
+            if (fieldEffect.target === 'ally-troops' && target.team !== zone.team) continue;
             target.addEffect({
               ...fieldEffect,
               id: `${zone.abilityId}-${zone.team}-${zone.x}-${zone.y}-${fieldEffect.type}`,
@@ -60,7 +65,7 @@ export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem e
         const damage = Math.round(
           applyResistance(
             raw * (zone.damageMultiplier || 1) *
-              (!target.stats ? (zone.structureDamageMultiplier ?? 0.5) : 1),
+              (!target.stats || target.isArenaStructure ? (zone.structureDamageMultiplier ?? 0.5) : 1),
             target.magicResist,
             'magic',
             0,
@@ -113,7 +118,7 @@ export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem e
         );
         const damage = Math.round(
           applyResistance(raw, target.magicResist, 'magic') *
-            (!target.stats ? (data.structureDamageMultiplier ?? 0.5) : 1),
+            (!target.stats || target.isArenaStructure ? (data.structureDamageMultiplier ?? 0.5) : 1),
         );
         this.applyDamage(target, damage, strike.caster, {
           ranged: true,

@@ -226,7 +226,7 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
         structure.team !== team &&
         structure.hp > 0 &&
         Math.hypot(structure.x - x, structure.y - y) <=
-          structure.range * structure.inhibitionRangeMultiplier + structure.radius + unitRadius,
+          structure.attackRange * structure.inhibitionRangeMultiplier + structure.radius + unitRadius,
     );
   }
 };

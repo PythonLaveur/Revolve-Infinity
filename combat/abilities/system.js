@@ -33,7 +33,7 @@ export function cast(game, card, caster, x, y, target = null) {
       game.message = `${caster.stats.name} can only cast its own abilities`;
       return false;
     }
-    const heroValidation = game.applyHeroHook(caster, 'validateAbility', data, target, card);
+    const heroValidation = game.applyHeroHook(caster, 'validateAbility', data, target, card, x, y);
     if (heroValidation?.valid === false) {
       game.message = heroValidation.message || `${card.name} cannot be used now`;
       return false;
@@ -430,7 +430,7 @@ export function damageWithAbility(game, data, caster, target, damageFlags = {}) 
         : (target.armor ?? target.stats?.armor ?? 0);
     const armorPen = type === 'physical' ? caster.flatArmorPen : caster.flatMagicPen;
     const percentPen = type === 'magic' ? caster.magicPenPercent : caster.armorPenPercent;
-    const damageMultiplier = !target.stats
+    const damageMultiplier = !target.stats || target.isArenaStructure
       ? (caster.stats.structureDamageMultiplier ?? 1) * (data.structureDamageMultiplier ?? 0.5)
       : 1;
     const mitigatedDamage =
