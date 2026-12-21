@@ -12,7 +12,7 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
     this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     for (const animation of this.board.attackAnimations) animation.elapsed += dt;
     this.board.attackAnimations = this.board.attackAnimations.filter(
-      (animation) => animation.elapsed < animation.duration,
+      (animation) => animation.elapsed < (animation.delaySeconds || 0) + animation.duration,
     );
     this.board.impacts = this.board.impacts
       .map((impact) => ({ ...impact, remainingSeconds: impact.remainingSeconds - dt }))
@@ -70,7 +70,17 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
     }
     for (const troop of completedDashLandings) {
       troop.ignoreUnitCollisions = false;
+      troop.ignoreObstaclesDuringDash = false;
       troop.resolveUnitCollisionsOnStop = false;
+      if (this.isBlockedByTerrain(troop.x, troop.y, troop.collisionRadius, troop.stats.movementType || 'ground', troop)) {
+        const landingPosition = this.findNearestTerrainPosition(troop);
+        if (landingPosition) {
+          troop.x = landingPosition.x;
+          troop.y = landingPosition.y;
+        } else {
+          this.recordMovementDiagnostic('dash-no-valid-terrain-landing', troop, { x: troop.x, y: troop.y });
+        }
+      }
       const landing = this.resolveDeploymentPushes([troop], {
         timeLimitMs: GAME_PARAMS.deployment.manualPushBudgetMs,
       });
@@ -81,6 +91,7 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
         });
       this.applyHeroHook(troop, 'onDashComplete');
     }
+    this.notifyHeroHooks('onPostMovementFrame', movementStartPositions);
     for (const fairy of this.jungleWanderers?.aliveCreatures || []) {
       const intended = positionsBeforeCollision.get(fairy);
       if (!intended || Math.hypot(fairy.x - intended.x, fairy.y - intended.y) <= 0.5) continue;

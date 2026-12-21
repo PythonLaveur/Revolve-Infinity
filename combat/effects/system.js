@@ -4,7 +4,7 @@ import { CONTROL_EFFECT_TYPES, EFFECT_CATEGORIES, MOVEMENT_CONTROL_EFFECT_TYPES,
 const CONTROL_EFFECTS = new Set(CONTROL_EFFECT_TYPES);
 const NEGATIVE_STATUS_EFFECTS = new Set(['bleed', 'fragile']);
 
-function isNegativeEffect(effect) {
+export function isNegativeEffect(effect) {
   if (effect.category === EFFECT_CATEGORIES.DEBUFF) return true;
   if (effect.isNegative || effect.isDebuff || effect.isControl) return true;
   if (CONTROL_EFFECTS.has(effect.type) || NEGATIVE_STATUS_EFFECTS.has(effect.type)) return true;
@@ -69,6 +69,14 @@ function sameStackCharacteristics(existing, incoming) {
 
 /** Shared lifecycle for temporary effects applied to units. */
 export class EffectSystem {
+  static cleanse(unit, predicate = isNegativeEffect, onRemoved = null) {
+    if (!unit) return 0;
+    const removed = unit.effects.filter(predicate);
+    unit.effects = unit.effects.filter((effect) => !predicate(effect));
+    syncMovementControl(unit);
+    for (const effect of removed) onRemoved?.(effect);
+    return removed.length;
+  }
   static reduceControlDurations(unit, turns, onRemoved = null) {
     if (!unit || !Number.isFinite(turns) || turns <= 0) return { reduced: 0, removed: 0 };
     let reduced = 0;
@@ -91,8 +99,12 @@ export class EffectSystem {
     if (unit?.isNeutralDragonTarget) return false;
     const normalizedData = normalizeEffect(data);
     const tenacityAdjusted = applyTenacityDuration(unit, normalizedData);
-    const adjustedData = tenacityAdjusted && applyOptimismDuration(unit, tenacityAdjusted);
+    let adjustedData = tenacityAdjusted && applyOptimismDuration(unit, tenacityAdjusted);
     if (!adjustedData) return false;
+    if (['shield', 'momentum-shield'].includes(adjustedData.type) && adjustedData.sourceUnit && adjustedData.sourceUnit !== unit && adjustedData.sourceUnit.team === unit.team) {
+      const receivedMultiplier = unit.effects.reduce((multiplier, effect) => multiplier * (effect.shieldReceivedMultiplier ?? 1), 1);
+      if (receivedMultiplier < 1) adjustedData = { ...adjustedData, remainingAmount: (adjustedData.remainingAmount ?? adjustedData.amount ?? 0) * receivedMultiplier };
+    }
     if (MOVEMENT_CONTROL_EFFECT_TYPES.includes(adjustedData.type)) {
       unit.stunned = true;
       unit.focus = null;
@@ -127,6 +139,8 @@ export class EffectSystem {
       appliedEffect.sourceUnit.team !== unit.team &&
       isNegativeEffect(appliedEffect)
     ) unit.game?.notifyHeroHooks?.('onHostileEffectApplied', unit, appliedEffect, appliedEffect.sourceUnit);
+    else if (appliedEffect?.sourceUnit && appliedEffect.sourceUnit.team === unit.team && appliedEffect.sourceUnit !== unit && !isNegativeEffect(appliedEffect))
+      unit.game?.notifyHeroHooks?.('onBeneficialEffectApplied', unit, appliedEffect, appliedEffect.sourceUnit);
     return appliedEffect;
   }
 

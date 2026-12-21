@@ -14,6 +14,7 @@ import { loadHeroBehavior } from '../heroes/registry.js';
 import { GAME_PARAMS } from '../stats/constants/index.js';
 import { Player } from '../resources/player.js';
 import { GameSystems } from './systems.js';
+import { boundaryZoneEffectMultiplier } from '../map/boundary_zones.js';
 
 const HERO_ABILITY_HOOKS = new Set([
   'validateAbility', 'activateAbility', 'castAbility', 'onAbilityHit', 'onZoneHit', 'chainZone',
@@ -124,7 +125,7 @@ export class Game extends GameSystems {
     const stats = this.stats[heroId];
     if (!player || !stats) return;
     player.heroDeck.cards.push(new TroopCard(stats));
-    for (const ability of Object.values(this.abilities).filter((item) => item.troop === heroId))
+    for (const ability of Object.values(this.abilities).filter((item) => item.troop === heroId && !item.temporaryActionOnly))
       player.abilityDeck.cards.push(new AbilityCard(ability));
     this.loadDraftedHeroBehavior(heroId);
     this.addEvent(`${this.teamName(team)} drafted ${stats.name}.`, team);
@@ -266,6 +267,7 @@ export class Game extends GameSystems {
           unit.team === troop.team &&
           unit !== troop &&
           unit.hp > 0 &&
+          !unit.isUntargetable &&
           !unit.burrowed &&
           !unit.stats.isBuilding,
       );
@@ -277,6 +279,8 @@ export class Game extends GameSystems {
     }
     return targets;
   }
+  boundaryDamageMultiplier(source, target) { return boundaryZoneEffectMultiplier(this.board, source, target, 'damageMultiplier'); }
+  boundaryHealingMultiplier(source, target) { return boundaryZoneEffectMultiplier(this.board, source, target, 'healingMultiplier'); }
   isMoving() {
     return Boolean(this.beginningMovementQueue?.length) || this.board.troops.some((t) => !t.wanderer && t.isMoving());
   }
@@ -376,6 +380,7 @@ export class Game extends GameSystems {
     for (const troop of this.combatants()) this.applyHeroHook(troop, 'onAfterTurnResolution');
     this.tickBuildings();
     this.board.removeDefeated();
+    this.cleanBoundaryZones?.();
     for (const player of this.players) {
       player.units = player.units.filter((u) => u.hp > 0);
     }

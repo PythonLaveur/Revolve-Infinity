@@ -78,14 +78,21 @@ export function cast(game, card, caster, x, y, target = null) {
       }
     }
     if (data.dashToTarget) {
-      dashPath = game.findPath(caster, target);
-      const destination = dashPath[dashPath.length - 1];
-      if (
-        !destination ||
-        Math.max(0, Math.hypot(destination.x - target.x, destination.y - target.y) - caster.collisionRadius - collisionRadiusOf(target)) > caster.attackRange
-      ) {
-        game.message = 'No path into attack range';
-        return false;
+      if (data.dashIgnoresTerrain) {
+        // Terrain-ignoring dashes travel directly to the target. Their skill
+        // range was already checked above; requiring a path or basic-attack
+        // range here incorrectly rejects leaps over walls and structures.
+        dashPath = [{ x: caster.x, y: caster.y }, { x: target.x, y: target.y }];
+      } else {
+        dashPath = game.findPath(caster, target);
+        const destination = dashPath[dashPath.length - 1];
+        if (
+          !destination ||
+          Math.max(0, Math.hypot(destination.x - target.x, destination.y - target.y) - caster.collisionRadius - collisionRadiusOf(target)) > caster.attackRange
+        ) {
+          game.message = 'No path into attack range';
+          return false;
+        }
       }
     }
     let summonPlacement = null;

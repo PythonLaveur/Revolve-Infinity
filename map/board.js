@@ -46,6 +46,7 @@ export class Board {
     this.strikes = [];
     this.impacts = [];
     this.areaEffects = [];
+    this.boundaryZones = [];
     this.grassPatches = [];
     this.jungleCamps = [];
     this.river = { x: (width - riverWidth) / 2, y: 0, w: riverWidth, h: height };

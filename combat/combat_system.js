@@ -1,5 +1,6 @@
 import { collisionRadiusOf, edgeDistanceBetween } from './units/stats.js';
 import { applyResistance, scaleDamage } from './units/damage.js';
+import { GAME_PARAMS } from '../stats/constants/index.js';
 
 export const CombatSystem = (Base) => class CombatSystem extends Base {
   attack(troop, target = null) {
@@ -32,16 +33,28 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
     if (troop.ac < troop.stats.attackCost) return false;
 
     const profile = troop.stats.basicAttack;
+    if (troop.energy < (profile.energyCost || 0)) return false;
     this.spendAC(troop, troop.stats.attackCost);
     if (troop.hp <= 0) return false;
+    if (profile.energyCost) this.consumeEnergy(troop, profile.energyCost, 'basic-attack');
+    const turnKey = `${this.turns.turnNumber}:${this.turns.currentTeam}`;
+    if (troop.basicAttackAnimationTurnKey !== turnKey) {
+      troop.basicAttackAnimationTurnKey = turnKey;
+      troop.basicAttackAnimationCount = 0;
+    }
+    troop.currentBasicAttackAnimationDelaySeconds =
+      troop.basicAttackAnimationCount * GAME_PARAMS.combat.repeatedBasicAttackAnimationSpacingSeconds;
+    troop.basicAttackAnimationCount += 1;
     troop.combatActionSequence = (troop.combatActionSequence || 0) + 1;
     troop.currentCombatActionId = `basic-attack:${troop.combatActionSequence}`;
     const overriddenAttack = this.applyHeroHook(troop, 'beforeBasicAttack', resolvedTarget, profile);
     if (overriddenAttack?.handled) {
+      troop.currentBasicAttackAnimationDelaySeconds = 0;
       this.board.removeDefeated();
       return overriddenAttack.result;
     }
     this.startBasicAttackAnimation(troop, resolvedTarget, profile, allyHeal);
+    troop.currentBasicAttackAnimationDelaySeconds = 0;
     if (allyHeal) {
       return this.applyHeroHook(troop, 'healAllies', resolvedTarget, enemies, profile);
     }
@@ -164,6 +177,11 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       elapsed: 0,
       duration: ranged ? Math.max(0.18, Math.min(0.8, distance / 780)) : (profile.animationDuration || 0.42),
       spinRevolutions: profile.spinRevolutions || 0,
+      projectileColor: profile.projectileColor || null,
+      projectileHandSide: profile.projectileHandSide || null,
+      projectileHandOffset: profile.projectileHandOffset || 0,
+      projectileArcOffset: profile.projectileArcOffset || 0,
+      delaySeconds: (attacker.currentBasicAttackAnimationDelaySeconds || 0) + (profile.animationDelaySeconds || 0),
     });
   }
   spendAC(troop, amount) {

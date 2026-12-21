@@ -12,7 +12,7 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     if (!progress?.upgradeIds.length) return baseStats;
     return applyAcademyUpgrades(baseStats, progress.upgradeIds);
   }
-  addTroop(troop, { resolve = true } = {}) {
+  addTroop(troop, { resolve = true, registerWithPlayer = true } = {}) {
     if (resolve) {
       const resolution = this.resolveDeploymentPushes([troop], {
         timeLimitMs: GAME_PARAMS.deployment.summonPushBudgetMs,
@@ -44,7 +44,7 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     }
     this.board.addTroop(troop);
     const player = this.players[troop.team];
-    if (player && !player.units.includes(troop)) player.units.push(troop);
+    if (registerWithPlayer && player && !player.units.includes(troop)) player.units.push(troop);
     return troop;
   }
   deploy(card, x, y) {
@@ -213,6 +213,27 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
           y: origin.y + Math.sin(angle) * distance,
         };
         if (isFree(candidate.x, candidate.y)) return candidate;
+      }
+    }
+    return null;
+  }
+  findNearestTerrainPosition(troop, origin = troop) {
+    const radius = troop.collisionRadius;
+    const movementType = troop.stats.movementType || 'ground';
+    const isTerrainFree = (x, y) =>
+      x >= radius && x <= this.board.width - radius &&
+      y >= radius && y <= this.board.height - radius &&
+      !this.isBlockedByTerrain(x, y, radius, movementType, troop);
+    if (isTerrainFree(origin.x, origin.y)) return { x: origin.x, y: origin.y };
+    const spacing = Math.max(5, Math.min(14, radius * 0.5));
+    const maxDistance = Math.hypot(this.board.width, this.board.height);
+    for (let distance = spacing; distance <= maxDistance; distance += spacing) {
+      const sampleCount = Math.max(12, Math.ceil(Math.PI * 2 * distance / spacing));
+      for (let index = 0; index < sampleCount; index++) {
+        const angle = index * Math.PI * 2 / sampleCount;
+        const x = origin.x + Math.cos(angle) * distance;
+        const y = origin.y + Math.sin(angle) * distance;
+        if (isTerrainFree(x, y)) return { x, y };
       }
     }
     return null;

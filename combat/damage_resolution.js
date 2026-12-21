@@ -5,13 +5,18 @@ import { NEUTRAL_DRAGON_STATS } from '../stats/dragons/dragon.js';
 export const DamageResolutionSystem = (Base) => class DamageResolutionSystem extends Base {
   applyHealing(target, amount, source = null) {
     if (!target || target.hp <= 0 || target.isNeutralDragonTarget) return 0;
-    const requestedHealing = Math.max(0, Number(amount) || 0);
+    let requestedHealing = Math.max(0, Number(amount) || 0);
+    if (source && source !== target && source.team === target.team)
+      requestedHealing *= target.effects?.reduce((multiplier, effect) => multiplier * (effect.healingReceivedMultiplier ?? 1), 1) ?? 1;
+    if (source && this.boundaryHealingMultiplier)
+      requestedHealing *= this.boundaryHealingMultiplier(source, target);
     if (!requestedHealing) return 0;
     const hpBefore = target.hp;
     target.hp = Math.min(target.maxHp, hpBefore + requestedHealing);
     const healed = Math.max(0, target.hp - hpBefore);
     if (!healed) return 0;
     this.history.healing(source, target, healed);
+    this.notifyHeroHooks('onHealingReceived', target, source, healed);
     if (Number.isFinite(target?.x) && Number.isFinite(target?.y)) {
       this.damageNumbers.push({
         kind: 'healing',
@@ -138,6 +143,7 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
     }
     if (!flags.skipDamageAmplifiers && typeof source?.skillStatMultiplier === 'function')
       amount *= source.skillStatMultiplier('damage');
+    if (this.boundaryDamageMultiplier) amount *= this.boundaryDamageMultiplier(source, target);
     if (target?.isNeutralDragonTarget && flags.alsoHitsAir)
       amount *= NEUTRAL_DRAGON_STATS.aerialAttackVulnerability;
     if (isBuildingTarget(target))

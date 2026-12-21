@@ -17,7 +17,7 @@ The selected role baselines are design estimates for this roster, not claims tha
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Artificer | 180 | 0% | 3% | 5% | 0% | 195 |
 | Burrower | 150 | 10% | 0% | 6% | 12% | 192 |
-| Duelist | 170 | 15% | 0% | 3% | 2% | 204 |
+| Macron (placeholder stats) | 170 | 15% | 0% | 3% | 2% | 204 |
 | Hugo | 280 | 0% | 10% | 4% | 0% | 319 |
 | Kaguya | 145 | 0% | 0% | 6% | 7% | 163 |
 | Medic | 130 | 0% | 0% | 5% | 2% | 140 |
@@ -64,7 +64,7 @@ Minion and jungle-monster basic attacks use that ratio directly as their primary
 | --- | ---: | ---: | ---: |
 | Artificer | 14 | ATK 18 | 8 |
 | Burrower | 31 | ATK 24 | 13 |
-| Duelist | 34 | ATK 21 | 16 |
+| Macron (placeholder stats) | 34 | ATK 21 | 16 |
 | Hugo | 30 | ATK 20 | 15 |
 | Medic | 30 | ATK 10 | 30 |
 | David Lisnard | 44 | ATK 29 | 15 |

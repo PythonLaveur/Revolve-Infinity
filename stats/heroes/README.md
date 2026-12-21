@@ -7,7 +7,7 @@ Each hero folder contains its balance sheet, individual ability sheets, and a pl
 - [Artificer](artificer/gameplay.md)
 - [Burrower](burrower/gameplay.md)
 - [David Lisnard](david_lisnard/gameplay.md)
-- [Duelist](duelist/gameplay.md)
+- [Emmanuel Macron](macron/gameplay.md)
 - [Hugo](hugo/gameplay.md)
 - [Kaguya](kaguya/gameplay.md)
 - [Medic](medic/gameplay.md)

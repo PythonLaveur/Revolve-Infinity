@@ -9,6 +9,7 @@ const iconFiles = {
   david_lisnard: 'david-lisnard.png',
   david_lisnard_transformed: 'david-lisnard-transformed.png',
   susan: 'susan.png',
+  macron: 'macron.png',
 };
 
 export const UNIT_ICON_URLS = Object.fromEntries(
@@ -26,4 +27,5 @@ export const UNIT_ICON_IMAGES = Object.fromEntries(
 export const HERO_SPLASH_URLS = {
   david_lisnard: new URL('./splash/david-lisnard.png', import.meta.url).href,
   susan: new URL('./splash/susan.png', import.meta.url).href,
+  macron: new URL('./splash/macron.png', import.meta.url).href,
 };

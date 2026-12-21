@@ -12,6 +12,8 @@ Le sol ne traverse la rivière que si le centre de l'unité se trouve sur un pon
 
 Le mouvement central de l'île/petits ponts est ralenti et pénalisé pour le pathfinding des unités terrestres. Le surcoût guide les routes autour de ce passage lorsqu'une route plus courte en temps existe; il ne s'agit pas d'une interdiction. Pendant le compte à rebours d'effondrement, les troupes terrestres doivent évacuer et le pathfinder cesse de considérer le passage utilisable. Les unités aériennes ignorent le ralentissement, la pénalité et l'engloutissement.
 
+Une capacité peut créer une zone de frontière (`board.boundaryZones`) avec une forme, des participants et des multiplicateurs génériques. Les participants ne peuvent pas sortir ; les autres unités ne peuvent pas y entrer, mais une unité déjà présente peut s'en éloigner. Le même registre applique les modificateurs de dégâts, soins et priorité de cible aux interactions qui traversent la frontière.
+
 ## Recherche de chemin
 
 Le pathfinder est une recherche A* sur grille à huit directions, avec heuristique de distance euclidienne, vérification des diagonales et lissage des segments. Le pas de grille s'adapte au rayon; la recherche grossière peut être relancée à résolution fine si elle épuise ses cellules ou ne trouve pas de départ atteignable. Le lissage ne conserve un raccourci que si le segment est libre et que son coût de terrain n'excède pas le chemin de grille initial.

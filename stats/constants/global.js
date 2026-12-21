@@ -78,6 +78,9 @@ export const GLOBAL_PARAMS = {
     "defaultMaximum": 5,
     "maximumVisualLength": 30
   },
+  "combat": {
+    "repeatedBasicAttackAnimationSpacingSeconds": 0.25
+  },
   "floatingNumbers": {
     "durationSeconds": 1.8
   },

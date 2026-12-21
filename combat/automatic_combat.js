@@ -69,7 +69,7 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
         const disabled = attacker.stunned || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
         if (attacker.hp <= 0 || disabled || attacker.burrowed ||
           !attacker.stats.basicAttack || attacker.isDrone || attacker.wanderer ||
-          attacker.ac < attackCost) continue;
+          attacker.ac < attackCost || attacker.energy < (attacker.stats.basicAttack.energyCost || 0)) continue;
         const target = targetFor(attacker);
         if (!target) continue;
         candidates.push({
@@ -90,7 +90,7 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
         const target = targetFor(attacker);
         const attackCost = attacker.stats.attackCost;
         const disabled = attacker.stunned || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
-        if (attacker.hp <= 0 || disabled || attacker.burrowed || attacker.ac < attackCost || !target) continue;
+        if (attacker.hp <= 0 || disabled || attacker.burrowed || attacker.ac < attackCost || attacker.energy < (attacker.stats.basicAttack.energyCost || 0) || !target) continue;
         const isMonster = Boolean(attacker.stats?.isNeutralMonster);
         const troop = attacker;
         const targetName = target.stats

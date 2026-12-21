@@ -153,6 +153,12 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
       // from the current positions instead of freezing the frame-start angle.
       for (let i = 0; i < movable.length; i++) {
         const unit = movable[i];
+        if (unit.ignoreObstaclesDuringDash) {
+          const radius = unit.collisionRadius;
+          unit.x = Math.max(radius, Math.min(game.board.width - radius, unit.x));
+          unit.y = Math.max(radius, Math.min(game.board.height - radius, unit.y));
+          continue;
+        }
         for (let oi = 0; oi < obstacles.length; oi++) {
           const obstacle = obstacles[oi];
           if (!obstacle.blocksAllMovementTypes &&

@@ -4,6 +4,7 @@ import { NEUTRAL_DRAGON_STATS } from '../../stats/dragons/dragon.js';
 import { academyDerivedAttributeModifiers } from '../../academy/academy.js';
 import { MOVEMENT_CONTROL_EFFECT_TYPES } from '../effects/catalog.js';
 import { GAME_PARAMS } from '../../stats/constants/index.js';
+import { boundaryZonePriorityMultiplier } from '../../map/boundary_zones.js';
 
 let nextUnitId = 1;
 
@@ -12,7 +13,8 @@ export function aggroAdjustedDistance(source, target) {
     ? source.distanceTo(target)
     : Math.hypot(source.x - target.x, source.y - target.y);
   const aggro = Number(target?.aggro ?? target?.stats?.aggro ?? 1);
-  return distance / Math.max(0.01, Number.isFinite(aggro) ? aggro : 1);
+  const arenaPriority = boundaryZonePriorityMultiplier(source?.game?.board, source, target);
+  return distance / Math.max(0.01, (Number.isFinite(aggro) ? aggro : 1) * arenaPriority);
 }
 
 export class Troop extends CombatUnit {
@@ -38,7 +40,7 @@ export class Troop extends CombatUnit {
     this.ac = stats.initialAC;
     this.initialAC = stats.initialAC;
     this.spawnTurns = stats.spawnIntervalTurns ?? null;
-    this.energy = 0;
+    this.energy = Number.isFinite(stats.startingEnergy) ? Math.max(0, stats.startingEnergy) : 0;
     this.energyIdleTurns = 0;
     this.energyGeneratedThisTurn = false;
     this.momentum = { x: 0, y: 0 };
@@ -90,10 +92,12 @@ export class Troop extends CombatUnit {
       .reduce((total, effect) => total + (effect.armorPenPercent || 0), 0)));
   }
   get flatArmorPen() {
-    return (this.stats.flatArmorPen || 0) - (this.game?.junglePenetrationPenaltyFor?.(this, 'flatArmorPenetrationReduction') || 0);
+    const bonus = this.effects.reduce((sum, effect) => sum + (effect.flatArmorPenetrationBonus || 0), 0);
+    return (this.stats.flatArmorPen || 0) + (this.stats.energyPenPerPoint || 0) * this.energy + bonus - (this.game?.junglePenetrationPenaltyFor?.(this, 'flatArmorPenetrationReduction') || 0);
   }
   get flatMagicPen() {
-    return (this.stats.flatMagicPen || 0) - (this.game?.junglePenetrationPenaltyFor?.(this, 'flatMagicPenetrationReduction') || 0);
+    const bonus = this.effects.reduce((sum, effect) => sum + (effect.flatMagicPenetrationBonus || 0), 0);
+    return (this.stats.flatMagicPen || 0) + (this.stats.energyPenPerPoint || 0) * this.energy + bonus - (this.game?.junglePenetrationPenaltyFor?.(this, 'flatMagicPenetrationReduction') || 0);
   }
   get armor() {
     return this.effectiveAttributes.armor;
@@ -130,11 +134,12 @@ export class Troop extends CombatUnit {
       if (Number.isFinite(attributes[attribute])) attributes[attribute] += bonus;
     for (const [attribute, multiplier] of Object.entries(derived.multiplicative))
       if (Number.isFinite(attributes[attribute])) attributes[attribute] *= multiplier;
+    const flat = (attribute) => this.effects.reduce((sum, effect) => sum + (Number(effect.flatStatModifiers?.[attribute]) || 0), 0);
     return {
       ...this.stats,
       ...attributes,
-      atk: attributes.atk * damageMultiplier,
-      apt: attributes.apt * damageMultiplier,
+      atk: attributes.atk * damageMultiplier + flat('atk'),
+      apt: attributes.apt * damageMultiplier + flat('apt'),
       damageMultiplier,
       healthRegenPerTurn: (teamStacks.water || 0) * (water?.maxHealthRegenPerStack || 0),
       airStacks: teamStacks.air || 0,
@@ -176,8 +181,8 @@ export class Troop extends CombatUnit {
     const damageMultiplier = attributes.damageMultiplier || 1;
     return {
       ...this.stats,
-      atk: attributes.atk / damageMultiplier,
-      apt: attributes.apt / damageMultiplier,
+      atk: attributes.atk / damageMultiplier + this.effects.reduce((sum, effect) => sum + (Number(effect.flatStatModifiers?.atk) || 0), 0) / damageMultiplier,
+      apt: attributes.apt / damageMultiplier + this.effects.reduce((sum, effect) => sum + (Number(effect.flatStatModifiers?.apt) || 0), 0) / damageMultiplier,
       hp: attributes.hp,
       force: attributes.force,
     };
@@ -244,8 +249,10 @@ export class Troop extends CombatUnit {
       const allies = enemies.filter((unit) => unit.team === this.team && unit !== this && unit.hp > 0 && !unit.stats?.isBuilding);
       return allies.filter((unit) => unit.hp < unit.maxHp);
     }
-    const attackable = enemies.filter((enemy) => this.canTarget(enemy));
-    const huntingTarget = this.huntingStrategyTarget(enemies);
+    let attackable = enemies.filter((enemy) => this.canTarget(enemy));
+    if (this.stats.basicAttack?.targetGroup === 'heroes')
+      attackable = attackable.filter((enemy) => enemy.stats && !enemy.stats.isMinion && !enemy.stats.isSummon && !enemy.stats.isBuilding && !enemy.stats.isNeutralMonster && !enemy.isClone && !enemy.isDrone && !enemy.isSummon);
+    const huntingTarget = this.stats.basicAttack?.targetGroup === 'heroes' ? null : this.huntingStrategyTarget(enemies);
     if (huntingTarget) return [huntingTarget];
     const preferredType = this.stats.preferredTargetTag || 'any';
     if (preferredType === 'any') return attackable;
@@ -260,7 +267,7 @@ export class Troop extends CombatUnit {
     allowOutOfRangeFallback = false,
     preferredOnly = false,
   } = {}) {
-    const huntingTarget = this.huntingStrategyTarget(enemies, maxRange);
+    const huntingTarget = this.stats.basicAttack?.targetGroup === 'heroes' ? null : this.huntingStrategyTarget(enemies, maxRange);
     if (huntingTarget) return huntingTarget;
     let candidates = this.eligibleTargets(enemies).filter((enemy) => enemy.hp > 0);
     if (preferredOnly && (this.stats.preferredTargetTag || 'any') !== 'any')
@@ -406,7 +413,7 @@ export class Troop extends CombatUnit {
         !this.eligibleTargets(enemies).includes(this.focus))
     )
       this.focus = null;
-    const huntingTarget = this.huntingStrategyTarget(enemies);
+    const huntingTarget = this.stats.basicAttack?.targetGroup === 'heroes' ? null : this.huntingStrategyTarget(enemies);
     if (huntingTarget) {
       this.focus = huntingTarget;
       return;

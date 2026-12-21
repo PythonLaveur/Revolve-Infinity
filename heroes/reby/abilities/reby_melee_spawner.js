@@ -8,7 +8,8 @@ export function castAbility(game, reby, ability, context) {
   return { handled: true };
 }
 
-export function onBuildingTurn(game, _reby, building) {
+export function onBuildingTurn(game, building) {
+  if (!building) return false;
   if (building.summonAbilityId !== abilityId) return false;
   building.spawnTurns -= 1;
   if (building.spawnTurns <= 0)

@@ -7,6 +7,7 @@ export const STANDARD_EFFECTS = Object.freeze({
   'attack-range': { label: 'Attack range', icon: '⌖', category: 'other' },
   'sight-range': { label: 'Sight range', icon: '◉', category: 'other' },
   'ac-generation': { label: 'AC generation', icon: '⚡', category: 'other' },
+  'stat-steal': { label: 'Stolen stat', icon: '⇄', category: 'other' },
   'magic-penetration': { label: 'Magic penetration', icon: '✧', category: 'other' },
   'armor-penetration': { label: 'Armor penetration', icon: '⚔', category: 'other' },
   defense: { label: 'Defense', icon: '⬟', category: 'other' },

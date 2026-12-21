@@ -151,6 +151,13 @@ function effectDetailLines(effect) {
   if (effect.conditionalRadius) details.push(`The listed defenses double while no allied living hero is within ${effect.conditionalRadius} units.`);
   if (effect.type === 'shield' || effect.type === 'momentum-shield') details.push(`${Math.ceil(effect.remainingAmount || 0)} shield HP remain.`);
   if (effect.type === 'magic-penetration') details.push(`Magic penetration +${effect.amount || 0}%.`);
+  if (effect.type === 'stat-steal') {
+    for (const [attribute, amount] of Object.entries(effect.flatStatModifiers || {})) {
+      if (!Number.isFinite(amount) || amount === 0) continue;
+      const direction = amount > 0 ? '+' : '−';
+      details.push(`${attribute.toUpperCase()} ${direction}${Math.abs(amount).toFixed(2)} (${amount > 0 ? 'gained' : 'lost'}).`);
+    }
+  }
   if (effect.type === 'jungle-buff' && effect.displayLabel) details.push(effect.displayLabel);
   if (!details.length) {
     const hiddenFields = new Set([
@@ -219,6 +226,9 @@ function auraAtBoundary(point) {
     }
   }
   return selected;
+}
+function macronJobAt(point) {
+  return (game.board.macronJobs || []).find((job) => job.expiresAt > game.turns.turnNumber && Math.hypot(point.x - job.x, point.y - job.y) <= 22) || null;
 }
 function auraDescription(selection) {
   const { kind, zone } = selection;
@@ -451,7 +461,7 @@ function showTroopInspector() {
     })()
     : '';
   const academyProgress = game.stats[s.id] ? game.players[activeTroop.team].academyProgress(s.id) : null;
-  const abilities = Object.values(game.abilities).filter((a) => a.troop === s.id);
+  const abilities = Object.values(game.abilities).filter((a) => a.troop === s.id && !a.temporaryActionOnly);
   const abilityNames = abilities
     .map((a) => `${a.name} (${a.apCost} AP / ${a.acCost} AC)`)
     .join('  •  ');
@@ -468,6 +478,9 @@ function showTroopInspector() {
   const resourceDisplay = s.usesEnergy
     ? `<span>${(s.resourceLabel || 'Energy').toUpperCase()} <b>${activeTroop.energy.toFixed(1)}/${GAME_PARAMS.energy.maximum}</b></span><span>DECAY IN <b>${Math.max(0, GAME_PARAMS.energy.idleGraceTurns - activeTroop.energyIdleTurns)} turns</b></span>`
     : '';
+  const penetrationMarkup = activeTroop.flatArmorPen || activeTroop.flatMagicPen
+    ? `<span>ARMOR PEN <b>${activeTroop.flatArmorPen.toFixed(1)}</b></span><span>MAGIC PEN <b>${activeTroop.flatMagicPen.toFixed(1)}</b></span>`
+    : '';
   const isOwner = activeTroop.team === game.turns.currentTeam;
   const controllable = isOwner && !activeTroop.isMinion && !activeTroop.isDrone && !activeTroop.isClone && !activeTroop.isSummon && !s.isMinion && !s.isSummon;
   const canMove = controllable && !s.isBuilding && activeTroop.availableMovement > 0.01 && !activeTroop.stunned && !activeTroop.burrowed;
@@ -476,19 +489,20 @@ function showTroopInspector() {
     target.hp > 0 && activeTroop.attackDistanceTo(target) <= activeTroop.attackRange,
   );
   const canAttack = controllable && !activeTroop.stunned && !activeTroop.burrowed &&
-    activeTroop.ac >= s.attackCost && hasTargetInRange;
+    activeTroop.ac >= s.attackCost && activeTroop.energy >= (s.basicAttack?.energyCost || 0) && hasTargetInRange;
   const movementFill = s.movement > 0
     ? Math.max(0, Math.min(100, (activeTroop.movementRemaining / s.movement) * 100))
     : 0;
+  const attackEnergyCost = Number(s.basicAttack?.energyCost) || 0;
   const focusedName = activeTroop.focus?.stats?.name ||
     (activeTroop.focus?.layer ? `${activeTroop.focus.layer} turret` : activeTroop.focus?.type === 'base' ? 'King Tower' : activeTroop.focus ? 'Unit' : 'None');
   const actions = controllable
-    ? `<div class="inspector-actions"><button id="inspectorMove" class="inspector-action move-action ${selectedMode === 'move' ? 'is-selected' : ''} ${canMove ? '' : 'no-budget'}" style="--movement-fill:${movementFill}%" ${!canMove ? 'disabled' : ''}><span>MOVE</span><small>${Math.round(activeTroop.availableMovement)} DIST</small></button><button id="inspectorAttack" class="inspector-action attack-action ${selectedMode === 'attack' ? 'is-selected' : ''} ${canAttack ? '' : 'no-budget'}" ${!canAttack ? 'disabled' : ''} title="${hasTargetInRange ? '' : 'No valid target in attack range'}"><span>ATTACK</span><small>${s.attackCost} AC · ${activeTroop.ac} LEFT</small></button></div>`
+    ? `<div class="inspector-actions"><button id="inspectorMove" class="inspector-action move-action ${selectedMode === 'move' ? 'is-selected' : ''} ${canMove ? '' : 'no-budget'}" style="--movement-fill:${movementFill}%" ${!canMove ? 'disabled' : ''}><span>MOVE</span><small>${Math.round(activeTroop.availableMovement)} DIST</small></button><button id="inspectorAttack" class="inspector-action attack-action ${selectedMode === 'attack' ? 'is-selected' : ''} ${canAttack ? '' : 'no-budget'}" ${!canAttack ? 'disabled' : ''} title="${hasTargetInRange ? '' : 'No valid target in attack range'}"><span>ATTACK</span><small>${s.attackCost} AC${attackEnergyCost ? ` · ${attackEnergyCost} ${(s.resourceLabel || 'ENERGY').toUpperCase()}` : ''} · ${activeTroop.ac} LEFT</small></button></div>`
     : '';
   const academyMarkup = academyProgress
     ? `<button class="inspector-academy-button" id="inspectorAcademy" type="button">ACADEMY UPGRADES · LV ${academyProgress.level}</button>`
     : '';
-  const metricsMarkup = `<div class="inspector-metrics"><span>HP <b>${activeTroop.hp}/${activeTroop.maxHp}</b></span>${s.isNeutralMonster && activeTroop.camp ? `<span>CAMP RANGE <b>${activeTroop.camp.radius}</b></span><span>CAMP VISUAL RADIUS <b>${activeTroop.camp.visualRadius}</b></span>` : ''}${distanceLinkMarkup}${s.isBuilding ? '<span>TYPE <b>BUILDING</b></span><span>DECAY <b>Each turn</b></span>' : `<span>FORCE <b>${s.force}</b></span><span>ATTACK <b>${Math.round(attributes.atk)}</b></span><span>POWER <b>${Math.round(attributes.apt)}</b></span><span>ARMOR <b>${attributes.armor.toFixed(1)}</b></span><span>MAGIC RESIST <b>${attributes.magicResist.toFixed(1)}</b></span><span>CRIT CHANCE <b>${attributes.criticalChance.toFixed(1)}%</b></span><span>CRIT DAMAGE <b>${150 + attributes.criticalDamage}%</b></span><span>TENACITY <b>${attributes.tenacity.toFixed(1)}%</b></span><span>RANGE <b>${activeTroop.attackRange}</b></span><span>SIGHT <b>${activeTroop.sightRange}</b></span><span>${s.movementType === 'air' ? 'FLY MOVE' : 'MOVE'} <b>${Math.round(activeTroop.availableMovement)}/${Math.round(attributes.movement)}</b></span>${attributes.healthRegenPerTurn > 0 ? `<span>TEAM REGEN <b>${Math.round(attributes.healthRegenPerTurn * 100)}% MAX HP / TURN</b></span>` : ''}`}${s.flatArmorPen ? `<span>ARMOR PEN <b>${s.flatArmorPen}</b></span>` : ''}${resourceDisplay}<span>AC <b>${activeTroop.ac}</b></span></div>`;
+  const metricsMarkup = `<div class="inspector-metrics"><span>HP <b>${activeTroop.hp}/${activeTroop.maxHp}</b></span>${s.isNeutralMonster && activeTroop.camp ? `<span>CAMP RANGE <b>${activeTroop.camp.radius}</b></span><span>CAMP VISUAL RADIUS <b>${activeTroop.camp.visualRadius}</b></span>` : ''}${distanceLinkMarkup}${s.isBuilding ? '<span>TYPE <b>BUILDING</b></span><span>DECAY <b>Each turn</b></span>' : `<span>FORCE <b>${s.force}</b></span><span>ATTACK <b>${Math.round(attributes.atk)}</b></span><span>POWER <b>${Math.round(attributes.apt)}</b></span><span>ARMOR <b>${attributes.armor.toFixed(1)}</b></span><span>MAGIC RESIST <b>${attributes.magicResist.toFixed(1)}</b></span><span>CRIT CHANCE <b>${attributes.criticalChance.toFixed(1)}%</b></span><span>CRIT DAMAGE <b>${150 + attributes.criticalDamage}%</b></span><span>TENACITY <b>${attributes.tenacity.toFixed(1)}%</b></span><span>RANGE <b>${activeTroop.attackRange}</b></span><span>SIGHT <b>${activeTroop.sightRange}</b></span><span>${s.movementType === 'air' ? 'FLY MOVE' : 'MOVE'} <b>${Math.round(activeTroop.availableMovement)}/${Math.round(attributes.movement)}</b></span>${attributes.healthRegenPerTurn > 0 ? `<span>TEAM REGEN <b>${Math.round(attributes.healthRegenPerTurn * 100)}% MAX HP / TURN</b></span>` : ''}`}${penetrationMarkup}${resourceDisplay}<span>AC <b>${activeTroop.ac}</b></span></div>`;
   const detailsMarkup = inspectorExpanded
     ? `${metricsMarkup}<div class="inspector-abilities">FOCUS · ${focusedName} &nbsp; · &nbsp; ABILITIES · ${abilityNames}</div><div class="inspector-effects"><span class="effects-label">EFFECTS</span><div class="effect-status-list">${effectIcons}</div>${academyMarkup}</div>`
     : '';
@@ -558,7 +572,7 @@ function showCardInfo(card) {
   if (card.kind === 'troop') {
     const hero = game.stats[card.troopId];
     if (!hero) return;
-    const abilities = Object.values(game.abilities).filter((ability) => ability.troop === card.troopId);
+    const abilities = Object.values(game.abilities).filter((ability) => ability.troop === card.troopId && !ability.temporaryActionOnly);
     const team = game.turns.currentTeam;
     const progress = game.players[team].academyProgress(card.troopId);
     el.classList.add('hero-card-modal');
@@ -769,6 +783,7 @@ function moveSelected(p) {
 }
 canvas.onmousemove = (e) => {
   hover = fieldPoint(e);
+  canvas.style.cursor = macronJobAt(hover) && activeTroop ? 'pointer' : '';
   updateTargetingPreview();
 };
 canvas.onclick = (e) => {
@@ -777,6 +792,16 @@ canvas.onclick = (e) => {
   hover = p;
   updateTargetingPreview(performance.now());
   if (selectedMode === 'select') {
+    const job = macronJobAt(p);
+    if (job && activeTroop && activeTroop.team === game.turns.currentTeam) {
+      const owner = game.board.troops.find((unit) => unit.id === job.crossingOwnerId && unit.hp > 0);
+      if (owner && game.applyHeroHook(owner, 'onJobClicked', activeTroop, job)) {
+        toast(`${activeTroop.stats.name} is dashing to the briefcase`);
+        renderUI();
+        return;
+      }
+      if (!owner) toast('That briefcase is no longer available');
+    }
     const aura = auraAtBoundary(p);
     if (aura) {
       activeAura = aura;
@@ -1107,6 +1132,55 @@ function drawExtras() {
     c.restore();
   }
   renderer.drawWandererZones(c, game);
+  for (const crossing of game.board.macronCrosswalks || []) {
+    if (crossing.expiresAt <= game.turns.turnNumber) continue;
+    c.save();
+    const dx = crossing.end.x - crossing.start.x;
+    const dy = crossing.end.y - crossing.start.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const normal = { x: -dy / length, y: dx / length };
+    c.globalAlpha = 0.38;
+    c.strokeStyle = crossing.team === 0 ? '#55e1dd' : '#ff6978';
+    c.lineCap = 'round'; c.lineWidth = crossing.width;
+    c.beginPath(); c.moveTo(crossing.start.x, crossing.start.y); c.lineTo(crossing.end.x, crossing.end.y); c.stroke();
+    c.globalAlpha = 0.65; c.strokeStyle = '#fff5db'; c.lineWidth = 2;
+    c.setLineDash([9, 8]); c.beginPath(); c.moveTo(crossing.start.x, crossing.start.y); c.lineTo(crossing.end.x, crossing.end.y); c.stroke(); c.setLineDash([]);
+    for (let distance = 10; distance < length - 4; distance += 18) {
+      const x = crossing.start.x + dx / length * distance;
+      const y = crossing.start.y + dy / length * distance;
+      c.globalAlpha = 0.5; c.strokeStyle = '#fff4da'; c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(x - normal.x * crossing.width * 0.34, y - normal.y * crossing.width * 0.34);
+      c.lineTo(x + normal.x * crossing.width * 0.34, y + normal.y * crossing.width * 0.34);
+      c.stroke();
+    }
+    c.restore();
+  }
+  for (const job of game.board.macronJobs || []) {
+    if (job.expiresAt <= game.turns.turnNumber) continue;
+    const hovered = Math.hypot(hover.x - job.x, hover.y - job.y) <= 22;
+    c.save(); c.translate(job.x, job.y); c.shadowColor = '#ffc857'; c.shadowBlur = hovered ? 18 : 10;
+    c.fillStyle = '#241f2be8'; c.strokeStyle = '#f8cc6b'; c.lineWidth = hovered ? 2 : 1.5;
+    c.beginPath(); c.roundRect(-7, -5, 14, 10, 2); c.fill(); c.stroke();
+    c.beginPath(); c.roundRect(-3, -8, 6, 4, 1.5); c.stroke();
+    c.fillStyle = '#f8cc6b'; c.fillRect(-1, -2, 2, 4); c.restore();
+  }
+  for (const zone of game.board.boundaryZones || []) {
+    if (zone.active === false || !zone.visual) continue;
+    c.save(); c.fillStyle = zone.visual.fill || '#d7bcff16'; c.strokeStyle = zone.visual.stroke || '#d8b8ff'; c.lineWidth = zone.visual.lineWidth || 4; c.shadowColor = zone.visual.stroke || '#bd8dff'; c.shadowBlur = 14;
+    if (zone.shape === 'hex') {
+      c.beginPath();
+      for (let index = 0; index < 6; index++) {
+        const x = zone.x + Math.cos(index * Math.PI / 3) * zone.radius;
+        const y = zone.y + Math.sin(index * Math.PI / 3) * zone.radius;
+        if (index) c.lineTo(x, y); else c.moveTo(x, y);
+      }
+      c.closePath(); c.fill(); c.stroke();
+    } else { c.beginPath(); c.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2); c.fill(); c.stroke(); }
+    const image = renderer.boundaryZoneImages.get(zone.visual.sprite);
+    if (image?.complete && image.naturalWidth > 0) c.drawImage(image, zone.x - zone.radius, zone.y - zone.radius, zone.radius * 2, zone.radius * 2);
+    c.restore();
+  }
   for (const troop of game.board.troops) {
     if (troop.stats.isNeutralMonster || troop.hp <= 0 || troop.burrowed || !troop.isMoving()) continue;
     c.save();
@@ -1129,7 +1203,7 @@ function drawExtras() {
     c.restore();
   }
   for (const troop of game.board.troops) {
-    if (troop.stats.isNeutralMonster || troop.hp <= 0 || troop.burrowed) continue;
+    if (troop.stats.isNeutralMonster || troop.stats.isMacronBriefcase || troop.hp <= 0 || troop.burrowed) continue;
     renderer.drawTroop(troop);
   }
   renderer.drawWandererCreatures(c, game);

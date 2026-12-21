@@ -48,6 +48,10 @@ export class Renderer {
     this.ctx = canvas.getContext('2d');
     this.arenaBackground = new Image();
     this.arenaBackground.src = new URL('../../assets/arena/arena-background-no-bridges-expanded.png', import.meta.url).href;
+    this.boundaryZoneImages = new Map();
+    const boundaryImage = new Image();
+    boundaryImage.src = new URL('../../assets/heroes/effects/macron-republican-arena.png', import.meta.url).href;
+    this.boundaryZoneImages.set('macron-republican-arena.png', boundaryImage);
     this.bridgeImages = new Map();
     for (const bridge of GAME_PARAMS.arena.bridges) {
       if (this.bridgeImages.has(bridge.sprite)) continue;
@@ -705,10 +709,10 @@ export class Renderer {
     c.scale(t.size, t.size);
     const color = t.team === 0 ? '#55e1dd' : '#ff6978';
     const spin = this.game?.board.attackAnimations.find((animation) =>
-      animation.attacker === t && animation.style === 'spin',
+      animation.attacker === t && animation.style === 'spin' && animation.elapsed >= (animation.delaySeconds || 0),
     );
     const weaponSwing = this.game?.board.attackAnimations.find((animation) =>
-      animation.attacker === t && animation.style === 'weapon-swing',
+      animation.attacker === t && animation.style === 'weapon-swing' && animation.elapsed >= (animation.delaySeconds || 0),
     );
     if (t.momentumMagnitude > 0.001 && t.momentumMaximum > 0) {
       const progress = Math.min(1, t.momentumMagnitude / t.momentumMaximum);
@@ -750,7 +754,7 @@ export class Renderer {
     }
     c.save();
     if (spin) {
-      const progress = Math.max(0, Math.min(1, spin.elapsed / spin.duration));
+      const progress = Math.max(0, Math.min(1, (spin.elapsed - (spin.delaySeconds || 0)) / spin.duration));
       c.rotate(Math.PI * 2 * spin.spinRevolutions * progress);
     }
     c.fillStyle = color;
@@ -798,7 +802,7 @@ export class Renderer {
         : (t.facing || 0);
       c.rotate(weaponFacing + (weaponVisual?.angleOffset || 0));
       if (weaponSwing) {
-        const progress = Math.max(0, Math.min(1, weaponSwing.elapsed / weaponSwing.duration));
+        const progress = Math.max(0, Math.min(1, (weaponSwing.elapsed - (weaponSwing.delaySeconds || 0)) / weaponSwing.duration));
         c.rotate(-1.05 + Math.sin(progress * Math.PI) * 2.25);
       }
       c.drawImage(weapon,
@@ -1104,7 +1108,8 @@ export class Renderer {
   drawAttackAnimations(game) {
     const c = this.ctx;
     for (const animation of game.board.attackAnimations) {
-      const progress = Math.max(0, Math.min(1, animation.elapsed / animation.duration));
+      if (animation.elapsed < (animation.delaySeconds || 0)) continue;
+      const progress = Math.max(0, Math.min(1, (animation.elapsed - (animation.delaySeconds || 0)) / animation.duration));
       const attacker = animation.attacker;
       const target = animation.target;
       if (animation.kind === 'origami-projectile') {
@@ -1137,16 +1142,29 @@ export class Renderer {
         const distance = Math.hypot(dx, dy) || 1;
         const sourceRadius = attacker.collisionRadius || attacker.radius || 0;
         const targetRadius = target.collisionRadius || target.radius || 0;
-        const startX = start.x + sourceRadius * dx / distance;
-        const startY = start.y + sourceRadius * dy / distance;
+        const normalX = -dy / distance;
+        const normalY = dx / distance;
+        const handSide = animation.projectileHandSide === 'right' ? 1 : animation.projectileHandSide === 'left' ? -1 : 0;
+        const startX = start.x + sourceRadius * dx / distance + normalX * handSide * animation.projectileHandOffset;
+        const startY = start.y + sourceRadius * dy / distance + normalY * handSide * animation.projectileHandOffset;
         const endX = target.x - targetRadius * dx / distance;
         const endY = target.y - targetRadius * dy / distance;
-        const x = startX + (endX - startX) * progress;
-        const y = startY + (endY - startY) * progress;
-        const color = animation.damageType === 'heal'
+        const controlX = (startX + endX) / 2 + normalX * animation.projectileArcOffset;
+        const controlY = (startY + endY) / 2 + normalY * animation.projectileArcOffset;
+        const pointAt = (t) => {
+          const inverse = 1 - t;
+          return {
+            x: inverse * inverse * startX + 2 * inverse * t * controlX + t * t * endX,
+            y: inverse * inverse * startY + 2 * inverse * t * controlY + t * t * endY,
+          };
+        };
+        const projectile = pointAt(progress);
+        const trailLength = 15 * Math.sqrt(attacker.size || 1);
+        const trailProgress = Math.min(progress, trailLength / Math.max(1, Math.hypot(endX - startX, endY - startY)));
+        const tail = pointAt(Math.max(0, progress - trailProgress));
+        const color = animation.projectileColor || (animation.damageType === 'heal'
           ? '#79f2ae'
-          : animation.damageType === 'magic' ? '#81aaff' : '#ffd875';
-        const tail = 15 * Math.sqrt(attacker.size || 1);
+          : animation.damageType === 'magic' ? '#81aaff' : '#ffd875');
         c.save();
         c.globalAlpha = 1 - progress * 0.25;
         c.strokeStyle = color;
@@ -1155,12 +1173,12 @@ export class Renderer {
         c.shadowColor = color;
         c.shadowBlur = 12;
         c.beginPath();
-        c.moveTo(x - dx / distance * tail, y - dy / distance * tail);
-        c.lineTo(x, y);
+        c.moveTo(tail.x, tail.y);
+        c.lineTo(projectile.x, projectile.y);
         c.stroke();
         c.fillStyle = '#fff7dc';
         c.beginPath();
-        c.arc(x, y, 4.5 * Math.sqrt(attacker.size || 1), 0, Math.PI * 2);
+        c.arc(projectile.x, projectile.y, 4.5 * Math.sqrt(attacker.size || 1), 0, Math.PI * 2);
         c.fill();
         c.restore();
         continue;

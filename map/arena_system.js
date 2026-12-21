@@ -1,8 +1,15 @@
 import { GAME_PARAMS } from '../stats/constants/index.js';
 import { NEUTRAL_DRAGON_STATS } from '../stats/dragons/dragon.js';
 import { RADIUS_PER_SIZE } from '../combat/units/stats.js';
+import { boundaryZoneBlocksMovement } from './boundary_zones.js';
 
 export const ArenaSystem = (Base) => class ArenaSystem extends Base {
+  cleanBoundaryZones() {
+    const livingIds = new Set(this.board.troops.filter((unit) => unit.hp > 0).map((unit) => unit.id));
+    this.board.boundaryZones = (this.board.boundaryZones || []).filter((zone) =>
+      zone.active !== false && (!zone.participantIds?.length || zone.participantIds.every((id) => livingIds.has(id))),
+    );
+  }
   isOnGrass(troop) {
     if (!troop || troop.stats?.isBuilding) return false;
     const { x, y } = troop;
@@ -140,6 +147,9 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
     this.board.grassPatches = this.board.grassPatches.filter((patch) => patch.remainingTurns > 0);
   }
   isBlockedByTerrain(x, y, radius = 20, movementType = 'ground', unit = null) {
+    if (unit?.ignoreObstaclesDuringDash)
+      return x < radius || x > this.board.width - radius || y < radius || y > this.board.height - radius;
+    if (unit && boundaryZoneBlocksMovement(this.board, unit, x, y, radius)) return true;
     const hazard = this.board.centralHazard;
     if (this.neutralDragon?.alive && hazard.phase !== 'vortex' &&
       Math.hypot(this.neutralDragon.x - x, this.neutralDragon.y - y) < this.neutralDragon.collisionRadius + radius + 0.5)
