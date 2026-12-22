@@ -309,44 +309,59 @@ export class JungleCamp {
     const damage = (behavior.modifyBasicAttackDamage?.({ camp: this, monster, baseDamage }) ?? baseDamage) +
       (behavior.attackBonus?.({ camp: this, monster }) || 0);
     const splashRadius = profile.splashRadius ?? monster.attackSplashRadius;
-    const targets = splashRadius > 0
-      ? this.enemiesInCamp(target.team).filter((unit) => Math.hypot(unit.x - target.x, unit.y - target.y) <= splashRadius + unit.collisionRadius)
-      : [target];
-    this.game.startBasicAttackAnimation(monster, target, {
-      damageType,
-    });
-    const hitTargets = new Set();
-    const hit = (victim, rawDamage) => {
-      hitTargets.add(victim);
-      let actual = rawDamage;
-      if (damageType !== 'true') {
-        const resistance = damageType === 'magic' ? victim.magicResist : victim.armor;
-        const flatPen = damageType === 'physical' ? monster.flatArmorPen : monster.flatMagicPen;
-        const percentPen = damageType === 'magic' ? monster.magicPenPercent : monster.armorPenPercent;
-        actual = applyResistance(rawDamage, resistance, damageType, flatPen, percentPen);
+    const resolveImpact = () => {
+      const targets = splashRadius > 0
+        ? this.enemiesInCamp(target.team).filter((unit) => unit.hp > 0 && !unit.burrowed &&
+          Math.hypot(unit.x - target.x, unit.y - target.y) <= splashRadius + unit.collisionRadius)
+        : [];
+      if (splashRadius > 0)
+        this.game.showDamageArea({ x: target.x, y: target.y, radius: splashRadius, team: monster.team });
+      const hitTargets = new Set();
+      const hit = (victim, rawDamage) => {
+        if (!victim || victim.hp <= 0 || victim.burrowed || victim.isUntargetable) return;
+        hitTargets.add(victim);
+        let actual = rawDamage;
+        if (damageType !== 'true') {
+          const resistance = damageType === 'magic' ? victim.magicResist : victim.armor;
+          const flatPen = damageType === 'physical' ? monster.flatArmorPen : monster.flatMagicPen;
+          const percentPen = damageType === 'magic' ? monster.magicPenPercent : monster.armorPenPercent;
+          actual = applyResistance(rawDamage, resistance, damageType, flatPen, percentPen);
+        }
+        const dealt = this.game.applyDamage(victim, actual, monster, {
+          ranged: monster.monsterConfig.attackStyle === 'ranged', damageType,
+          mitigationRatio: rawDamage > 0 ? Math.min(1, actual / rawDamage) : 1,
+        });
+        behavior.afterHit?.({ camp: this, monster, target: victim, actualDamage: dealt ?? actual, source: monster });
+      };
+      if (target.hp > 0) hit(target, damage);
+      for (const victim of targets) {
+        if (victim !== target) hit(victim, damage * 0.5);
       }
-      const dealt = this.game.applyDamage(victim, actual, monster, {
-        ranged: monster.monsterConfig.attackStyle === 'ranged', damageType,
-        mitigationRatio: rawDamage > 0 ? Math.min(1, actual / rawDamage) : 1,
-      });
-      behavior.afterHit?.({ camp: this, monster, target: victim, actualDamage: dealt ?? actual, source: monster });
+      const chain = monster.monsterConfig.chain;
+      if (chain) {
+        const chained = this.game.board.troops.filter((unit) =>
+          unit.team === target.team && unit.hp > 0 && !unit.burrowed && !unit.isUntargetable && monster.canTarget(unit),
+        )
+          .filter((unit) => !hitTargets.has(unit) && Math.hypot(unit.x - target.x, unit.y - target.y) <= chain.radius + unit.collisionRadius)
+          .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))[0];
+        if (chained) hit(chained, damage * chain.damageMultiplier);
+      }
+      if (hitTargets.size) {
+        behavior.afterAttack?.({ camp: this, monster, target, damage, profile });
+        this.game.addEvent(`${monster.stats.name} attacked ${target.stats.name}.`, null);
+      }
+      this.game.board.removeDefeated();
+      this.game.resolveStructureOutcomes();
     };
-    for (const victim of [target, ...targets.filter((unit) => unit !== target)]) {
-      const attackDamage = victim === target ? damage : damage * 0.5;
-      hit(victim, attackDamage);
-    }
-    const chain = monster.monsterConfig.chain;
-    if (chain) {
-      const chained = this.game.board.troops.filter((unit) =>
-        unit.team === target.team && unit.hp > 0 && !unit.burrowed && !unit.isUntargetable && monster.canTarget(unit),
-      )
-        .filter((unit) => !hitTargets.has(unit) && Math.hypot(unit.x - target.x, unit.y - target.y) <= chain.radius + unit.collisionRadius)
-        .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))[0];
-      if (chained) hit(chained, damage * chain.damageMultiplier);
-    }
-    behavior.afterAttack?.({ camp: this, monster, target, damage, profile });
     monster.campAttackIndex += 1;
-    this.game.addEvent(`${monster.stats.name} attacked ${target.stats.name}.`, null);
+    if (monster.monsterConfig.attackStyle === 'ranged') {
+      const animation = this.game.startBasicAttackAnimation(monster, target, {
+        damageType,
+      });
+      animation.onProjectileImpact = resolveImpact;
+    } else {
+      resolveImpact();
+    }
     return damage;
   }
 

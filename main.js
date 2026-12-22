@@ -1647,7 +1647,8 @@ function drawExtras() {
     const dx = target.x - projectile.from.x;
     const dy = target.y - projectile.from.y;
     const distance = Math.hypot(dx, dy) || 1;
-    const sourceRadius = projectile.source?.collisionRadius || projectile.source?.radius || 0;
+    const sourceUnit = projectile.source || projectile.caster;
+    const sourceRadius = sourceUnit?.collisionRadius || sourceUnit?.radius || 0;
     const targetRadius = target.collisionRadius || target.radius || 0;
     const startX = projectile.from.x + dx / distance * sourceRadius;
     const startY = projectile.from.y + dy / distance * sourceRadius;

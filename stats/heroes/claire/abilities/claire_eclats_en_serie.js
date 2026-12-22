@@ -14,11 +14,11 @@ export const ABILITY = {
   followupsPerTarget: 3,
   sameGenerationDamageRetention: 0.7,
   buildingDamageMultiplier: 0.4,
-  projectileSpeedByGeneration: [280, 56, 56],
+  projectileSpeedByGeneration: [140, 56, 56],
   explosionVisualKey: 'claireSkill3Explosion',
   projectileHitRadius: 5,
   projectileVisualRadii: [13, 9, 6],
-  description: 'Lance un ballon jusqu’à 140 unités à 280 unités d’arène par seconde. Il explose au premier ennemi rencontré ou à la fin de sa trajectoire (rayon 70). Chaque cible touchée, sauf la cible initiale, peut envoyer un ballon moyen (rayon 56) vers jusqu’à trois cibles proches. Chaque ballon moyen envoie de la même façon jusqu’à trois petits ballons (rayon 42). Les explosions sont affichées en cercle au rayon correspondant; les projectiles de la génération suivante partent après la disparition de l’explosion, visible 0,5 seconde. Tous les dégâts sont appliqués à la fin de la chaîne. Les ballons secondaire et tertiaire vont à 56 unités par seconde. Les explosions d’une même génération infligent chacune 30 % de moins à une cible déjà touchée par cette génération. Les bâtiments subissent 60 % de dégâts en moins.',
+  description: 'Lance un ballon jusqu’à 140 unités à 140 unités d’arène par seconde. Il explose au premier ennemi rencontré ou à la fin de sa trajectoire (rayon 70). Chaque cible touchée, sauf la cible initiale, peut envoyer un ballon moyen (rayon 56) vers jusqu’à trois cibles proches. Chaque ballon moyen envoie de la même façon jusqu’à trois petits ballons (rayon 42). Les explosions sont affichées en cercle au rayon correspondant pendant 0,75 seconde; les projectiles de la génération suivante partent après leur disparition. Tous les dégâts sont appliqués à la fin de la chaîne. Les ballons secondaire et tertiaire vont à 56 unités par seconde. Les explosions d’une même génération infligent chacune 30 % de moins à une cible déjà touchée par cette génération. Les bâtiments subissent 60 % de dégâts en moins.',
 };
 
 export default ABILITY;

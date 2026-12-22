@@ -118,7 +118,9 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
         } else {
           attacks.push(targetless
             ? `${this.teamName(player.team)} ${troop.stats.name} used ${troop.stats.basicAttack.name || 'its basic action'}`
-            : `${this.teamName(player.team)} ${troop.stats.name} dealt ${result} ${troop.stats.basicAttack.damageType} damage to ${targetName}`);
+            : troop.stats.attackStyle === 'ranged'
+              ? `${this.teamName(player.team)} ${troop.stats.name} launched a projectile toward ${targetName}`
+              : `${this.teamName(player.team)} ${troop.stats.name} dealt ${result} ${troop.stats.basicAttack.damageType} damage to ${targetName}`);
         }
       }
       if (!attacksThisPass) break;

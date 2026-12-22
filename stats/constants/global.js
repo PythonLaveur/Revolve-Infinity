@@ -80,8 +80,8 @@ export const GLOBAL_PARAMS = {
   },
   "combat": {
     "repeatedBasicAttackAnimationSpacingSeconds": 0.25,
-    "projectileAnimationSpeedUnitsPerSecond": 280,
-    "damageAreaVisualDurationSeconds": 0.5
+    "projectileAnimationSpeedUnitsPerSecond": 140,
+    "damageAreaVisualDurationSeconds": 0.75
   },
   "floatingNumbers": {
     "durationSeconds": 1.8

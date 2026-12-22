@@ -121,30 +121,34 @@ export class NeutralDragon {
     if (!primary) return false;
     const baseDamage = NEUTRAL_DRAGON_STATS.basicDamage * this.variant.damageMultiplier;
     const radius = NEUTRAL_DRAGON_STATS.splashRadius * this.variant.zoneRadiusMultiplier;
-    const nearby = game.board.troops.filter((unit) =>
-      unit.team === team && unit.hp > 0 && !unit.burrowed &&
-      Math.hypot(unit.x - primary.x, unit.y - primary.y) <= radius + unit.collisionRadius,
-    );
-    const victims = [primary, ...nearby.filter((unit) => unit !== primary)];
-    game.showDamageArea({ x: primary.x, y: primary.y, radius, team: 1 - team, neutralDragon: true, duration: 0.8, remainingSeconds: 0.8 });
-    game.board.attackAnimations.push({
-      kind: 'projectile', attacker: this.attackSource(team), target: primary,
-      from: { x: this.x, y: this.y }, damageType: 'physical', elapsed: 0, duration: 0.5,
-    });
-    for (let index = 0; index < victims.length; index++) {
-      const target = victims[index];
-      const fixedRaw = baseDamage * (index === 0 ? 1 : NEUTRAL_DRAGON_STATS.splashFixedDamageFraction);
-      const hpRaw = target.hp * NEUTRAL_DRAGON_STATS.currentHpMagicDamageFraction * this.variant.damageMultiplier;
-      this.applyDragonDamage(game, target, fixedRaw, 'physical', index > 0);
-      this.applyDragonDamage(game, target, hpRaw, 'magic', index > 0);
-      if (this.variant.waterSlow && target.hp > 0) {
-        target.addEffect({ id: `neutral-dragon-water-${team}`, type: 'move-speed', displayLabel: 'Water Dragon slow', multiplier: 0.75, remainingTurns: 4 });
-        target.addEffect({ id: `neutral-dragon-water-ac-${team}`, type: 'ac-generation', displayLabel: 'Water Dragon drain', multiplier: 0.75, remainingTurns: 4 });
+    const source = this.attackSource(team);
+    const projectile = game.startBasicAttackAnimation(source, primary, { damageType: 'physical' });
+    projectile.onProjectileImpact = () => {
+      const impactX = primary.x;
+      const impactY = primary.y;
+      const nearby = game.board.troops.filter((unit) =>
+        unit !== primary && unit.team === team && unit.hp > 0 && !unit.burrowed &&
+        Math.hypot(unit.x - impactX, unit.y - impactY) <= radius + unit.collisionRadius,
+      );
+      const victims = [primary, ...nearby];
+      game.showDamageArea({ x: impactX, y: impactY, radius, team: 1 - team, neutralDragon: true });
+      for (let index = 0; index < victims.length; index++) {
+        const target = victims[index];
+        if (target.hp <= 0) continue;
+        const fixedRaw = baseDamage * (index === 0 ? 1 : NEUTRAL_DRAGON_STATS.splashFixedDamageFraction);
+        const hpRaw = target.hp * NEUTRAL_DRAGON_STATS.currentHpMagicDamageFraction * this.variant.damageMultiplier;
+        this.applyDragonDamage(game, target, fixedRaw, 'physical', index > 0);
+        this.applyDragonDamage(game, target, hpRaw, 'magic', index > 0);
+        if (this.variant.waterSlow && target.hp > 0) {
+          target.addEffect({ id: `neutral-dragon-water-${team}`, type: 'move-speed', displayLabel: 'Water Dragon slow', multiplier: 0.75, remainingTurns: 4 });
+          target.addEffect({ id: `neutral-dragon-water-ac-${team}`, type: 'ac-generation', displayLabel: 'Water Dragon drain', multiplier: 0.75, remainingTurns: 4 });
+        }
       }
-    }
-    game.addEvent(`${this.variant.name} attacked ${game.teamName(team)}${nearby.length > 1 ? ` and splashed ${nearby.length - 1} nearby unit(s)` : ''}.`, team);
-    game.board.removeDefeated();
-    for (const player of game.players) player.units = player.units.filter((unit) => unit.hp > 0);
+      game.addEvent(`${this.variant.name} attacked ${game.teamName(team)}${nearby.length ? ` and splashed ${nearby.length} nearby unit(s)` : ''}.`, team);
+      game.board.removeDefeated();
+      for (const player of game.players) player.units = player.units.filter((unit) => unit.hp > 0);
+      game.resolveStructureOutcomes();
+    };
     return true;
   }
   attackSource(targetTeam) {

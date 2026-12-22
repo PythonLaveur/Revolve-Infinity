@@ -64,7 +64,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       this.board.removeDefeated();
       return 0;
     }
-    this.startBasicAttackAnimation(troop, resolvedTarget, { ...profile, damageType: attackDamageType }, allyHeal);
+    const attackAnimation = this.startBasicAttackAnimation(troop, resolvedTarget, { ...profile, damageType: attackDamageType }, allyHeal);
     troop.currentBasicAttackAnimationDelaySeconds = 0;
     if (allyHeal) {
       return this.applyHeroHook(troop, 'healAllies', resolvedTarget, enemies, profile);
@@ -101,6 +101,32 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       ? (troop.stats.structureDamageMultiplier ?? 1)
       : 1;
     const damage = Math.round(calculateDamage(resolvedTarget) * damageMultiplier);
+    if (troop.stats.attackStyle === 'ranged') {
+      const attackGroup = {
+        pendingCount: 0,
+        attacker: troop,
+        primaryTarget: resolvedTarget,
+        profile: { ...profile },
+        totalDamage: 0,
+        hitTargets: [],
+      };
+      this.queueBasicAttackProjectile(troop, resolvedTarget, profile, {
+        attackGroup,
+        animation: attackAnimation,
+        raw,
+        damageType: attackDamageType,
+        critical: isCritical,
+        criticalMultiplier,
+        actionId: troop.currentCombatActionId,
+        armorPenetration: troop.flatArmorPen,
+        magicPenetration: troop.flatMagicPen,
+        armorPenPercent: troop.armorPenPercent,
+        magicPenPercent: troop.magicPenPercent,
+        splashRadius: (troop.stats.basicAttack.aoeRadius || 0) * (troop.skillStatMultiplier?.('basicAttackRadius') || 1),
+      });
+      troop.focus = resolvedTarget;
+      return damage;
+    }
     this.history.reduction(troop, resolvedTarget, raw * damageMultiplier - damage);
     const splashRadius = (troop.stats.basicAttack.aoeRadius || 0) * (troop.skillStatMultiplier?.('basicAttackRadius') || 1);
     const splashCenter = profile.aoeCenter === 'attacker' ? troop : resolvedTarget;
@@ -176,13 +202,146 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
     }
     return totalDamage;
   }
+  queueBasicAttackProjectile(attacker, target, profile, options = {}) {
+    if (!attacker || !target || !profile) return 0;
+    const effective = attacker.effectiveAttributes;
+    const criticalChance = Math.max(0, Math.min(100, effective.criticalChance || 0));
+    const critical = options.critical ?? (profile.canCrit !== false && Math.random() * 100 < criticalChance);
+    const criticalMultiplier = options.criticalMultiplier ?? (critical ? (150 + (effective.criticalDamage || 0)) / 100 : 1);
+    const targetHpBonus = target.stats ? Math.round((target.maxHp || 0) * (profile.targetMaxHpFraction || 0)) : 0;
+    const raw = options.raw ?? (scaleDamage(attacker.effectiveScalingStats, profile.scaling || {}) + targetHpBonus) *
+      (attacker.skillStatMultiplier?.('basicAttackDamage') || 1) * (profile.damageMultiplier || 1) * criticalMultiplier;
+    const group = options.attackGroup || {
+      pendingCount: 0,
+      attacker,
+      primaryTarget: target,
+      profile: { ...profile },
+      totalDamage: 0,
+      hitTargets: [],
+    };
+    group.pendingCount += 1;
+    group.primaryTarget ||= target;
+    const animation = options.animation || this.startBasicAttackAnimation(attacker, target, profile, false);
+    animation.basicAttackResolution = {
+      attacker,
+      target,
+      profile: { ...profile },
+      raw,
+      damageType: options.damageType || profile.damageType || 'physical',
+      critical,
+      criticalMultiplier,
+      armorPenetration: options.armorPenetration ?? attacker.flatArmorPen,
+      magicPenetration: options.magicPenetration ?? attacker.flatMagicPen,
+      armorPenPercent: options.armorPenPercent ?? attacker.armorPenPercent,
+      magicPenPercent: options.magicPenPercent ?? attacker.magicPenPercent,
+      splashRadius: options.splashRadius ?? ((attacker.stats.basicAttack?.aoeRadius || 0) * (attacker.skillStatMultiplier?.('basicAttackRadius') || 1)),
+      actionId: options.actionId || attacker.currentCombatActionId,
+      attackGroup: group,
+      metadata: options.metadata || null,
+    };
+    const resistance = (options.damageType || profile.damageType) === 'magic'
+      ? target.magicResist ?? target.stats?.magicResist ?? 0
+      : target.armor ?? target.stats?.armor ?? 0;
+    const type = options.damageType || profile.damageType || 'physical';
+    const flatPen = type === 'physical' ? (options.armorPenetration ?? attacker.flatArmorPen) : (options.magicPenetration ?? attacker.flatMagicPen);
+    const percentPen = type === 'magic' ? (options.magicPenPercent ?? attacker.magicPenPercent) : (options.armorPenPercent ?? attacker.armorPenPercent);
+    const predictedRaw = type === 'true'
+      ? raw
+      : type === 'mixed'
+      ? applyResistance(raw / 2, target.armor ?? target.stats?.armor ?? 0, 'physical', options.armorPenetration ?? attacker.flatArmorPen, options.armorPenPercent ?? attacker.armorPenPercent) +
+        applyResistance(raw / 2, target.magicResist ?? target.stats?.magicResist ?? 0, 'magic', options.magicPenetration ?? attacker.flatMagicPen, options.magicPenPercent ?? attacker.magicPenPercent)
+      : applyResistance(raw, resistance, type, flatPen, percentPen);
+    const structureMultiplier = !target.stats || target.isArenaStructure ? (attacker.stats.structureDamageMultiplier ?? 1) : 1;
+    return Math.round(predictedRaw * structureMultiplier);
+  }
+  resolveBasicAttackProjectile(animation) {
+    const resolution = animation?.basicAttackResolution;
+    if (!resolution) return;
+    const { attacker, target, profile, raw, damageType, attackGroup } = resolution;
+    const calculateDamage = (victim) => {
+      if (damageType === 'true') return Math.round(raw);
+      if (damageType === 'mixed')
+        return Math.round(
+          applyResistance(raw / 2, victim.armor ?? victim.stats?.armor ?? 0, 'physical', resolution.armorPenetration, resolution.armorPenPercent) +
+          applyResistance(raw / 2, victim.magicResist ?? victim.stats?.magicResist ?? 0, 'magic', resolution.magicPenetration, resolution.magicPenPercent),
+        );
+      const resistance = damageType === 'magic'
+        ? victim.magicResist ?? victim.stats?.magicResist ?? 0
+        : victim.armor ?? victim.stats?.armor ?? 0;
+      const flatPen = damageType === 'physical' ? resolution.armorPenetration : resolution.magicPenetration;
+      const percentPen = damageType === 'magic' ? resolution.magicPenPercent : resolution.armorPenPercent;
+      return Math.round(applyResistance(raw, resistance, damageType, flatPen, percentPen));
+    };
+    const structureMultiplier = (victim) => !victim.stats || victim.isArenaStructure
+      ? (attacker.stats.structureDamageMultiplier ?? 1)
+      : 1;
+    const center = profile.aoeCenter === 'attacker' ? attacker : target;
+    const splashRadius = resolution.splashRadius;
+    const candidates = splashRadius > 0 ? this.targetsFor(attacker) : [];
+    const neutralTarget = splashRadius > 0 ? this.neutralDragonTargetFor(attacker.team) : null;
+    if (neutralTarget && !candidates.includes(neutralTarget)) candidates.push(neutralTarget);
+    const splashTargets = candidates.filter((victim) =>
+      victim !== target && victim.hp > 0 && !victim.burrowed && !victim.isUntargetable && attacker.canTarget(victim) &&
+      Math.hypot(victim.x - center.x, victim.y - center.y) <= splashRadius + collisionRadiusOf(victim),
+    );
+    const primaryInSplash = splashRadius > 0 && target.hp > 0 &&
+      Math.hypot(target.x - center.x, target.y - center.y) <= splashRadius + collisionRadiusOf(target);
+    const hitsAir = primaryInSplash && movementTypeOf(target) === 'air' ||
+      splashRadius > 0 && splashTargets.some((victim) => movementTypeOf(victim) === 'air');
+    if (splashRadius > 0)
+      this.showDamageArea({ x: center.x, y: center.y, radius: splashRadius, team: attacker.team, visualKey: attacker.stats.basicAttack.areaVisualKey });
+    const hitTargets = [];
+    const applyProjectileHit = (victim) => {
+      const resisted = calculateDamage(victim);
+      const damage = Math.round(resisted * structureMultiplier(victim));
+      this.history.reduction(attacker, victim, raw * structureMultiplier(victim) - damage);
+      const dealt = this.applyDamage(victim, damage, attacker, {
+        ranged: true,
+        damageType,
+        actionId: resolution.actionId,
+        sourceActionType: 'basic-attack',
+        critical: resolution.critical,
+        criticalMultiplier: resolution.criticalMultiplier,
+        alsoHitsAir: hitsAir,
+        mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, resisted / raw)) : 1,
+      });
+      hitTargets.push(victim);
+      this.applyHeroHook(attacker, 'onBasicAttackProjectileHit', victim, dealt, profile, resolution);
+      return dealt;
+    };
+    let primaryDamage = 0;
+    if (target.hp > 0 && !target.burrowed && !target.isUntargetable) primaryDamage = applyProjectileHit(target);
+    if (splashRadius > 0) {
+      for (const victim of splashTargets) applyProjectileHit(victim);
+    }
+    const jungleSlow = attacker.effects.find((effect) => effect.type === 'jungle-basic-slow');
+    if (primaryDamage > 0 && jungleSlow && target.hp > 0 && target.addEffect)
+      target.addEffect({
+        id: `monument-killer-slow-${attacker.id}`,
+        type: 'move-speed',
+        multiplier: 1 - jungleSlow.amount,
+        remainingTurns: 2,
+        isNegative: true,
+        displayLabel: 'Slowed by a jungle hunter',
+      });
+    attackGroup.totalDamage += hitTargets.reduce((total, victim) => total + (victim === target ? primaryDamage : 0), 0);
+    attackGroup.hitTargets.push(...hitTargets.filter((victim) => !attackGroup.hitTargets.includes(victim)));
+    attackGroup.pendingCount -= 1;
+    if (attackGroup.pendingCount <= 0) {
+      if (attackGroup.hitTargets.length)
+        this.applyHeroHook(attacker, 'onBasicAttack', attackGroup.primaryTarget, attackGroup.totalDamage, attackGroup.profile, attackGroup.hitTargets);
+      this.board.removeDefeated();
+      this.resolveStructureOutcomes();
+      for (const player of this.players) player.units = player.units.filter((unit) => unit.hp > 0);
+    }
+  }
   startBasicAttackAnimation(attacker, target, profile, healing = false) {
     const ranged = attacker.stats.attackStyle === 'ranged';
-    const distance = Math.hypot(target.x - attacker.x, target.y - attacker.y);
+    const distance = edgeDistanceBetween(attacker, target);
     attacker.facing = Math.atan2(target.y - attacker.y, target.x - attacker.x);
     const styles = ['swing', 'punch', 'hook', 'shove', 'stab'];
     const style = ranged ? null : profile.animation || styles[this.meleeAttackAnimationIndex++ % styles.length];
-    this.board.attackAnimations.push({
+    const animation = {
       kind: ranged ? 'projectile' : 'melee',
       style,
       attacker,
@@ -199,7 +358,9 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       projectileHandOffset: profile.projectileHandOffset || 0,
       projectileArcOffset: profile.projectileArcOffset || 0,
       delaySeconds: (attacker.currentBasicAttackAnimationDelaySeconds || 0) + (profile.animationDelaySeconds || 0),
-    });
+    };
+    this.board.attackAnimations.push(animation);
+    return animation;
   }
   spendAC(troop, amount) {
     if (amount <= 0) return;

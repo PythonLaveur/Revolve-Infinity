@@ -1,5 +1,4 @@
 import { HERO_STATS } from '../../stats/heroes/macron/index.js';
-import { applyResistance, scaleDamage } from '../../combat/units/damage.js';
 import { effectWeightOf } from '../../combat/units/effect_weight.js';
 
 export { HERO_STATS };
@@ -34,37 +33,46 @@ function beforeBasicAttack(game, macron, _target, profile) {
   const projectiles = inArena && volleyPattern.length
     ? volleyPattern.map((index) => baseProjectiles[index]).filter(Boolean)
     : baseProjectiles;
-  let total = 0;
-  const hitTargets = [];
+  const attackGroup = {
+    pendingCount: 0,
+    attacker: macron,
+    primaryTarget: null,
+    profile: { ...profile },
+    totalDamage: 0,
+    hitTargets: [],
+  };
+  let predictedDamage = 0;
   for (const [index, projectile] of projectiles.entries()) {
     const attribute = projectile.stealAttribute;
     const target = chooseChampionTarget(game, macron, attribute, arena);
     if (!target) continue;
-    game.startBasicAttackAnimation(macron, target, {
+    const stealMultiplier = inArena ? profile.arenaStealMultiplier : 1;
+    predictedDamage += game.queueBasicAttackProjectile(macron, target, {
       ...projectile,
       projectileColor: projectile.damageType === 'magic' ? '#4c91ff' : '#f64e68',
       projectileHandSide: projectile.handSide,
       animationDelaySeconds: inArena ? index * profile.arenaVolleySpacingSeconds : 0,
+    }, {
+      attackGroup,
+      actionId: `${macron.currentCombatActionId}:${index}`,
+      metadata: {
+        stealAttribute: projectile.stealAttribute,
+        stealFraction: profile.stealFraction * stealMultiplier,
+        stealDurationTurns: profile.stealDurationTurns,
+      },
     });
-    const rawBase = scaleDamage(macron.effectiveScalingStats, projectile.scaling);
-    const effective = macron.effectiveAttributes;
-    const isCritical = Math.random() * 100 < Math.max(0, Math.min(100, effective.criticalChance || 0));
-    const criticalMultiplier = isCritical ? (150 + (effective.criticalDamage || 0)) / 100 : 1;
-    const raw = rawBase * criticalMultiplier;
-    const resistance = projectile.damageType === 'magic' ? target.magicResist : target.armor;
-    const penetration = projectile.damageType === 'magic' ? macron.flatMagicPen : macron.flatArmorPen;
-    const damage = Math.round(applyResistance(raw, resistance, projectile.damageType, penetration, projectile.damageType === 'magic' ? macron.magicPenPercent : macron.armorPenPercent));
-    const dealt = game.applyDamage(target, damage, macron, { ranged: true, damageType: projectile.damageType, actionId: `${macron.currentCombatActionId}:${index}`, sourceActionType: 'basic-attack', critical: isCritical, criticalMultiplier, mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, damage / raw)) : 1 });
-    total += dealt;
-    hitTargets.push(target);
-    const stealMultiplier = inArena ? profile.arenaStealMultiplier : 1;
-    stealStat(game, macron, target, attribute, profile.stealFraction * stealMultiplier, profile.stealDurationTurns, `${macron.currentCombatActionId}:${index}`);
+    attackGroup.primaryTarget ||= target;
   }
-  macron.focus = hitTargets[0] || null;
-  game.applyHeroHook(macron, 'onBasicAttack', macron.focus, total, profile, hitTargets);
-  game.board.removeDefeated();
-  game.resolveStructureOutcomes();
-  return { handled: true, result: total };
+  macron.focus = attackGroup.primaryTarget;
+  return { handled: true, result: predictedDamage };
+}
+
+function onBasicAttackProjectileHit(game, macron, target, _damage, _profile, projectileResolution) {
+  if (macron.stats.id !== heroId || !target || target.hp <= 0) return;
+  const metadata = projectileResolution?.metadata;
+  if (!metadata?.stealAttribute) return;
+  stealStat(game, macron, target, metadata.stealAttribute, metadata.stealFraction,
+    metadata.stealDurationTurns, projectileResolution.actionId);
 }
 
 function onTurnStart(game, macron) {
@@ -96,5 +104,5 @@ function onHealthDamage(game, _observer, target, source) {
 }
 
 export default function createPassiveBehavior() {
-  return { beforeBasicAttack, onTurnStart, onAttacked, onHostileEffectApplied, onHealingReceived, onBeneficialEffectApplied, onHealthDamage };
+  return { beforeBasicAttack, onBasicAttackProjectileHit, onTurnStart, onAttacked, onHostileEffectApplied, onHealingReceived, onBeneficialEffectApplied, onHealthDamage };
 }

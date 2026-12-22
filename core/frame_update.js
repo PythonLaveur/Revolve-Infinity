@@ -1,4 +1,5 @@
 import { applyResistance } from '../combat/units/damage.js';
+import { collisionRadiusOf } from '../combat/units/stats.js';
 import { MOVEMENT_CONTROL_EFFECT_TYPES } from '../combat/effects/catalog.js';
 import { GAME_PARAMS } from '../stats/constants/index.js';
 
@@ -10,7 +11,17 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
       return;
     }
     this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-    for (const animation of this.board.attackAnimations) animation.elapsed += dt;
+    const completedAttackProjectiles = [];
+    for (const animation of this.board.attackAnimations) {
+      animation.elapsed += dt;
+      if ((animation.basicAttackResolution || typeof animation.onProjectileImpact === 'function') &&
+        animation.elapsed >= (animation.delaySeconds || 0) + animation.duration)
+        completedAttackProjectiles.push(animation);
+    }
+    for (const animation of completedAttackProjectiles) {
+      if (typeof animation.onProjectileImpact === 'function') animation.onProjectileImpact();
+      else this.resolveBasicAttackProjectile(animation);
+    }
     this.board.attackAnimations = this.board.attackAnimations.filter(
       (animation) => animation.elapsed < (animation.delaySeconds || 0) + animation.duration,
     );
@@ -155,7 +166,9 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
       if (this.applyHeroHook(projectile.caster, 'onProjectileFrame', projectile, dt) === true) continue;
       const projectileTarget = projectile.targetUnit || projectile.targetPoint || projectile.to;
       const projectileDistance = projectileTarget
-        ? Math.hypot(projectileTarget.x - projectile.from.x, projectileTarget.y - projectile.from.y)
+        ? Math.max(0,
+          Math.hypot(projectileTarget.x - projectile.from.x, projectileTarget.y - projectile.from.y) -
+          collisionRadiusOf(projectile.caster || projectile.source) - collisionRadiusOf(projectile.targetUnit || projectile.to))
         : 0;
       const projectileSpeed = projectile.speed || GAME_PARAMS.combat.projectileAnimationSpeedUnitsPerSecond;
       projectile.progress += projectileDistance > 0 ? projectileSpeed * dt / projectileDistance : 1;

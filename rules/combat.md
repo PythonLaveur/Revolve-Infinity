@@ -14,9 +14,9 @@ Les attaques automatiques s'ordonnent par AC restant après le coût de l'attaqu
 
 Les unités commencent leur tour sans focus avec leur AC initiale. Avec un focus valide, elles ajoutent leur génération d'AC à tout leur reliquat; aucun plafond égal au coût d'une attaque ne s'applique. Une incapacité dure remet l'AC à la valeur initiale. En fin de tour, une unité sans focus est également réinitialisée. Avant les effets de fin de tour, la résolution alterne attaque automatique, déplacement automatique, puis nouvelle attaque tant qu'un déplacement a eu lieu. Chaque acteur peut attaquer une fois par passe; les passes ordonnent les acteurs par AC restant après une attaque. Les tourelles et bases utilisent les mêmes règles et le même résolveur d'attaque que les autres unités; leurs attaques à distance utilisent le projectile commun. Les monstres de jungle partagent la file AC de l'équipe qu'ils attaquent. Le dragon garde une séquence séparée et frappe l'équipe qu'il cible à la fin du tour correspondant.
 
-Les projectiles visuels des attaques à distance et des capacités se déplacent à 280 unités d'arène par seconde par défaut. Une fiche ou une capacité peut préciser une autre vitesse. Cette vitesse ne change pas le moment de résolution des dégâts, sauf si la capacité utilise explicitement le déplacement du projectile comme résolution.
+Les projectiles des attaques à distance et des capacités se déplacent à 140 unités d'arène par seconde par défaut. Une fiche ou une capacité peut préciser une autre vitesse. Les dégâts et, pour une attaque de zone, l'explosion et ses dégâts sont résolus à l'arrivée du projectile. Les explosions de zone restent affichées 0,75 seconde par défaut; une capacité peut prévoir une durée explicite.
 
-La zone visuelle d'une attaque de zone reste affichée 0,5 seconde par défaut. Le rendu peut utiliser un sprite propre à l'attaque; le sprite clarifie la zone d'impact mais ne change ni son rayon ni ses dégâts.
+La zone visuelle d'une attaque de zone reste affichée 0,75 seconde par défaut. Le rendu peut utiliser un sprite propre à l'attaque; le sprite clarifie la zone d'impact mais ne change ni son rayon ni ses dégâts.
 
 ## Dégâts, résistances, boucliers et soins
 
