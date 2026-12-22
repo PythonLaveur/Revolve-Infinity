@@ -73,6 +73,11 @@ function explode(game, claire, data, projectile, center) {
     radius,
     team: claire.team,
     visualKey: data.explosionVisualKey,
+    visualPresentation: {
+      opacity: data.explosionVisualOpacity,
+      initialScale: data.explosionInitialScale,
+      scaleInDurationSeconds: data.explosionScaleInDurationSeconds,
+    },
     abilityId,
     caster: claire,
     chain: projectile.chain,

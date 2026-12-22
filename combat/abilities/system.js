@@ -145,6 +145,13 @@ export function cast(game, card, caster, x, y, target = null) {
     const customCast = game.applyHeroHook(caster, 'castAbility', actionData, {
       x, y, target, card, actionId: actionData.actionInstanceId, teleportDestination, dashPath, summonPlacement,
     });
+    if (customCast?.continueTargeting) {
+      game.targetingContinuation = { caster, card, abilityId: data.id };
+      game.message = customCast.message || 'Choose the next targeting point';
+      return true;
+    }
+    if (game.targetingContinuation?.caster === caster && game.targetingContinuation.abilityId === data.id)
+      game.targetingContinuation = null;
     if (customCast?.handled) {
       // Hero module handled this ability's unique targeting behavior.
     } else if (targeting === 'self') {

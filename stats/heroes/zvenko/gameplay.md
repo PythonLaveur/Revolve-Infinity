@@ -40,9 +40,3 @@
 - À la mort de la cible, un champ circulaire apparaît, ainsi que sa carcasse, pendant 10 tours. L’aire du champ est liée au nombre de grains; la source donne « nombre de grains × 4 × cm », sans préciser l’unité d’aire.
 - Chaque champ rapporte **0,5 DP par cm et par tour**. Plusieurs champs peuvent se cumuler.
 - La carcasse sert de réserve d’armure et possède 80 % de l’armure de l’ennemi tué.
-
-## Déplacement
-
-La MS source est **15 cm par tour propre**, soit **210 unités d’arène par tour propre**. Comme la fiche classe également Zvenko comme bâtiment, la façon dont cette vitesse s’applique reste à préciser.
-
-La source ne définit pas « DP », l’unité du rendement par cm, la conversion des grains en aire, ni la résistance magique des drones. Ces termes sont conservés sans leur attribuer de valeur ou de système absent de la fiche.

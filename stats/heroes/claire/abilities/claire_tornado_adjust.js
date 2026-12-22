@@ -7,9 +7,10 @@ export const ABILITY = {
   targeting: 'area',
   maxOrbitRadius: 154,
   maxRadiusChange: 42,
+  cooldownTurns: 2,
   temporaryActionOnly: true,
   preview: { kind: 'orbit-radius' },
-  description: 'Déplace gratuitement le rayon de Danse tornade de 42 unités au maximum.',
+  description: 'Modifie gratuitement le rayon de Danse tornade de 42 unités au maximum. Réactivation disponible une fois tous les 2 tours.',
 };
 
 export default ABILITY;

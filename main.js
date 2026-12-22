@@ -100,11 +100,13 @@ const effectIconMarkup = (effect) => effect.iconUrl
   ? `<img src="${escapeHtml(effect.iconUrl)}" alt="" draggable="false">`
   : escapeHtml(effect.icon || effectMetadata(effect).icon);
 function effectDurationText(effect) {
+  if (effect.activeUntilRemoved) return 'ACTIF';
   if (Number.isFinite(effect.remainingSeconds)) return `${Math.max(0, effect.remainingSeconds).toFixed(1)}s`;
   if (Number.isFinite(effect.remainingTurns)) return String(Math.max(0, Math.ceil(effect.remainingTurns)));
   return 'P';
 }
 function effectDurationLabel(effect) {
+  if (effect.activeUntilRemoved) return 'Active until interrupted';
   if (Number.isFinite(effect.remainingSeconds)) return `${Math.max(0, effect.remainingSeconds).toFixed(1)} seconds`;
   if (Number.isFinite(effect.remainingTurns)) {
     const turns = Math.max(0, Math.ceil(effect.remainingTurns));
@@ -143,6 +145,13 @@ function effectDetailLines(effect) {
     details.push(`${percent(effect.damageFractionPerStack)} of maximum HP as true area damage per stack, within ${effect.radius} range.`);
   if (effect.type === 'jungle-delayed-damage')
     details.push(`${Number(effect.tickDamage || 0).toFixed(1)} true damage per turn; ${Math.max(0, effect.remainingTurns || 0)} ticks remain.`);
+  if (effect.type === 'momentum-charge')
+    details.push(
+      `Converts ${Math.round((effect.momentumConversionRateBonus || 0) * 100)}% of movement into momentum and prevents forced displacement while active.`,
+      `Stored momentum: ${Number(effect.momentumCurrent || 0).toFixed(1)} / ${Number(effect.momentumMaximum || 0).toFixed(1)}.`,
+      `Charge: ${Math.max(0, Number(effect.chargeTurns) || 0)} / ${Number(effect.chargeTurnsForFullImpact) || 0} turns.`,
+      `Impact damage: ${Math.max(0, Number(effect.impactDamage) || 0)} physical damage.`,
+    );
   if (effect.type === 'move-speed') details.push(`Movement speed multiplier: ×${Number(effect.multiplier || 0).toFixed(2)}.`);
   if (effect.type === 'attack-range') details.push(`Attack range multiplier: ×${Number(effect.multiplier || 0).toFixed(2)}.`);
   if (effect.type === 'sight-range') details.push(`Sight range multiplier: ×${Number(effect.multiplier || 0).toFixed(2)}.`);
@@ -165,8 +174,9 @@ function effectDetailLines(effect) {
   if (effect.type === 'jungle-buff' && effect.displayLabel) details.push(effect.displayLabel);
   if (!details.length) {
     const hiddenFields = new Set([
-      'id', 'type', 'displayLabel', 'icon', 'category', 'tag', 'stacking', 'isJungleBuff', 'remainingTurns', 'remainingSeconds',
+      'id', 'type', 'displayLabel', 'icon', 'iconUrl', 'category', 'tag', 'stacking', 'isJungleBuff', 'remainingTurns', 'remainingSeconds',
       'sourceUnit', 'statModifiers', 'momentumX', 'momentumY', 'maxSpeedBonus', 'maxSpeedMomentum',
+      'activeUntilRemoved', 'momentumConversionRateBonus', 'knockbackImmune',
     ]);
     for (const [key, value] of Object.entries(effect)) {
       if (hiddenFields.has(key) || key === 'stacks' || value === null || typeof value === 'object') continue;
@@ -179,6 +189,7 @@ function effectDetailLines(effect) {
   if (effect.stacks !== undefined) details.push(`Stacks: ${effect.stacks}${effect.maxStacks ? ` / ${effect.maxStacks}` : ''}.`);
   if (Number.isFinite(effect.remainingSeconds)) details.push(`${Math.max(0, effect.remainingSeconds).toFixed(1)} seconds remain.`);
   else if (Number.isFinite(effect.remainingTurns)) details.push(`${Math.max(0, effect.remainingTurns)} turn${effect.remainingTurns === 1 ? '' : 's'} remain.`);
+  else if (effect.activeUntilRemoved) details.push('Active until the charge ends or is interrupted.');
   else details.push('Permanent while this unit remains in the match.');
   return [...new Set(details)];
 }
@@ -565,12 +576,14 @@ function showTroopInspector() {
   if (controllable) {
     $('inspectorMove').onclick = () => {
       if (game.isMoving() || !isOwner || activeTroop.stunned) return;
+      cancelTargetingContinuation();
       selectedMode = selectedMode === 'move' ? 'select' : 'move';
       selectedCard = null;
       renderUI();
     };
     $('inspectorAttack').onclick = () => {
       if (game.isMoving() || !isOwner || activeTroop.stunned) return;
+      cancelTargetingContinuation();
       if (selectedMode === 'attack') {
         selectedMode = 'select';
       } else {
@@ -658,9 +671,18 @@ function showCardInfo(card) {
   $('closeAbilityModal').onclick = () => el.classList.add('hidden');
 }
 
+function cancelTargetingContinuation() {
+  const continuation = game.targetingContinuation;
+  if (!continuation) return;
+  game.applyHeroHook(continuation.caster, 'cancelAbilityTargeting', continuation.abilityId);
+  game.targetingContinuation = null;
+}
+
 function selectCard(card) {
   if (game.winner !== null) return;
   if (game.isMoving()) return;
+  if (game.targetingContinuation && game.targetingContinuation.card !== card)
+    cancelTargetingContinuation();
   if (redrawMode) {
     if (card.temporaryAction) {
       toast('Temporary actions cannot be discarded');
@@ -781,6 +803,7 @@ function basicAttack(target = null) {
 function endTurn() {
   if (game.winner !== null) return;
   if (game.isMoving()) return;
+  cancelTargetingContinuation();
   game.endTurn();
   activeTroop = null;
   inspectorExpanded = false;
@@ -862,9 +885,13 @@ canvas.onclick = (e) => {
     const target = ability.targeting === 'unit' ? abilityTargetAt(p, ability, activeTroop) : null;
     const targetPoint = ['area', 'direction'].includes(ability.targeting) ? aimPoint : p;
     if (game.cast(selectedCard, activeTroop, targetPoint.x, targetPoint.y, target)) {
-      toast(`${selectedCard.name} cast`);
-      selectedCard = null;
-      selectedMode = 'select';
+      if (game.targetingContinuation?.card === selectedCard) {
+        toast(game.message);
+      } else {
+        toast(`${selectedCard.name} cast`);
+        selectedCard = null;
+        selectedMode = 'select';
+      }
     } else {
       toast(game.message);
     }
@@ -1279,18 +1306,28 @@ function drawExtras() {
       continue;
     }
     if (effectSprite?.complete && effectSprite.naturalWidth > 0) {
-      c.globalAlpha = Math.min(1, fade * 0.9);
-      const diameter = effect.radius * 2;
+      const presentation = effect.visualPresentation || {};
+      const scaleInDuration = Math.max(0, presentation.scaleInDurationSeconds || 0);
+      const elapsedSeconds = effect.duration - effect.remainingSeconds;
+      const scaleInProgress = scaleInDuration > 0
+        ? Math.max(0, Math.min(1, elapsedSeconds / scaleInDuration))
+        : 1;
+      const easedScaleIn = 1 - (1 - scaleInProgress) ** 3;
+      const initialScale = Math.max(0, Math.min(1, presentation.initialScale ?? 1));
+      const visualScale = initialScale + (1 - initialScale) * easedScaleIn;
+      const visualRadius = effect.radius * visualScale;
+      c.globalAlpha = Math.min(1, fade * (presentation.opacity ?? 0.9));
+      const diameter = visualRadius * 2;
       const sourceSize = Math.min(effectSprite.naturalWidth, effectSprite.naturalHeight);
       const sourceX = (effectSprite.naturalWidth - sourceSize) / 2;
       const sourceY = (effectSprite.naturalHeight - sourceSize) / 2;
       c.beginPath();
-      c.arc(effect.x, effect.y, effect.radius, 0, Math.PI * 2);
+      c.arc(effect.x, effect.y, visualRadius, 0, Math.PI * 2);
       c.clip();
       c.drawImage(
         effectSprite,
         sourceX, sourceY, sourceSize, sourceSize,
-        effect.x - effect.radius, effect.y - effect.radius, diameter, diameter,
+        effect.x - visualRadius, effect.y - visualRadius, diameter, diameter,
       );
       c.restore();
       continue;

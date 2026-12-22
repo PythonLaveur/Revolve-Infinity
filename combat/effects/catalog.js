@@ -5,6 +5,7 @@ export const MOVEMENT_CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 
 export const STANDARD_EFFECTS = Object.freeze({
   'move-speed': { label: 'Movement speed', icon: '➤', category: 'other' },
   'buff-amplification': { label: 'Vent arrière', icon: '➤', category: 'buff' },
+  'momentum-charge': { label: 'Momentum charge', icon: '➤', category: 'buff' },
   'attack-range': { label: 'Attack range', icon: '⌖', category: 'other' },
   'sight-range': { label: 'Sight range', icon: '◉', category: 'other' },
   'ac-generation': { label: 'AC generation', icon: '⚡', category: 'other' },

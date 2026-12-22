@@ -1,9 +1,22 @@
 import chargeData from '../../../stats/heroes/alice/abilities/alice_charge.js';
 import { collisionRadiusOf } from '../../../combat/units/stats.js';
 import { scaleDamage } from '../../../combat/units/damage.js';
+import { EffectSystem } from '../../../combat/effects/system.js';
+import { ABILITY_ICON_URLS } from '../../../assets/heroes/ability_icons.js';
 import { GAME_PARAMS } from '../../../stats/constants/index.js';
 
 export const abilityId = chargeData.id;
+
+function updateChargeDisplay(alice) {
+  const effect = alice.effects.find((active) => active.id === `${abilityId}-active-${alice.id}`);
+  if (!effect || !alice.charging) return;
+  const chargeFraction = Math.min(1, alice.charging.turns / chargeData.doubleDamageAfterTurns);
+  effect.momentumCurrent = alice.momentumMagnitude;
+  effect.momentumMaximum = alice.momentumMaximum;
+  effect.chargeTurns = alice.charging.turns;
+  effect.chargeTurnsForFullImpact = chargeData.doubleDamageAfterTurns;
+  effect.impactDamage = Math.round(scaleDamage(alice.effectiveScalingStats, chargeData.scaling) * chargeFraction);
+}
 
 function visibleEnemies(game, alice) {
   return game.targetsFor(alice).filter((target) => target.team !== alice.team && target.hp > 0 && alice.canTarget(target));
@@ -12,7 +25,7 @@ function visibleEnemies(game, alice) {
 export function stopCharge(game, alice, consumeMomentum = false) {
   const needsLandingResolution = alice.hoovering || alice.airborne;
   alice.charging = null;
-  alice.momentumConversionRateBonus = 0;
+  EffectSystem.remove(alice, (effect) => effect.id === `${abilityId}-active-${alice.id}`);
   if (Number.isFinite(alice.chargingMomentumDecayRate)) {
     alice.momentumDecayRate = alice.chargingMomentumDecayRate;
     alice.chargingMomentumDecayRate = null;
@@ -39,7 +52,19 @@ export function validateAbility(game, alice) {
 
 export function castAbility(_game, alice, _data, context) {
   alice.charging = { abilityId, actionId: context.actionId, turns: 0 };
-  alice.momentumConversionRateBonus = chargeData.momentumConversionRateBonus;
+  alice.addEffect({
+    id: `${abilityId}-active-${alice.id}`,
+    type: 'momentum-charge',
+    category: 'buff',
+    displayLabel: 'Charge de l’aurore',
+    iconUrl: ABILITY_ICON_URLS[abilityId],
+    activeUntilRemoved: true,
+    momentumConversionRateBonus: chargeData.momentumConversionRateBonus,
+    knockbackImmune: true,
+    sourceUnit: alice,
+    sourceActionType: abilityId,
+  });
+  updateChargeDisplay(alice);
   alice.chargingMomentumDecayRate = alice.momentumDecayRate;
   alice.momentumDecayRate = chargeData.momentumDecayRate;
   alice.knockbackImmune = true;
@@ -69,6 +94,7 @@ export function onFrameUpdate(game, alice) {
   }
   alice.hoovering = alice.charging.turns >= chargeData.hooveringAfterTurns;
   alice.airborne = alice.charging.turns >= chargeData.airborneAfterTurns;
+  updateChargeDisplay(alice);
 }
 
 export function onTurnEnd(game, alice) {
@@ -76,6 +102,7 @@ export function onTurnEnd(game, alice) {
   alice.charging.turns += 1;
   alice.hoovering = alice.charging.turns >= chargeData.hooveringAfterTurns;
   alice.airborne = alice.charging.turns >= chargeData.airborneAfterTurns;
+  updateChargeDisplay(alice);
 }
 
 export function onPostMovementFrame(game, alice, movementStartPositions) {
@@ -98,6 +125,13 @@ export function onPostMovementFrame(game, alice, movementStartPositions) {
     actionInstanceId: alice.charging.actionId || `${abilityId}:charge:${game.turns.turnNumber}`,
     damage: Math.round(scaleDamage(alice.effectiveScalingStats, chargeData.scaling) * chargedDamageFraction),
   };
+  const momentumFraction = alice.momentumMaximum > 0
+    ? Math.min(1, alice.momentumMagnitude / alice.momentumMaximum)
+    : 0;
+  game.startBasicAttackAnimation(alice, hit.target, {
+    damageType: 'physical',
+    animationIntensity: 1 + momentumFraction * chargeData.momentumImpactIntensityBonus,
+  });
   const origin = { x: hit.target.x - direction.x, y: hit.target.y - direction.y };
   game.knockbackTarget(origin, hit.target,
     (alice.effectiveScalingStats.force || alice.stats.force) * chargeData.dragDistanceForceMultiplier);

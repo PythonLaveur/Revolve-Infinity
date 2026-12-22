@@ -11,12 +11,12 @@ export const ABILITY = {
   orbitBandWidth: 42,
   orbitRotationDegreesPerTurn: 90,
   orbitAnimationDurationSeconds: 2,
-  upkeepApCost: 75,
+  upkeepApCost: 50,
   damageType: 'physical',
   scaling: { apt: 0.5 },
   knockbackScaling: { apt: 1 },
   selfMoveSpeedMultiplier: 0.7,
-  description: 'Choisis un rayon jusqu’à 154 et le sens par le côté où tu vises. Deux tornades tournent de 90° en 2 secondes à chacun de tes tours; leur angle et leur vitesse sont multipliés par le multiplicateur de regain d’AC de Claire. Elles blessent les ennemis rencontrés dans une bande de 42 et les déplacent dans le sens de rotation. Claire est ralentie de 30 % tant que la danse reste active. L’activation crée deux actions gratuites : désactiver la danse ou en changer le rayon. Le changement de rayon est prévisualisé et limité à 42 unités par action. L’entretien coûte 75 AP par tour et arrête la danse si Claire ne peut pas le payer.',
+  description: 'Deux clics définissent le vecteur : le premier fixe le rayon initial, le second le sens de rotation. Deux tornades tournent de 90° en 2 secondes à chacun des tours de Claire; leur angle et leur vitesse sont multipliés par son multiplicateur de regain d’AC. Elles blessent les ennemis rencontrés dans une bande de 42 et les déplacent dans le sens de rotation. Claire est ralentie de 30 % tant que la danse reste active. L’activation crée deux actions gratuites : désactiver la danse ou changer son rayon. Chaque changement est limité à 42 unités et ne peut être réutilisé qu’une fois tous les 2 tours. L’entretien coûte 50 AP tous les 2 tours (à chaque fin de tour de Claire); la danse s’arrête si elle ne peut pas payer.',
 };
 
 export default ABILITY;

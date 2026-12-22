@@ -99,6 +99,12 @@ export class Renderer {
     const c = this.ctx,
       w = this.canvas.width,
       h = this.canvas.height;
+    // Reset the canvas state before clearing. A transform or compositing mode
+    // left behind by a layered effect must not redraw the arena background as
+    // a shifted rectangle on the next frame.
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
     c.clearRect(0, 0, w, h);
     if (this.arenaBackground.complete && this.arenaBackground.naturalWidth > 0) {
       // Show the full illustration. The expanded asset now matches the arena
@@ -698,6 +704,37 @@ export class Renderer {
     }
     c.restore();
   }
+  drawTroopEffectVisuals(t) {
+    const c = this.ctx;
+    const activeVisuals = t.effects.filter((effect) => effect.visual?.type === 'wind-currents');
+    for (const effect of activeVisuals) {
+      const visual = effect.visual;
+      const time = performance.now() / 1000;
+      const rotation = time * (visual.speedRadiansPerSecond || 1);
+      const radius = RADIUS_PER_SIZE * (visual.radiusMultiplier || 1.4);
+      const pulse = 0.82 + Math.sin(time * 2.4) * 0.18;
+      c.save();
+      c.globalAlpha = (visual.alpha || 0.25) * pulse;
+      c.strokeStyle = visual.color || '#b8f5ff';
+      c.lineWidth = 1.25 / t.size;
+      c.lineCap = 'round';
+      c.shadowColor = visual.color || '#b8f5ff';
+      c.shadowBlur = 5 / t.size;
+      for (let stream = 0; stream < 3; stream++) {
+        c.save();
+        c.rotate(rotation + stream * Math.PI * 2 / 3);
+        const inner = radius * 0.76;
+        const outer = radius * 1.16;
+        c.beginPath();
+        c.moveTo(-inner * 0.8, -inner * 0.52);
+        c.bezierCurveTo(-outer * 0.35, -outer * 0.75, outer * 0.55, -outer * 0.62, outer * 0.72, -inner * 0.2);
+        c.bezierCurveTo(outer * 0.95, inner * 0.35, inner * 0.12, outer * 0.76, -inner * 0.48, inner * 0.55);
+        c.stroke();
+        c.restore();
+      }
+      c.restore();
+    }
+  }
   drawTroop(t) {
     if (t.burrowed) return;
     const c = this.ctx;
@@ -734,16 +771,24 @@ export class Renderer {
       }
     }
     const color = t.team === 0 ? '#55e1dd' : '#ff6978';
+    const equippedWeaponId = t.weaponSprite || t.stats.weaponSprite;
+    const equippedWeaponVisual = t.stats.weaponVisuals?.[equippedWeaponId];
     const spin = this.game?.board.attackAnimations.find((animation) =>
       animation.attacker === t && animation.style === 'spin' && animation.elapsed >= (animation.delaySeconds || 0),
     );
-    const weaponSwing = this.game?.board.attackAnimations.find((animation) =>
-      animation.attacker === t && animation.style === 'weapon-swing' && animation.elapsed >= (animation.delaySeconds || 0),
-    );
+    const weaponSwing = this.game?.board.attackAnimations
+      .filter((animation) =>
+        animation.attacker === t &&
+        (animation.style === 'weapon-swing' || animation.style === equippedWeaponVisual?.animationStyle) &&
+        animation.elapsed >= (animation.delaySeconds || 0),
+      )
+      .sort((a, b) => b.elapsed - (b.delaySeconds || 0) - (a.elapsed - (a.delaySeconds || 0)))[0];
     if (t.momentumMagnitude > 0.001 && t.momentumMaximum > 0) {
       const progress = Math.min(1, t.momentumMagnitude / t.momentumMaximum);
       const length = GAME_PARAMS.momentum.maximumVisualLength * progress / t.size;
-      const angle = Math.atan2(-t.momentum.y, -t.momentum.x);
+      // Draw the streaks behind the momentum vector: the segment extends
+      // from the unit toward the direction opposite to its stored momentum.
+      const angle = Math.atan2(t.momentum.y, t.momentum.x);
       c.save();
       c.rotate(angle);
       c.globalAlpha = 0.12 + progress * 0.18;
@@ -823,25 +868,49 @@ export class Renderer {
       c.textBaseline = 'middle';
       c.fillText(t.stats.icon || t.stats.name?.[0] || '?', 0, 0);
     }
-    const weaponId = weaponSwing?.weaponSprite || t.weaponSprite || t.stats.weaponSprite;
+    this.drawTroopEffectVisuals(t);
+    const weaponId = weaponSwing?.weaponSprite || equippedWeaponId;
     const weapon = WEAPON_IMAGES[weaponId];
     if (weapon?.complete && weapon.naturalWidth > 0) {
       c.save();
       const weaponVisual = t.stats.weaponVisuals?.[weaponId];
       const weaponTarget = weaponSwing?.target || t.focus;
-      const weaponFacing = weaponTarget && weaponTarget.hp > 0
+      const weaponFacing = weaponSwing?.style === weaponVisual?.animationStyle
+        ? weaponSwing.facingAngle
+        : weaponTarget && weaponTarget.hp > 0
         ? Math.atan2(weaponTarget.y - t.y, weaponTarget.x - t.x)
         : (t.facing || 0);
       c.rotate(weaponFacing + (weaponVisual?.angleOffset || 0));
-      if (weaponSwing) {
+      if (weaponSwing?.style === 'weapon-swing') {
         const progress = Math.max(0, Math.min(1, (weaponSwing.elapsed - (weaponSwing.delaySeconds || 0)) / weaponSwing.duration));
         c.rotate(-1.05 + Math.sin(progress * Math.PI) * 2.25);
       }
-      c.drawImage(weapon,
-        RADIUS_PER_SIZE * (weaponVisual?.x ?? 0.45),
-        RADIUS_PER_SIZE * (weaponVisual?.y ?? -0.64),
-        RADIUS_PER_SIZE * (weaponVisual?.width ?? 2.75),
-        RADIUS_PER_SIZE * (weaponVisual?.height ?? 1.38));
+      let weaponX = RADIUS_PER_SIZE * (weaponVisual?.x ?? 0.45);
+      let weaponY = RADIUS_PER_SIZE * (weaponVisual?.y ?? -0.64);
+      let weaponWidth = RADIUS_PER_SIZE * (weaponVisual?.width ?? 2.75);
+      let weaponHeight = RADIUS_PER_SIZE * (weaponVisual?.height ?? 1.38);
+      if (weaponVisual?.forwardReachMode === 'attack-range-from-edge') {
+        const gripFraction = Math.max(0.05, Math.min(0.95, weaponVisual.gripFraction ?? 1 / 3));
+        const forwardReach = (t.attackRange + t.collisionRadius) / t.size;
+        const side = forwardReach / ((1 - gripFraction) * Math.SQRT2);
+        weaponWidth = side;
+        weaponHeight = side;
+        weaponX = -side * gripFraction;
+        weaponY = -side * (1 - gripFraction) + RADIUS_PER_SIZE * (weaponVisual.gripOffsetY || 0);
+        if (weaponSwing?.style === weaponVisual.animationStyle) {
+          const progress = Math.max(0, Math.min(1, (weaponSwing.elapsed - (weaponSwing.delaySeconds || 0)) / weaponSwing.duration));
+          const thrustProgress = progress < 0.25
+            ? 1 - (1 - progress / 0.25) ** 3
+            : progress < 0.42
+              ? 1
+              : 1 - (1 - Math.max(0, (progress - 0.42) / 0.58)) ** 2;
+          const targetRadius = collisionRadiusOf(weaponSwing.target);
+          const thrustDistance = thrustProgress * (targetRadius * weaponSwing.impactTargetRadiusFraction + 3) / t.size;
+          weaponX += thrustDistance / Math.SQRT2;
+          weaponY -= thrustDistance / Math.SQRT2;
+        }
+      }
+      c.drawImage(weapon, weaponX, weaponY, weaponWidth, weaponHeight);
       c.restore();
     }
     if (t.stats.id === 'susan' && t.effects.some((effect) => effect.type === 'susan-gene-awaken')) {
@@ -1212,6 +1281,51 @@ export class Renderer {
         c.beginPath();
         c.arc(projectile.x, projectile.y, 4.5 * Math.sqrt(attacker.size || 1), 0, Math.PI * 2);
         c.fill();
+        c.restore();
+        continue;
+      }
+
+      if (animation.style === 'spear-thrust') {
+        const impactStart = 0.18;
+        if (progress < impactStart) continue;
+        const impactProgress = Math.min(1, (progress - impactStart) / (1 - impactStart));
+        const impactPoint = animation.impactPoint || { x: target.x, y: target.y };
+        const targetRadius = collisionRadiusOf(target);
+        const intensity = Math.max(0.5, animation.animationIntensity || 1);
+        const sizeScale = Math.sqrt(attacker.size || 1) * Math.sqrt(intensity);
+        const fade = (1 - impactProgress) ** 1.15;
+        const sparkCount = 4 + Math.round(4 * intensity);
+        const bloodCount = 3 + Math.round(2 * intensity);
+        c.save();
+        c.translate(impactPoint.x, impactPoint.y);
+        c.globalAlpha = Math.min(1, fade * intensity);
+        for (let shard = 0; shard < sparkCount; shard++) {
+          const angle = shard * 2.399963 + animation.facingAngle + impactProgress * 0.45;
+          const spread = targetRadius * (0.18 + impactProgress * 0.72) + impactProgress * (5 + intensity * 3);
+          const startX = Math.cos(angle) * spread * 0.25;
+          const startY = Math.sin(angle) * spread * 0.25;
+          const endX = Math.cos(angle) * spread;
+          const endY = Math.sin(angle) * spread;
+          const isSpark = shard % 3 !== 0;
+          c.strokeStyle = isSpark ? (shard % 2 ? '#fff2a1' : '#fffdf0') : '#c8293d';
+          c.lineWidth = (isSpark ? 1.6 : 1.2) * sizeScale;
+          c.shadowColor = isSpark ? '#ffd65e' : '#a9162b';
+          c.shadowBlur = (isSpark ? 8 : 4) * sizeScale;
+          c.beginPath();
+          c.moveTo(startX, startY);
+          c.lineTo(endX, endY);
+          c.stroke();
+        }
+        for (let drop = 0; drop < bloodCount; drop++) {
+          const angle = drop * 2.399963 + 0.7 + animation.facingAngle;
+          const travel = targetRadius * (0.2 + impactProgress * 0.62) + impactProgress * 5;
+          const x = Math.cos(angle) * travel;
+          const y = Math.sin(angle) * travel + impactProgress * 3;
+          c.fillStyle = drop % 2 ? '#d83c4c' : '#94192b';
+          c.beginPath();
+          c.ellipse(x, y, (1.7 + intensity * 0.45) * sizeScale, (1.1 + intensity * 0.25) * sizeScale, angle, 0, Math.PI * 2);
+          c.fill();
+        }
         c.restore();
         continue;
       }

@@ -1,3 +1,5 @@
+import { ABILITY_ICON_URLS } from '../../../assets/heroes/ability_icons.js';
+
 export const abilityId = 'claire_surpression';
 
 export function castAbility(_game, claire, data) {
@@ -6,7 +8,8 @@ export function castAbility(_game, claire, data) {
     type: 'claire-surpression',
     category: 'buff',
     displayLabel: 'Surpression',
-    icon: '✹',
+    iconUrl: ABILITY_ICON_URLS[abilityId],
+    visual: data.visual,
     statModifiers: {
       basicAttackRadius: data.basicAttackRadiusMultiplier,
       basicAttackDamage: data.basicAttackDamageMultiplier,

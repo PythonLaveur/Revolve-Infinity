@@ -339,8 +339,9 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
     const ranged = attacker.stats.attackStyle === 'ranged';
     const distance = edgeDistanceBetween(attacker, target);
     attacker.facing = Math.atan2(target.y - attacker.y, target.x - attacker.x);
+    const weaponVisual = attacker.stats.weaponVisuals?.[attacker.weaponSprite || attacker.stats.weaponSprite];
     const styles = ['swing', 'punch', 'hook', 'shove', 'stab'];
-    const style = ranged ? null : profile.animation || styles[this.meleeAttackAnimationIndex++ % styles.length];
+    const style = ranged ? null : profile.animation || weaponVisual?.animationStyle || styles[this.meleeAttackAnimationIndex++ % styles.length];
     const animation = {
       kind: ranged ? 'projectile' : 'melee',
       style,
@@ -351,7 +352,11 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       elapsed: 0,
       duration: ranged
         ? distance / (profile.projectileSpeed || GAME_PARAMS.combat.projectileAnimationSpeedUnitsPerSecond)
-        : (profile.animationDuration || 0.42),
+        : (profile.animationDuration || weaponVisual?.animationDurationSeconds || 0.42),
+      facingAngle: attacker.facing,
+      impactPoint: { x: target.x, y: target.y },
+      animationIntensity: profile.animationIntensity ?? 1,
+      impactTargetRadiusFraction: profile.impactTargetRadiusFraction ?? weaponVisual?.impactTargetRadiusFraction ?? 0.5,
       spinRevolutions: profile.spinRevolutions || 0,
       projectileColor: profile.projectileColor || null,
       projectileHandSide: profile.projectileHandSide || null,

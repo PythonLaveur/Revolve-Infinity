@@ -10,7 +10,17 @@ export const HERO_STATS = {
   preferredTargetTag: 'any', buildingDamageModifier: 1,
   flightVisual: { spriteKey: 'aliceWings', widthMultiplier: 5.2, heightMultiplier: 1.9 },
   weaponSprite: 'aliceSpear',
-  weaponVisuals: { aliceSpear: { x: 0.55, y: -0.75, width: 4.1, height: 1.05, angleOffset: -0.12 } },
+  weaponVisuals: {
+    aliceSpear: {
+      gripFraction: 1 / 3,
+      gripOffsetY: 0.08,
+      forwardReachMode: 'attack-range-from-edge',
+      animationStyle: 'spear-thrust',
+      animationDurationSeconds: 0.8,
+      angleOffset: Math.PI / 4,
+      impactTargetRadiusFraction: 0.55,
+    },
+  },
   basicAttack: { damageType: 'physical', scaling: { force: 1.4 }, canCrit: true },
   passive: {
     hatedTargetPriorityMultiplier: 2.5, hatedTargetDamageBonus: 0.15,

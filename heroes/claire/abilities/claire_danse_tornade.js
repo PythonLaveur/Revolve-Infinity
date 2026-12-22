@@ -4,12 +4,21 @@ import { offerTornadoActions, stopTornado } from './tornado_state.js';
 
 export const abilityId = 'claire_danse_tornade';
 
-export function getCastCosts(_game, _claire, data) {
+export function getCastCosts(_game, claire, data) {
+  if (!claire.pendingTornadoAim) return { apCost: 0, acCost: 0 };
   return { apCost: data.apCost, acCost: data.acCost };
 }
 
 export function validateAbility(_game, claire, data, _target, _card, x, y) {
   if (claire.orbitingField) return { valid: false, message: 'Utilise les actions violettes de Danse tornade.' };
+  if (claire.pendingTornadoAim) {
+    const dx = x - claire.x;
+    const dy = y - claire.y;
+    const cross = claire.pendingTornadoAim.x * dy - claire.pendingTornadoAim.y * dx;
+    return Math.abs(cross) > 1e-3
+      ? { valid: true }
+      : { valid: false, message: 'Clique d’un côté du rayon initial pour choisir le sens de rotation.' };
+  }
   const distance = Math.hypot(x - claire.x, y - claire.y);
   return distance > 0.5 && distance <= data.maxOrbitRadius
     ? { valid: true }
@@ -17,17 +26,28 @@ export function validateAbility(_game, claire, data, _target, _card, x, y) {
 }
 
 export function castAbility(game, claire, data, context) {
-  const dx = context.x - claire.x;
-  const dy = context.y - claire.y;
-  const distance = Math.hypot(dx, dy);
-  const facingX = Math.cos(claire.facing || 0);
-  const facingY = Math.sin(claire.facing || 0);
-  const rotationDirection = facingX * dy - facingY * dx >= 0 ? 1 : -1;
+  if (!claire.pendingTornadoAim) {
+    const dx = context.x - claire.x;
+    const dy = context.y - claire.y;
+    claire.pendingTornadoAim = { x: dx, y: dy, radius: Math.hypot(dx, dy), angle: Math.atan2(dy, dx) };
+    return {
+      handled: true,
+      keepCard: true,
+      continueTargeting: true,
+      message: 'Clique d’un côté du rayon initial pour définir le sens de rotation.',
+    };
+  }
+  const initialAim = claire.pendingTornadoAim;
+  const directionX = context.x - claire.x;
+  const directionY = context.y - claire.y;
+  const rotationDirection = initialAim.x * directionY - initialAim.y * directionX > 0 ? 1 : -1;
+  claire.pendingTornadoAim = null;
   claire.orbitingField = {
     abilityId,
-    radius: Math.min(distance, data.maxOrbitRadius),
-    angle: Math.atan2(dy, dx),
+    radius: Math.min(initialAim.radius, data.maxOrbitRadius),
+    angle: initialAim.angle,
     rotationDirection,
+    radiusAdjustReadyTurn: game.turns.turnNumber,
     rotation: null,
     visual: {
       kind: 'orbit-pair',
@@ -137,4 +157,8 @@ export function onTurnEnd(game, claire) {
     };
 }
 
-export default { abilityId, getCastCosts, validateAbility, castAbility, onFrameUpdate, onTurnEnd };
+export function cancelAbilityTargeting(_game, claire) {
+  claire.pendingTornadoAim = null;
+}
+
+export default { abilityId, getCastCosts, validateAbility, castAbility, cancelAbilityTargeting, onFrameUpdate, onTurnEnd };
