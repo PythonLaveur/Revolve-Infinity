@@ -5,6 +5,7 @@ import { academyDerivedAttributeModifiers } from '../../academy/academy.js';
 import { MOVEMENT_CONTROL_EFFECT_TYPES } from '../effects/catalog.js';
 import { GAME_PARAMS } from '../../stats/constants/index.js';
 import { boundaryZonePriorityMultiplier } from '../../map/boundary_zones.js';
+import { movementTypeOf } from './movement_mode.js';
 
 let nextUnitId = 1;
 
@@ -13,8 +14,10 @@ export function aggroAdjustedDistance(source, target) {
     ? source.distanceTo(target)
     : Math.hypot(source.x - target.x, source.y - target.y);
   const aggro = Number(target?.aggro ?? target?.stats?.aggro ?? 1);
+  const sourcePriority = Number(source?.targetPriorityMultipliers?.get?.(target?.id) ?? 1);
   const arenaPriority = boundaryZonePriorityMultiplier(source?.game?.board, source, target);
-  return distance / Math.max(0.01, (Number.isFinite(aggro) ? aggro : 1) * arenaPriority);
+  return distance / Math.max(0.01, (Number.isFinite(aggro) ? aggro : 1) * arenaPriority *
+    (Number.isFinite(sourcePriority) ? sourcePriority : 1));
 }
 
 export class Troop extends CombatUnit {
@@ -55,6 +58,10 @@ export class Troop extends CombatUnit {
       : GAME_PARAMS.momentum.defaultMaximum;
     this.momentumWaypoints = null;
     this.momentumDisplacementActive = false;
+    this.momentumConversionRateBonus = 0;
+    this.hoovering = false;
+    this.airborne = false;
+    this.knockbackImmune = false;
     this.movementRemaining = stats.movement;
     this.stunned = true;
     this.waypoints = [];
@@ -167,7 +174,7 @@ export class Troop extends CombatUnit {
       apt: this.stats.apt * this.skillStatMultiplier('apt'),
       force: this.stats.force * this.skillStatMultiplier('force'),
       movement: this.stats.movement * this.movementSpeedMultiplier,
-      armor: (this.stats.armor + defense.reduce((sum, effect) => sum + defenseValue(effect, 'armor'), 0) + earthStacks * (earthBuff?.armorPerStack || 0)) * energyMultiplier * (this.game?.jungleRewardDefenseMultiplierFor?.(this, 'armorReductionPercent') ?? 1),
+      armor: (this.stats.armor + defense.reduce((sum, effect) => sum + defenseValue(effect, 'armor'), 0) + earthStacks * (earthBuff?.armorPerStack || 0)) * this.effects.filter((effect) => effect.type === 'armor-reduction-percent').reduce((multiplier, effect) => multiplier * Math.pow(1 - Math.max(0, Math.min(1, effect.amount || 0)), Math.max(1, effect.stacks || 1)), 1) * energyMultiplier * (this.game?.jungleRewardDefenseMultiplierFor?.(this, 'armorReductionPercent') ?? 1),
       magicResist: (this.stats.magicResist + defense.reduce((sum, effect) => sum + defenseValue(effect, 'magicResist'), 0) + earthStacks * (earthBuff?.magicResistPerStack || 0)) * energyMultiplier * (this.game?.jungleRewardDefenseMultiplierFor?.(this, 'magicResistReductionPercent') ?? 1),
       criticalChance: (this.stats.criticalChance || 0) * this.skillStatMultiplier('criticalChance'),
       criticalDamage: (this.stats.criticalDamage || 0) * this.skillStatMultiplier('criticalDamage'),
@@ -189,10 +196,14 @@ export class Troop extends CombatUnit {
   }
   skillStatMultiplier(attribute) {
     const groups = new Map();
+    const buffAmplification = this.effects
+      .filter((effect) => effect.type === 'buff-amplification' && effect.amount > 0)
+      .reduce((total, effect) => total + effect.amount, 0);
     for (const effect of this.effects) {
-      const value = effect.statModifiers?.[attribute] ??
+      let value = effect.statModifiers?.[attribute] ??
         (attribute === 'movement' && effect.type === 'move-speed' ? effect.multiplier : null);
       if (!Number.isFinite(value)) continue;
+      if (value > 1 && buffAmplification > 0) value = 1 + (value - 1) * (1 + buffAmplification);
       const key = effect.modifierKey || effect.id || effect.type;
       const stacks = Math.max(1, Number(effect.stacks) || 1);
       groups.set(key, (groups.get(key) || 0) + (value - 1) * stacks);
@@ -201,6 +212,25 @@ export class Troop extends CombatUnit {
     for (const bonus of groups.values()) multiplier *= Math.max(0, 1 + bonus);
     return multiplier;
   }
+  movementSpeedMultiplierForSegment(from, to) {
+    const effects = this.effects.filter((effect) => effect.type === 'buff-amplification' &&
+      (effect.movementTowardEnemySide || effect.movementUnderEnemyTurret));
+    if (!effects.length) return 1;
+    const towardEnemySide = this.team === 0 ? to.x > from.x : to.x < from.x;
+    const underEnemyTurret = this.game?.isInsideEnemyTurretAttackRange?.(this.team, from.x, from.y, this.collisionRadius) ||
+      this.game?.isInsideEnemyTurretAttackRange?.(this.team, to.x, to.y, this.collisionRadius);
+    const baseMovementBonus = effects.reduce((total, effect) => {
+      if ((effect.movementTowardEnemySide && towardEnemySide) ||
+          (effect.movementUnderEnemyTurret && underEnemyTurret)) {
+        return total + (effect.movementBonusBase || 0) +
+          (effect.movementBonusAptRatio || 0) * this.effectiveAttributes.apt;
+      }
+      return total;
+    }, 0);
+    if (baseMovementBonus <= 0) return 1;
+    const amplification = 1 + effects.reduce((total, effect) => total + (effect.amount || 0), 0);
+    return 1 + baseMovementBonus * amplification / Math.max(1, this.stats.movement);
+  }
   get availableMovement() {
     return this.movementRemaining * this.movementSpeedMultiplier;
   }
@@ -208,8 +238,7 @@ export class Troop extends CombatUnit {
     return Math.hypot(this.momentum.x, this.momentum.y);
   }
   get effectiveMomentumConversionRate() {
-    return Math.max(0, this.momentumConversionRate + this.effects
-      .filter((effect) => effect.type === 'momentum-shield')
+    return Math.max(0, this.momentumConversionRate + this.momentumConversionRateBonus + this.effects
       .reduce((bonus, effect) => bonus + (effect.momentumConversionRateBonus || 0), 0));
   }
   get collisionRadius() {
@@ -219,7 +248,7 @@ export class Troop extends CombatUnit {
     if ((target?.isNeutralDragonTarget || target?.stats?.isNeutralMonster) && this.stats.targetNeutralMonsters === false) return false;
     if (target?.stats && this.stats.targetBridgeUnits === false && this.game?.isOnBridge?.(target.x, target.y)) return false;
     if (!target?.stats) return true;
-    const targetType = target.stats.movementType || 'ground';
+    const targetType = movementTypeOf(target);
     if (this.stats.attackStyle === 'melee' && targetType === 'air' && this.stats.canTargetAir !== true)
       return false;
     return (this.stats.attackTypes || ['ground']).includes(targetType);

@@ -975,6 +975,9 @@ canvas {
 .hero-card-skills article { padding-top: 8px; border-top: 1px solid #303746; }
 .hero-card-skills article b { font-size: 11px; }
 .hero-card-skills article p { margin: 4px 0 10px; font-size: 10px; }
+.hero-basic-action article { display: flex; align-items: flex-start; gap: 10px; }
+.hero-basic-action article img { width: 52px; height: 52px; border-radius: 6px; object-fit: cover; flex: 0 0 52px; }
+.hero-basic-action article small { color: #e8c86a; font-size: 9px; letter-spacing: 1px; }
 .ability-modal small {
   color: #a08cff;
   letter-spacing: 2px;
@@ -1180,6 +1183,13 @@ canvas {
   font-size: 21px;
   text-align: center;
 }
+.effect-status-icon > span img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 4px;
+}
 .effect-stack-count,
 .effect-stack-spacer {
   position: absolute;
@@ -1255,6 +1265,13 @@ canvas {
   color: #ffe6ae;
   background: #403322;
   font-size: 21px;
+}
+.effect-detail-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 8px;
 }
 .effect-detail-heading h2 { margin: 0 0 4px; font-size: 17px; }
 .effect-detail-heading small { color: #aab8ca; }
@@ -1368,6 +1385,42 @@ canvas {
   cursor: pointer;
 }
 .inspector-details-toggle:hover { background: #34485c; border-color: #9dc9e7; }
+.movement-block-chip {
+  border: 1px solid #ff5564;
+  border-radius: 5px;
+  padding: 3px 6px;
+  color: #fff0f1;
+  background: #7a1f2a;
+  box-shadow: 0 0 9px #ff33485c;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .5px;
+  cursor: pointer;
+}
+.movement-block-chip:hover,
+.movement-block-chip:focus-visible { background: #a42a39; outline: 1px solid #ff9aa3; }
+.movement-block-dialog { border-color: #b94a58; }
+.movement-block-detail-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #ff5968;
+  border-radius: 50%;
+  color: #fff1f2;
+  background: radial-gradient(circle, #c23848, #481923);
+  box-shadow: 0 0 12px #fb384866;
+  font-size: 24px;
+  font-weight: 900;
+}
+.movement-block-dialog h3 {
+  margin: 15px 0 5px;
+  color: #ff9ba4;
+  font-size: 11px;
+  letter-spacing: .7px;
+  text-transform: uppercase;
+}
+.movement-block-target { margin: 14px 0 0; color: #c3d0df; font-size: 12px; }
 .unit-inspector-compact .inspector-actions {
   grid-column: 1;
   grid-row: 2;

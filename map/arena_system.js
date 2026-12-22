@@ -2,6 +2,7 @@ import { GAME_PARAMS } from '../stats/constants/index.js';
 import { NEUTRAL_DRAGON_STATS } from '../stats/dragons/dragon.js';
 import { RADIUS_PER_SIZE } from '../combat/units/stats.js';
 import { boundaryZoneBlocksMovement } from './boundary_zones.js';
+import { isHoovering, movementTypeOf, unitsShareCollisionPlane } from '../combat/units/movement_mode.js';
 
 export const ArenaSystem = (Base) => class ArenaSystem extends Base {
   cleanBoundaryZones() {
@@ -72,7 +73,7 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
     return this.isOnCentralPassage(x, y);
   }
   isAirUnit(unit) {
-    return unit?.stats?.movementType === 'air';
+    return movementTypeOf(unit) === 'air';
   }
   centralTerrainSpeedMultiplier(x, y, unit = null) {
     return !this.isAirUnit(unit) && this.isOnCentralSlowTerrain(x, y)
@@ -81,7 +82,9 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
   }
   movementCostForSegment(unit, from, to, forPathfinding = false) {
     const distance = Math.hypot(to.x - from.x, to.y - from.y);
-    if (!distance || this.isAirUnit(unit)) return distance;
+    if (!distance) return 0;
+    const segmentSpeed = unit.movementSpeedMultiplierForSegment?.(from, to) || 1;
+    if (this.isAirUnit(unit)) return distance / segmentSpeed;
     const steps = Math.max(1, Math.ceil(distance / 8));
     let cost = 0;
     for (let i = 1; i <= steps; i++) {
@@ -89,7 +92,7 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
       const x = from.x + (to.x - from.x) * t;
       const y = from.y + (to.y - from.y) * t;
       const onSlowTerrain = this.isOnCentralSlowTerrain(x, y);
-      cost += distance / steps / this.centralTerrainSpeedMultiplier(x, y, unit) *
+      cost += distance / steps / this.centralTerrainSpeedMultiplier(x, y, unit) / segmentSpeed *
         (forPathfinding && onSlowTerrain ? this.board.centralHazard.pathfindingPenalty : 1);
     }
     return cost;
@@ -156,9 +159,10 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
       return true;
     const onIsland = this.isInsideCentralIsland(x, y);
     const onSmallBridge = this.isOnCentralSmallBridge(x, y);
-    if (movementType !== 'air' && hazard.phase === 'warning' && (onIsland || onSmallBridge) && !unit?.isVortexEvacuating)
+    const effectiveMovementType = movementTypeOf(unit) === 'air' ? 'air' : movementType;
+    if (effectiveMovementType !== 'air' && hazard.phase === 'warning' && (onIsland || onSmallBridge) && !unit?.isVortexEvacuating)
       return true;
-    if (movementType === 'air') return false;
+    if (effectiveMovementType === 'air') return false;
     // The small bridges and the arena bridges are traversable based on the
     // unit center. Keep the lake shoreline on the same rule so a unit's
     // collision radius does not create an impassable lip before the bridge.
@@ -171,7 +175,7 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
       x - radius < river.x + river.w &&
       y + radius > river.y &&
       y - radius < river.y + river.h;
-    if (inRiver) {
+    if (inRiver && !isHoovering(unit)) {
       // A troop may use the bridge as soon as its center is on it. Requiring
       // the full collision circle to fit blocked the approach from either bank.
       const onBridge = this.isOnBridge(x, y) || onIsland || onSmallBridge;
@@ -192,7 +196,7 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
     // Summoned buildings are fixed terrain for path planning and movement.
     // Ordinary troops remain pushable and are deliberately excluded here.
     for (const building of this.board.troops) {
-      if (!building.stats?.isBuilding || building.hp <= 0) continue;
+      if (!building.stats?.isBuilding || building.stats?.mobileBuilding || building === unit || building.hp <= 0) continue;
       const buildingRadius = building.collisionRadius || RADIUS_PER_SIZE;
       if (Math.hypot(building.x - x, building.y - y) < buildingRadius + radius + 0.5)
         return true;
@@ -208,7 +212,7 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
     }
     return false;
   }
-  isBlockedByTroop(x, y, radius = 20, ignored = null, movementType = 'ground') {
+  isBlockedByTroop(x, y, radius = 20, ignored = null, movementType = 'ground', mover = null) {
     const isIgnored = (t) => {
       if (!ignored) return false;
       if (Array.isArray(ignored)) return ignored.includes(t);
@@ -219,7 +223,7 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
         !isIgnored(t) &&
         !t.burrowed &&
         t.hp > 0 &&
-        (t.stats.movementType || 'ground') === movementType &&
+        unitsShareCollisionPlane(mover || { stats: { movementType } }, t) &&
         Math.hypot(t.x - x, t.y - y) < radius + t.collisionRadius,
     );
   }

@@ -1,5 +1,6 @@
 import { GAME_PARAMS } from '../../stats/constants/index.js';
 import { RADIUS_PER_SIZE } from '../../combat/units/stats.js';
+import { unitsShareCollisionPlane } from '../../combat/units/movement_mode.js';
 import { Troop } from '../../combat/units/troop.js';
 import { applyAcademyUpgrades } from '../../academy/academy.js';
 import { planDeploymentPushes, resolveDeploymentPushes, resolveMovementCollisions, canMoveSegment } from '../movement/pathfinding.js';
@@ -45,6 +46,7 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     this.board.addTroop(troop);
     const player = this.players[troop.team];
     if (registerWithPlayer && player && !player.units.includes(troop)) player.units.push(troop);
+    if (registerWithPlayer) this.applyHeroHook(troop, 'onDeployed');
     return troop;
   }
   deploy(card, x, y) {
@@ -134,9 +136,10 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     if (respectInhibition && this.isInsideEnemyInhibitionRange(team, x, y, radius))
       reasons.push('inside an enemy structure inhibition range');
 
+    const placementMovementUnit = { stats };
     const fixedTroops = this.board.troops
       .filter((troop) => troop.hp > 0 && !troop.burrowed && troop.stats.isBuilding &&
-        (troop.stats.movementType || 'ground') === movementType)
+        unitsShareCollisionPlane(placementMovementUnit, troop))
       .map((troop) => ({ x: troop.x, y: troop.y, radius: troop.collisionRadius }));
     const blockers = [...occupied, ...fixedTroops];
     if (blockers.some((other) => Math.hypot(x - other.x, y - other.y) < radius + other.radius))

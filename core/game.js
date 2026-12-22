@@ -15,9 +15,11 @@ import { GAME_PARAMS } from '../stats/constants/index.js';
 import { Player } from '../resources/player.js';
 import { GameSystems } from './systems.js';
 import { boundaryZoneEffectMultiplier } from '../map/boundary_zones.js';
+import { isImmobileBuilding } from '../combat/units/stats.js';
 
 const HERO_ABILITY_HOOKS = new Set([
-  'validateAbility', 'activateAbility', 'castAbility', 'onAbilityHit', 'onZoneHit', 'chainZone',
+  'validateAbility', 'getCastCosts', 'activateAbility', 'castAbility', 'onAbilityHit', 'onZoneHit', 'chainZone', 'onProjectileFrame',
+  'onAreaEffectVisualComplete',
 ]);
 
 export class Game extends GameSystems {
@@ -140,6 +142,7 @@ export class Game extends GameSystems {
     return loading;
   }
   applyHeroHook(troop, hook, ...args) {
+    const abilities = this.abilities || {};
     let owner = troop;
     while (owner && !this.heroBehaviors.has(owner.stats?.id) && !this.heroLoads.has(owner.stats?.id))
       owner = owner.summonedBy;
@@ -148,11 +151,11 @@ export class Game extends GameSystems {
     const abilityIds = new Set();
     const addAbilityId = (value) => {
       if (typeof value !== 'string') return;
-      if (this.abilities[value]) {
+      if (!this.abilities || abilities[value]) {
         abilityIds.add(value);
         return;
       }
-      for (const knownId of Object.keys(this.abilities))
+      for (const knownId of Object.keys(abilities))
         if (value.startsWith(`${knownId}-`)) abilityIds.add(knownId);
     };
     const inspectAbilityContext = (value) => {
@@ -187,7 +190,7 @@ export class Game extends GameSystems {
           if (typeof module?.[hook] === 'function') routedAbilityIds.add(abilityId);
       }
       for (const abilityId of routedAbilityIds) {
-        const abilityOwnerId = this.abilities[abilityId]?.troop;
+        const abilityOwnerId = abilities[abilityId]?.troop;
         const abilityOwner = this.heroBehaviors.get(abilityOwnerId) ||
           (loaded.heroId === abilityOwnerId ? loaded : null);
         const abilityHook = abilityOwner?.abilities?.[abilityId]?.[hook];
@@ -203,7 +206,7 @@ export class Game extends GameSystems {
     const loading = this.heroLoads.get(heroId);
     if (loading) return loading.then(invoke);
     const abilityId = abilityIds.values().next().value;
-    const abilityOwnerId = this.abilities[abilityId]?.troop;
+    const abilityOwnerId = abilities[abilityId]?.troop;
     const abilityLoading = this.heroLoads.get(abilityOwnerId);
     return abilityLoading?.then((loaded) =>
       loaded.abilities?.[abilityId]?.[hook]?.(this, troop, ...args),
@@ -237,7 +240,8 @@ export class Game extends GameSystems {
     });
   }
   showDamageArea(area) {
-    this.board.areaEffects.push({ ...area, duration: 2, remainingSeconds: 2 });
+    const duration = area.durationSeconds ?? GAME_PARAMS.combat.damageAreaVisualDurationSeconds;
+    this.board.areaEffects.push({ ...area, duration, remainingSeconds: duration });
   }
   segmentIntersects(a, b, c, d) {
     const cross = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
@@ -269,7 +273,7 @@ export class Game extends GameSystems {
           unit.hp > 0 &&
           !unit.isUntargetable &&
           !unit.burrowed &&
-          !unit.stats.isBuilding,
+          !isImmobileBuilding(unit),
       );
     const targets = this.board.enemyTargets(troop.team);
     if ((this.players[troop.team]?.huntLevel || 0) > 0) {
@@ -331,7 +335,7 @@ export class Game extends GameSystems {
       return;
     }
     const movers = state.ending.units.filter((unit) =>
-      unit.hp > 0 && !unit.stats.isBuilding && !unit.stunned && !unit.burrowed && unit.availableMovement > 0.01,
+      unit.hp > 0 && !isImmobileBuilding(unit) && !unit.stunned && !unit.burrowed && unit.availableMovement > 0.01,
     );
     if (movers.length && state.iterations < 16) {
       const positions = new Map(movers.map((unit) => [unit, { x: unit.x, y: unit.y }]));

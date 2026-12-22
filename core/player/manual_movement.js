@@ -1,4 +1,5 @@
 import { RADIUS_PER_SIZE } from '../../combat/units/stats.js';
+import { clearMovementBlockStatus } from '../movement/block_status.js';
 
 export const ManualMovementSystem = (Base) => class ManualMovementSystem extends Base {
   move(unit, x, y) {
@@ -74,6 +75,7 @@ export const ManualMovementSystem = (Base) => class ManualMovementSystem extends
     const movementCost = this.movementCostForSegment(unit, unit, furthest);
     unit.movementRemaining -= movementCost / unit.movementSpeedMultiplier;
     unit.waypoints = [{ x: furthest.x, y: furthest.y }];
+    clearMovementBlockStatus(unit);
     this.message = `Moved ${Math.round(low)}; ${Math.round(unit.movementRemaining)} movement left`;
     return true;
   }

@@ -1,4 +1,5 @@
 import { applyResistance } from '../../../combat/units/damage.js';
+import { movementTypeOf } from '../../../combat/units/movement_mode.js';
 
 export const abilityId = 'momentum_shield';
 
@@ -16,7 +17,7 @@ function detonateMomentumShield(game, owner, recipient, shield) {
     game.neutralDragonTargetFor(owner.team),
   ].filter(Boolean);
   const alsoHitsAir = game.board.troops.some((unit) =>
-    unit.team !== owner.team && unit.hp > 0 && unit.stats?.movementType === 'air' &&
+    unit.team !== owner.team && unit.hp > 0 && movementTypeOf(unit) === 'air' &&
     Math.hypot(unit.x - recipient.x, unit.y - recipient.y) <= radius + unit.collisionRadius,
   );
   for (const enemy of enemies) {

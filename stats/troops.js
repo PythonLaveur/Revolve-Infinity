@@ -8,13 +8,13 @@ import burrowerStats from './heroes/burrower/index.js';
 import vanguardStats from './heroes/vanguard/index.js';
 import rangerStats from './heroes/ranger/index.js';
 import wardenStats from './heroes/warden/index.js';
-import sparkStats from './heroes/spark/index.js';
+import claireStats from './heroes/claire/index.js';
 import medicStats from './heroes/medic/index.js';
 import macronStats from './heroes/macron/index.js';
-import sentinelStats from './heroes/sentinel/index.js';
+import aliceStats from './heroes/alice/index.js';
 import scoutStats from './heroes/scout/index.js';
 import davidLisnardStats from './heroes/david_lisnard/index.js';
-import artificerStats from './heroes/artificer/index.js';
+import eliStats from './heroes/eli/index.js';
 import susanStats from './heroes/susan/index.js';
 
-export const TROOPS = [rookieStats.HERO_STATS, raykaStats.HERO_STATS, rebyStats.HERO_STATS, hugoStats.HERO_STATS, ninjaStats.HERO_STATS, kaguyaStats.HERO_STATS, burrowerStats.HERO_STATS, vanguardStats.HERO_STATS, rangerStats.HERO_STATS, wardenStats.HERO_STATS, sparkStats.HERO_STATS, medicStats.HERO_STATS, macronStats.HERO_STATS, sentinelStats.HERO_STATS, scoutStats.HERO_STATS, davidLisnardStats.HERO_STATS, artificerStats.HERO_STATS, susanStats.HERO_STATS];
+export const TROOPS = [rookieStats.HERO_STATS, raykaStats.HERO_STATS, rebyStats.HERO_STATS, hugoStats.HERO_STATS, ninjaStats.HERO_STATS, kaguyaStats.HERO_STATS, burrowerStats.HERO_STATS, vanguardStats.HERO_STATS, rangerStats.HERO_STATS, wardenStats.HERO_STATS, claireStats.HERO_STATS, medicStats.HERO_STATS, macronStats.HERO_STATS, aliceStats.HERO_STATS, scoutStats.HERO_STATS, davidLisnardStats.HERO_STATS, eliStats.HERO_STATS, susanStats.HERO_STATS];

@@ -1,9 +1,10 @@
 export const EFFECT_CATEGORIES = Object.freeze({ BUFF: 'buff', DEBUFF: 'debuff', OTHER: 'other' });
-export const CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'blind']);
+export const CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'blind', 'disarm']);
 export const MOVEMENT_CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup']);
 
 export const STANDARD_EFFECTS = Object.freeze({
   'move-speed': { label: 'Movement speed', icon: '➤', category: 'other' },
+  'buff-amplification': { label: 'Vent arrière', icon: '➤', category: 'buff' },
   'attack-range': { label: 'Attack range', icon: '⌖', category: 'other' },
   'sight-range': { label: 'Sight range', icon: '◉', category: 'other' },
   'ac-generation': { label: 'AC generation', icon: '⚡', category: 'other' },
@@ -23,6 +24,11 @@ export const STANDARD_EFFECTS = Object.freeze({
   knockup: { label: 'Knock up', icon: '↑', category: 'debuff' },
   'protective-dome': { label: 'Protective dome', icon: '⬡', category: 'buff' },
   'damage-reflect': { label: 'Damage reflection', icon: '↗', category: 'buff' },
+  'hated-enemy': { label: 'H.A.I. · Hated enemy', icon: '⚑', category: 'debuff' },
+  'alice-gauntlet': { label: 'Gauntlet', icon: '⬟', category: 'buff' },
+  'armor-reduction-percent': { label: 'Armor reduction', icon: '⬟', category: 'debuff' },
+  'basic-attack-damage-type': { label: 'Basic attack damage conversion', icon: '⚔', category: 'buff' },
+  disarm: { label: 'Disarm', icon: '⊘', category: 'debuff' },
 });
 
 export const SEMI_STANDARD_EFFECTS = Object.freeze({
@@ -49,7 +55,7 @@ export function effectCategory(effect = {}) {
   if (effect.isNegative || effect.isDebuff || effect.isControl) return EFFECT_CATEGORIES.DEBUFF;
   const metadata = effectMetadata(effect);
   if (metadata.category !== EFFECT_CATEGORIES.OTHER) return metadata.category;
-  if (['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'blind', 'bleed', 'fragile'].includes(effect.type))
+  if (['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'blind', 'disarm', 'bleed', 'fragile'].includes(effect.type))
     return EFFECT_CATEGORIES.DEBUFF;
   if (['move-speed', 'ac-generation', 'attack-range', 'sight-range'].includes(effect.type) && Number(effect.multiplier) < 1)
     return EFFECT_CATEGORIES.DEBUFF;

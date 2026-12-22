@@ -5,6 +5,7 @@ import { RADIUS_PER_SIZE } from '../../combat/units/stats.js';
 import { applyArenaTransform, arenaTransformScale } from './arena_coordinates.js';
 import { GAME_PARAMS } from '../../stats/constants/index.js';
 import { JUNGLE_MONSTER_TYPES, JUNGLE_WANDERER_TYPES } from '../../stats/monsters/index.js';
+import { isHoovering, movementTypeOf } from '../../combat/units/movement_mode.js';
 
 const spriteAlphaBounds = new WeakMap();
 
@@ -701,12 +702,37 @@ export class Renderer {
     if (t.burrowed) return;
     const c = this.ctx;
     c.save();
-    const airborne = t.effects.some((effect) => effect.type === 'airborne');
+    const airborne = movementTypeOf(t) === 'air' || t.effects.some((effect) => effect.type === 'airborne');
+    const hovering = isHoovering(t);
     const jumping = Boolean(t.isSusanBondJumping);
-    c.translate(t.x, t.y - (airborne || jumping ? 25 * t.size : 0));
+    c.translate(t.x, t.y - (airborne ? 25 : hovering ? 10 : jumping ? 25 : 0) * t.size);
     const arenaScale = arenaTransformScale(this.canvas.width, this.canvas.height);
     c.scale(1 / arenaScale.x, 1 / arenaScale.y);
     c.scale(t.size, t.size);
+    if (t.movementBlockStatus) {
+      const pulse = 0.72 + (Math.sin(performance.now() / 170) + 1) * 0.14;
+      c.save();
+      c.globalAlpha = pulse;
+      c.fillStyle = '#ff26301e';
+      c.strokeStyle = '#ff2630';
+      c.lineWidth = 2.2 / t.size;
+      c.shadowColor = '#ff172f';
+      c.shadowBlur = 12 / t.size;
+      c.beginPath();
+      c.arc(0, 0, RADIUS_PER_SIZE + 4 / t.size, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+    if (t.eliGolemAnchor) {
+      const pillar = WEAPON_IMAGES.eliPillar;
+      if (pillar?.complete && pillar.naturalWidth > 0) {
+        const anchorX = (t.eliGolemAnchor.x - t.x) / t.size;
+        const anchorY = (t.eliGolemAnchor.y - t.y) / t.size;
+        const anchorSize = 56 / t.size;
+        c.drawImage(pillar, anchorX - anchorSize / 2, anchorY - anchorSize / 2, anchorSize, anchorSize);
+      }
+    }
     const color = t.team === 0 ? '#55e1dd' : '#ff6978';
     const spin = this.game?.board.attackAnimations.find((animation) =>
       animation.attacker === t && animation.style === 'spin' && animation.elapsed >= (animation.delaySeconds || 0),
@@ -733,7 +759,7 @@ export class Renderer {
       }
       c.restore();
     }
-    if (t.stats.movementType === 'air' || airborne) {
+    if (airborne || t.stats.movementType === 'air') {
       c.fillStyle = '#07111b88';
       c.beginPath();
       c.ellipse(0, airborne ? 47 : 22, 18, 7, 0, 0, Math.PI * 2);
@@ -746,6 +772,12 @@ export class Renderer {
       c.moveTo(15, -7);
       c.quadraticCurveTo(23, -17, 26, -9);
       c.stroke();
+      const flightSprite = t.stats.flightVisual?.spriteKey ? WEAPON_IMAGES[t.stats.flightVisual.spriteKey] : null;
+      if (flightSprite?.complete && flightSprite.naturalWidth > 0) {
+        const width = RADIUS_PER_SIZE * (t.stats.flightVisual.widthMultiplier || 5.2);
+        const height = RADIUS_PER_SIZE * (t.stats.flightVisual.heightMultiplier || 1.9);
+        c.drawImage(flightSprite, -width / 2, -height * 0.8, width, height);
+      }
     } else if (jumping) {
       c.fillStyle = '#07111b88';
       c.beginPath();

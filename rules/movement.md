@@ -10,6 +10,8 @@ Le pathfinder traite comme contraintes dures les bords, la rivière, les terrain
 
 Le sol ne traverse la rivière que si le centre de l'unité se trouve sur un pont principal ou un petit pont central. Le rayon de collision n'a pas besoin de tenir entièrement dans la largeur du pont. La navigation aérienne ignore les rivières, obstacles de terrain et ralentissements du terrain central; elle reste limitée par les bords et les collisions physiques pertinentes.
 
+Le mode **hoovering** reste terrestre pour le ciblage et pour les attaques qui touchent les unités terrestres. Il permet de traverser la rivière sans pont et de passer au-dessus des unités de taille strictement inférieure à `0.7`. Il ne permet pas de traverser les bâtiments ni les unités de taille `0.7` ou plus. Le mode aérien complet ignore aussi les collisions avec les unités terrestres; il est distinct du hoovering.
+
 Le mouvement central de l'île/petits ponts est ralenti et pénalisé pour le pathfinding des unités terrestres. Le surcoût guide les routes autour de ce passage lorsqu'une route plus courte en temps existe; il ne s'agit pas d'une interdiction. Pendant le compte à rebours d'effondrement, les troupes terrestres doivent évacuer et le pathfinder cesse de considérer le passage utilisable. Les unités aériennes ignorent le ralentissement, la pénalité et l'engloutissement.
 
 Une capacité peut créer une zone de frontière (`board.boundaryZones`) avec une forme, des participants et des multiplicateurs génériques. Les participants ne peuvent pas sortir ; les autres unités ne peuvent pas y entrer, mais une unité déjà présente peut s'en éloigner. Le même registre applique les modificateurs de dégâts, soins et priorité de cible aux interactions qui traversent la frontière.
@@ -20,7 +22,7 @@ Le pathfinder est une recherche A* sur grille à huit directions, avec heuristiq
 
 Le calcul tient compte du type de mouvement, du rayon, de la portée de l'objectif, des bâtiments et du coût de terrain. Le chemin standard vise la portée d'attaque ou de vision selon l'ordre. Les troupes ne bloquent jamais la recherche. Les objectifs peuvent néanmoins être des unités mobiles, qui seront poussées pendant l'exécution.
 
-Un chemin de héros a 5 secondes de budget, un sbire 1 seconde, et un monstre de jungle 500 ms. Si le budget expire ou qu'aucun chemin n'est trouvé, le mouvement automatique est sauté pour ce cycle et l'erreur est ajoutée aux diagnostics de match. Le budget de mouvement automatique n'est pas consommé par l'échec du pathfinding, afin que le joueur conserve la possibilité de donner un ordre manuel. Les diagnostics gardent l'étape de recherche, la cible, la position, le rayon, le pas, les cellules praticables/explorées, le temps et les obstacles voisins.
+Un chemin de héros a 5 secondes de budget, un sbire 1 seconde, et un monstre de jungle 500 ms. Si le budget expire ou qu'aucun chemin n'est trouvé, le mouvement automatique est sauté pour ce cycle et l'erreur est ajoutée aux diagnostics de match. Le budget de mouvement automatique n'est pas consommé par l'échec du pathfinding, afin que le joueur conserve la possibilité de donner un ordre manuel. Ces échecs posent aussi un indicateur de blocage non lié au gameplay sur l'unité; son panneau détaille la cause, la cible et les obstacles mesurés. Une aura rouge signale l'état. Elle disparaît dès qu'un déplacement automatique devient physiquement possible ou qu'un ordre manuel est appliqué. Les diagnostics gardent l'étape de recherche, la cible, la position, le rayon, le pas, les cellules praticables/explorées, le temps et les obstacles voisins.
 
 ## Déplacement volontaire et poussée
 
@@ -28,7 +30,7 @@ Les unités planifient leur mouvement l'une après l'autre. Pendant un début de
 
 Une poussée de contact est volontaire si elle vient du mouvement de l'unité active. Force et masse interviennent dans cette interaction. Les déplacements involontaires imposés aux autres unités ne leur font pas perdre leur focus ni leur ordre. Le déplacement d'une unité peut être raccourci par un obstacle tout en consommant son budget; si le solveur détecte un blocage dur ou dépasse son délai, il ignore le déplacement automatique de cette unité.
 
-La résolution est appliquée séquentiellement par unité, et non en lançant toutes les unités simultanément. Si une troupe A pousse B, la collision peut transmettre le déplacement à C si B entre effectivement en contact avec C; être dans une chaîne de poussée n'autorise pas à pousser des unités séparées par un espace.
+La résolution est appliquée séquentiellement par unité, et non en lançant toutes les unités simultanément. Si une troupe A pousse B, la collision peut transmettre le déplacement à C si B entre effectivement en contact avec C; être dans une chaîne de poussée n'autorise pas à pousser des unités séparées par un espace. Le solveur n'annule pas une route automatique simplement parce que la progression vers l'avant est faible : un déplacement latéral causé par les contacts peut faire glisser une unité autour d'un obstacle. Il rembourse et abandonne la route seulement si le déplacement physique total de la frame est négligeable.
 
 ## Déplacement manuel et déploiement
 

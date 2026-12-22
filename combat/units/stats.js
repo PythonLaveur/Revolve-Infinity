@@ -10,8 +10,12 @@ export function collisionRadiusOf(target) {
 export function isBuildingTarget(target) {
   return Boolean(
     target &&
-    (target.stats?.isBuilding || target.isBuilding || target.layer || target.type === 'base' || !target.stats),
+    (target.stats?.isBuilding || target.stats?.countsAsBuilding || target.isBuilding || target.layer || target.type === 'base' || !target.stats),
   );
+}
+
+export function isImmobileBuilding(target) {
+  return Boolean(target?.stats?.isBuilding && !target.stats.mobileBuilding);
 }
 
 export function edgeDistanceBetween(source, target) {

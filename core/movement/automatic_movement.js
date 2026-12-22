@@ -1,11 +1,13 @@
 import { GAME_PARAMS } from '../../stats/constants/index.js';
+import { isImmobileBuilding } from '../../combat/units/stats.js';
+import { clearMovementBlockStatus } from './block_status.js';
 
 export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Base {
   executeBeginningMovement(player, { units = player.units, onComplete = null, applyMomentum = true } = {}) {
     if (applyMomentum) {
       for (const troop of this.board.troops) {
         troop.decayMomentum?.();
-        if (troop.hp <= 0 || troop.stats.isBuilding || troop.momentumMagnitude <= 0.001) continue;
+        if (troop.hp <= 0 || isImmobileBuilding(troop) || troop.momentumMagnitude <= 0.001) continue;
         troop.momentumWaypoints = [{
           x: troop.x + troop.momentum.x,
           y: troop.y + troop.momentum.y,
@@ -38,7 +40,7 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
     while (this.beginningMovementQueue.length) {
       const entry = this.beginningMovementQueue.shift();
       const unit = entry.unit;
-      if (!unit || unit.hp <= 0 || unit.burrowed || unit.stats.isBuilding || unit.isMoving()) continue;
+      if (!unit || unit.hp <= 0 || unit.burrowed || isImmobileBuilding(unit) || unit.isMoving()) continue;
       const isHero = Boolean(this.stats[unit.stats?.id]);
       const budgetMs = isHero
         ? GAME_PARAMS.movement.heroPathfindingBudgetMs
@@ -150,6 +152,8 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
         };
         return;
       }
+      if (unit.focus && unit.attackDistanceTo(unit.focus) <= unit.attackRange)
+        clearMovementBlockStatus(unit);
       unit.automaticMovement = null;
       unit.movementRemaining = startMovementRemaining;
       unit.focus = startFocus;

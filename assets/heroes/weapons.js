@@ -5,6 +5,11 @@ const weaponFiles = {
   susanKatana: 'susan-katana.png',
   susanPaddle: 'susan-paddle.png',
   susanOrigami: 'susan-origami.png',
+  eliPillar: 'eli-poteau-ancrage.png',
+  claireTornado: 'claire-tornado.png',
+  aliceSpear: 'alice-spear.png',
+  aliceWings: 'alice-wings.png',
+  aliceEnergyBolt: '../ability-icons/alice-energy-bolt.png',
 };
 
 export const WEAPON_IMAGES = Object.fromEntries(

@@ -9,7 +9,14 @@ const iconFiles = {
   david_lisnard: 'david-lisnard.png',
   david_lisnard_transformed: 'david-lisnard-transformed.png',
   susan: 'susan.png',
+  eli: 'eli.png',
+  eli_automaton_doll_1: '../summons/eli-poupee-1.png',
+  eli_automaton_doll_2: '../summons/eli-poupee-2.png',
+  eli_automaton_doll_3: '../summons/eli-poupee-3.png',
+  eli_automaton_golem: '../summons/eli-golem.png',
   macron: 'macron.png',
+  claire: 'claire.png',
+  alice: 'alice.png',
 };
 
 export const UNIT_ICON_URLS = Object.fromEntries(
@@ -27,5 +34,8 @@ export const UNIT_ICON_IMAGES = Object.fromEntries(
 export const HERO_SPLASH_URLS = {
   david_lisnard: new URL('./splash/david-lisnard.png', import.meta.url).href,
   susan: new URL('./splash/susan.png', import.meta.url).href,
+  eli: new URL('./splash/eli.png', import.meta.url).href,
   macron: new URL('./splash/macron.png', import.meta.url).href,
+  claire: new URL('./splash/claire.png', import.meta.url).href,
+  alice: new URL('./splash/alice.png', import.meta.url).href,
 };

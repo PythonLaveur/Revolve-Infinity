@@ -15,7 +15,7 @@ The selected role baselines are design estimates for this roster, not claims tha
 
 | Hero | Baseline effective HP | Fragile DPS | Tank | Resistance | Specialist | Final effective HP (approx.) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Artificer | 180 | 0% | 3% | 5% | 0% | 195 |
+| Eli | 174 | 0% | 0% | 0% | 0% | **174** |
 | Burrower | 150 | 10% | 0% | 6% | 12% | 192 |
 | Macron (placeholder stats) | 170 | 15% | 0% | 3% | 2% | 204 |
 | Hugo | 280 | 0% | 10% | 4% | 0% | 319 |
@@ -30,7 +30,7 @@ The selected role baselines are design estimates for this roster, not claims tha
 | Scout | 90 | 15% | 0% | 3% | 2% | 108 |
 | Susan | 292 | 0% | 0% | 0% | 0% | **292** |
 | Sentinel | 250 | 0% | 8% | 7% | 8% | 308 |
-| Spark | 145 | 8% | 0% | 3% | 0% | 161 |
+| Claire | 145 | 8% | 0% | 3% | 0% | **161** |
 | Vanguard | 310 | 0% | 10% | 8% | 12% | 403 |
 | Warden | 235 | 0% | 8% | 6% | 2% | 272 |
 
@@ -62,7 +62,7 @@ Minion and jungle-monster basic attacks use that ratio directly as their primary
 
 | Hero | Raw damage per attack used | DPS stat | AC cost |
 | --- | ---: | ---: | ---: |
-| Artificer | 14 | ATK 18 | 8 |
+| Eli | No damage (summons) | — | 6 |
 | Burrower | 31 | ATK 24 | 13 |
 | Macron (placeholder stats) | 34 | ATK 21 | 16 |
 | Hugo | 30 | ATK 20 | 15 |
@@ -74,7 +74,7 @@ Minion and jungle-monster basic attacks use that ratio directly as their primary
 | Rookie | 29 | APT 29 | 10 |
 | Scout | 14 | ATK 18 | 8 |
 | Sentinel | 14 | ATK 18 | 8 |
-| Spark | 40 | APT 10 | 40 |
+| Claire | 41 | ATK 31.5 | 13 |
 | Vanguard | 40 | ATK 22 | 18 |
 | Warden | 14 | ATK 18 | 8 |
 

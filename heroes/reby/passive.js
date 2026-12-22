@@ -1,4 +1,5 @@
 import { HERO_STATS } from '../../stats/heroes/reby/index.js';
+import { movementTypeOf } from '../../combat/units/movement_mode.js';
 export { HERO_STATS };
 import { Troop } from '../../combat/units/troop.js';
 import { collisionRadiusOf } from '../../combat/units/stats.js';
@@ -88,7 +89,7 @@ export function finishDroneMovement(game, drone) {
     const blastTargets = [...enemies, ...(dragonTarget && !enemies.includes(dragonTarget) ? [dragonTarget] : [])].filter(
       (enemy) => enemy.hp > 0 && drone.distanceTo(enemy) <= drone.droneSplashRadius + (enemy.radius || enemy.collisionRadius || 0),
     );
-    const alsoHitsAir = blastTargets.some((enemy) => enemy.stats?.movementType === 'air');
+    const alsoHitsAir = blastTargets.some((enemy) => movementTypeOf(enemy) === 'air');
     for (const blastTarget of blastTargets) {
       const resistance = blastTarget.stats
         ? drone.droneDamageType === 'magic'

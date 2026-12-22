@@ -16,7 +16,9 @@ import { RESOURCE_STATS } from './resources/player.js';
 import { AcademyPanel } from './academy/panel.js';
 import { AimNoise } from './core/player/aim_noise.js';
 import { UNIT_ICON_IMAGES } from './assets/heroes/icons.js';
+import { ABILITY_ICON_URLS } from './assets/heroes/ability_icons.js';
 import { WEAPON_IMAGES } from './assets/heroes/weapons.js';
+import { EFFECT_SPRITE_IMAGES } from './assets/heroes/effect_sprites.js';
 import { effectMetadata } from './combat/effects/catalog.js';
 
 const canvas = document.getElementById('battlefield');
@@ -94,7 +96,9 @@ function escapeHtml(text) {
   node.textContent = text;
   return node.innerHTML;
 }
-const effectIcon = (effect) => effect.icon || effectMetadata(effect).icon;
+const effectIconMarkup = (effect) => effect.iconUrl
+  ? `<img src="${escapeHtml(effect.iconUrl)}" alt="" draggable="false">`
+  : escapeHtml(effect.icon || effectMetadata(effect).icon);
 function effectDurationText(effect) {
   if (Number.isFinite(effect.remainingSeconds)) return `${Math.max(0, effect.remainingSeconds).toFixed(1)}s`;
   if (Number.isFinite(effect.remainingTurns)) return String(Math.max(0, Math.ceil(effect.remainingTurns)));
@@ -190,7 +194,26 @@ function showEffectDetails(troop, selectedEffect) {
       ? `<table><thead><tr><th>Source</th><th>Stored damage</th><th>Damage / turn</th><th>Turns left</th></tr></thead><tbody>${entries.map((entry) => `<tr><td>${escapeHtml(entry.sourceUnit?.stats?.name || 'Unknown')}</td><td>${(entry.tickDamage * entry.remainingTurns).toFixed(1)}</td><td>${Number(entry.tickDamage || 0).toFixed(1)}</td><td>${Math.max(0, entry.remainingTurns || 0)}</td></tr>`).join('')}</tbody></table>`
       : '<p class="effect-empty">No delayed damage is currently stored.</p>';
   }
-  dialog.innerHTML = `<form method="dialog" class="effect-detail-card"><button class="effect-detail-close" aria-label="Close">×</button><div class="effect-detail-heading"><span class="effect-detail-icon">${escapeHtml(effectIcon(selectedEffect))}</span><div><h2>${escapeHtml(title)}</h2><small>${escapeHtml(effectDurationLabel(selectedEffect))} · ${escapeHtml(selectedEffect.type || 'effect')} · ${escapeHtml(selectedEffect.category || effectMetadata(selectedEffect).category)}</small></div></div><ul>${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>${delayedTable}</form>`;
+  dialog.innerHTML = `<form method="dialog" class="effect-detail-card"><button class="effect-detail-close" aria-label="Close">×</button><div class="effect-detail-heading"><span class="effect-detail-icon">${effectIconMarkup(selectedEffect)}</span><div><h2>${escapeHtml(title)}</h2><small>${escapeHtml(effectDurationLabel(selectedEffect))} · ${escapeHtml(selectedEffect.type || 'effect')} · ${escapeHtml(selectedEffect.category || effectMetadata(selectedEffect).category)}</small></div></div><ul>${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>${delayedTable}</form>`;
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.showModal();
+}
+function showMovementBlockDetails(troop) {
+  const status = troop?.movementBlockStatus;
+  if (!status) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'effect-detail-dialog movement-block-dialog';
+  const details = status.details
+    ? Object.entries(status.details)
+      .filter(([, value]) => value !== null && value !== undefined)
+      .map(([key, value]) => `<li>${escapeHtml(key.replace(/([A-Z])/g, ' $1').replaceAll('-', ' ').toLowerCase())}: ${escapeHtml(String(value))}</li>`)
+      .join('')
+    : '';
+  dialog.innerHTML = `<form method="dialog" class="effect-detail-card"><button class="effect-detail-close" aria-label="Close">×</button><div class="effect-detail-heading"><span class="movement-block-detail-icon">!</span><div><h2>${escapeHtml(status.title || 'Hard blocked')}</h2><small>${escapeHtml(status.source || 'movement')} · turn ${escapeHtml(String(status.turn ?? 'unknown'))}</small></div></div>${status.target ? `<p class="movement-block-target">Target: ${escapeHtml(status.target)}</p>` : ''}<h3>Cause</h3><ul>${(status.causes || ['No cause details available.']).map((cause) => `<li>${escapeHtml(cause)}</li>`).join('')}</ul>${details ? `<h3>Movement details</h3><ul>${details}</ul>` : ''}</form>`;
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.addEventListener('click', (event) => {
@@ -467,12 +490,11 @@ function showTroopInspector() {
     .join('  •  ');
   const effectIcons = activeTroop.effects.length
     ? activeTroop.effects.map((effect, index) => {
-      const icon = effectIcon(effect);
       const title = `${effectTitle(effect)} · ${effectDurationLabel(effect)}`;
       const stackValue = Number.isFinite(Number(effect.stacks)) ? Number(effect.stacks) : 1;
       const stackCount = stackValue > 1 ? `<b class="effect-stack-count">${stackValue}</b>` : '';
       const stackLabel = stackValue > 1 ? ` · ${stackValue} stacks` : '';
-      return `<button type="button" class="effect-status-icon ${effect.isJungleBuff ? 'jungle-buff-icon' : ''} effect-${escapeHtml(effect.category || effectMetadata(effect).category)}" data-effect-index="${index}" title="${escapeHtml(title + stackLabel)}" aria-label="${escapeHtml(title + stackLabel)}">${stackCount}<span>${escapeHtml(icon)}</span><small>${escapeHtml(effectDurationText(effect))}</small></button>`;
+      return `<button type="button" class="effect-status-icon ${effect.isJungleBuff ? 'jungle-buff-icon' : ''} effect-${escapeHtml(effect.category || effectMetadata(effect).category)}" data-effect-index="${index}" title="${escapeHtml(title + stackLabel)}" aria-label="${escapeHtml(title + stackLabel)}">${stackCount}<span>${effectIconMarkup(effect)}</span><small>${escapeHtml(effectDurationText(effect))}</small></button>`;
     }).join('')
     : '<span class="effect-empty-inline">None</span>';
   const resourceDisplay = s.usesEnergy
@@ -502,12 +524,16 @@ function showTroopInspector() {
   const academyMarkup = academyProgress
     ? `<button class="inspector-academy-button" id="inspectorAcademy" type="button">ACADEMY UPGRADES · LV ${academyProgress.level}</button>`
     : '';
+  const movementBlock = activeTroop.movementBlockStatus;
+  const movementBlockMarkup = movementBlock
+    ? `<button type="button" class="movement-block-chip" data-movement-block-status title="${escapeHtml((movementBlock.causes || []).join(' '))}" aria-label="Automatic movement blocked; view cause">BLOCKED</button>`
+    : '';
   const metricsMarkup = `<div class="inspector-metrics"><span>HP <b>${activeTroop.hp}/${activeTroop.maxHp}</b></span>${s.isNeutralMonster && activeTroop.camp ? `<span>CAMP RANGE <b>${activeTroop.camp.radius}</b></span><span>CAMP VISUAL RADIUS <b>${activeTroop.camp.visualRadius}</b></span>` : ''}${distanceLinkMarkup}${s.isBuilding ? '<span>TYPE <b>BUILDING</b></span><span>DECAY <b>Each turn</b></span>' : `<span>FORCE <b>${s.force}</b></span><span>ATTACK <b>${Math.round(attributes.atk)}</b></span><span>POWER <b>${Math.round(attributes.apt)}</b></span><span>ARMOR <b>${attributes.armor.toFixed(1)}</b></span><span>MAGIC RESIST <b>${attributes.magicResist.toFixed(1)}</b></span><span>CRIT CHANCE <b>${attributes.criticalChance.toFixed(1)}%</b></span><span>CRIT DAMAGE <b>${150 + attributes.criticalDamage}%</b></span><span>TENACITY <b>${attributes.tenacity.toFixed(1)}%</b></span><span>RANGE <b>${activeTroop.attackRange}</b></span><span>SIGHT <b>${activeTroop.sightRange}</b></span><span>${s.movementType === 'air' ? 'FLY MOVE' : 'MOVE'} <b>${Math.round(activeTroop.availableMovement)}/${Math.round(attributes.movement)}</b></span>${attributes.healthRegenPerTurn > 0 ? `<span>TEAM REGEN <b>${Math.round(attributes.healthRegenPerTurn * 100)}% MAX HP / TURN</b></span>` : ''}`}${penetrationMarkup}${resourceDisplay}<span>AC <b>${activeTroop.ac}</b></span></div>`;
   const detailsMarkup = inspectorExpanded
     ? `${metricsMarkup}<div class="inspector-abilities">FOCUS · ${focusedName} &nbsp; · &nbsp; ABILITIES · ${abilityNames}</div><div class="inspector-effects"><span class="effects-label">EFFECTS</span><div class="effect-status-list">${effectIcons}</div>${academyMarkup}</div>`
     : '';
   el.innerHTML = `<button class="inspector-close" id="closeInspector" aria-label="Close troop panel">×</button>
-    <div class="inspector-heading"><strong>${s.name}</strong><button class="inspector-details-toggle" id="inspectorDetails" type="button">${inspectorExpanded ? 'LESS' : 'DETAILS'}</button>${inspectorExpanded ? `<span class="troop-hp">HP <b>${activeTroop.hp}/${activeTroop.maxHp}</b></span>` : ''}</div>
+    <div class="inspector-heading"><strong>${s.name}</strong>${movementBlockMarkup}<button class="inspector-details-toggle" id="inspectorDetails" type="button">${inspectorExpanded ? 'LESS' : 'DETAILS'}</button>${inspectorExpanded ? `<span class="troop-hp">HP <b>${activeTroop.hp}/${activeTroop.maxHp}</b></span>` : ''}</div>
     ${detailsMarkup}
     ${actions}`;
   el.classList.remove('hidden');
@@ -515,6 +541,7 @@ function showTroopInspector() {
     inspectorExpanded = !inspectorExpanded;
     showTroopInspector();
   };
+  el.querySelector('[data-movement-block-status]')?.addEventListener('click', () => showMovementBlockDetails(activeTroop));
   academyPanel.bindInlineInfo(el);
   el.querySelectorAll('[data-effect-index]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -573,11 +600,15 @@ function showCardInfo(card) {
     const hero = game.stats[card.troopId];
     if (!hero) return;
     const abilities = Object.values(game.abilities).filter((ability) => ability.troop === card.troopId && !ability.temporaryActionOnly);
+    const basicAttack = hero.basicAttack;
+    const basicAction = basicAttack?.iconId
+      ? `<section class="hero-card-skills hero-basic-action"><strong>BASIC ACTION</strong><article><img src="${ABILITY_ICON_URLS[basicAttack.iconId] || ''}" alt=""><div><b>${basicAttack.name || 'Basic action'}</b><p>${basicAttack.description || ''}</p><small>${hero.attackCost} AC</small></div></article></section>`
+      : '';
     const team = game.turns.currentTeam;
     const progress = game.players[team].academyProgress(card.troopId);
     el.classList.add('hero-card-modal');
     el.classList.remove('academy-modal');
-    el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>HERO CARD</small><h3>${hero.name}</h3><p>${hero.description || 'Hero card.'}</p><div><span>Ink cost: ${hero.inkCost}</span><span>HP: ${hero.hp}</span><span>Attack range: ${hero.range}</span><span>Sight range: ${hero.sight}</span></div><section class="hero-card-skills"><strong>SKILLS</strong>${abilities.map((ability) => `<article><b>${ability.name}</b><p>${ability.description || 'Hero ability.'}</p></article>`).join('')}</section><section class="hero-card-skills academy-inline"><strong>ACADEMY · LEVEL ${progress.level}</strong>${academyPanel.upgradeRowsMarkup(card.troopId, team, game)}</section>`;
+    el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>HERO CARD</small><h3>${hero.name}</h3><p>${hero.description || 'Hero card.'}</p><div><span>Ink cost: ${hero.inkCost}</span><span>HP: ${hero.hp}</span><span>Attack range: ${hero.range}</span><span>Sight range: ${hero.sight}</span></div>${basicAction}<section class="hero-card-skills"><strong>SKILLS</strong>${abilities.map((ability) => `<article><b>${ability.name}</b><p>${ability.description || 'Hero ability.'}</p></article>`).join('')}</section><section class="hero-card-skills academy-inline"><strong>ACADEMY · LEVEL ${progress.level}</strong>${academyPanel.upgradeRowsMarkup(card.troopId, team, game)}</section>`;
     el.classList.remove('hidden');
     academyPanel.bindInlineInfo(el);
     $('closeAbilityModal').onclick = () => el.classList.add('hidden');
@@ -1237,6 +1268,33 @@ function drawExtras() {
     const fade = Math.max(0, effect.remainingSeconds / effect.duration);
     const color = effect.team === 0 ? '#55e1dd' : '#ff6978';
     c.save();
+    const effectSprite = effect.visualKey ? EFFECT_SPRITE_IMAGES[effect.visualKey] : null;
+    if (effect.kind === 'alice-lightning' && effectSprite?.complete && effectSprite.naturalWidth > 0) {
+      c.globalAlpha = Math.min(1, fade * 1.15);
+      c.globalCompositeOperation = 'screen';
+      const width = effect.visualWidth || effect.radius * 4;
+      const height = effect.visualHeight || effect.radius * 6;
+      c.drawImage(effectSprite, effect.x - width / 2, effect.y - height + effect.radius, width, height);
+      c.restore();
+      continue;
+    }
+    if (effectSprite?.complete && effectSprite.naturalWidth > 0) {
+      c.globalAlpha = Math.min(1, fade * 0.9);
+      const diameter = effect.radius * 2;
+      const sourceSize = Math.min(effectSprite.naturalWidth, effectSprite.naturalHeight);
+      const sourceX = (effectSprite.naturalWidth - sourceSize) / 2;
+      const sourceY = (effectSprite.naturalHeight - sourceSize) / 2;
+      c.beginPath();
+      c.arc(effect.x, effect.y, effect.radius, 0, Math.PI * 2);
+      c.clip();
+      c.drawImage(
+        effectSprite,
+        sourceX, sourceY, sourceSize, sourceSize,
+        effect.x - effect.radius, effect.y - effect.radius, diameter, diameter,
+      );
+      c.restore();
+      continue;
+    }
     if (effect.kind === 'ricochet-path') {
       const points = effect.points || [];
       c.globalAlpha = Math.min(1, fade * 1.4);
@@ -1534,6 +1592,47 @@ function drawExtras() {
     c.restore();
   }
   renderer.drawRaykaStormOverlay(c, game, performance.now());
+  for (const unit of game.board.troops) {
+    const orbit = unit.orbitingField;
+    if (!orbit?.active || orbit.visual?.kind !== 'orbit-pair') continue;
+    c.save();
+    c.strokeStyle = `${orbit.visual.color}bb`;
+    c.fillStyle = `${orbit.visual.color}22`;
+    c.lineWidth = 3;
+    c.setLineDash([12, 8]);
+    c.beginPath();
+    c.arc(unit.x, unit.y, orbit.radius + orbit.visual.bandWidth / 2, 0, Math.PI * 2);
+    c.arc(unit.x, unit.y, Math.max(0, orbit.radius - orbit.visual.bandWidth / 2), 0, Math.PI * 2, true);
+    c.fill('evenodd');
+    c.stroke();
+    c.setLineDash([]);
+    for (const angle of [orbit.angle, orbit.angle + Math.PI]) {
+      const x = unit.x + Math.cos(angle) * orbit.radius;
+      const y = unit.y + Math.sin(angle) * orbit.radius;
+      const sprite = orbit.visual.spriteKey ? WEAPON_IMAGES[orbit.visual.spriteKey] : null;
+      if (sprite?.complete && sprite.naturalWidth > 0) {
+        const size = orbit.visual.spriteSize || orbit.visual.bandWidth * 1.5;
+        c.save();
+        c.translate(x, y);
+        c.rotate(angle + Math.PI / 2);
+        c.drawImage(sprite, -size / 2, -size / 2, size, size);
+        c.restore();
+        continue;
+      }
+      c.fillStyle = orbit.visual.color;
+      c.shadowColor = orbit.visual.color;
+      c.shadowBlur = 12;
+      c.beginPath();
+      c.arc(x, y, Math.max(8, orbit.visual.bandWidth * 0.18), 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = '#fff5d5';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(x, y, Math.max(5, orbit.visual.bandWidth * 0.1), angle, angle + Math.PI * 1.4);
+      c.stroke();
+    }
+    c.restore();
+  }
   for (const effect of game.board.areaEffects) {
     if (effect.kind === 'fairy-explosion') renderer.drawWandererExplosion(c, effect);
     else if (effect.kind === 'amnesty-aura-trigger') renderer.drawAmnestyAuraTrigger(c, effect);
@@ -1557,12 +1656,34 @@ function drawExtras() {
     const x = startX + (endX - startX) * projectile.progress;
     const y = startY + (endY - startY) * projectile.progress;
     c.save();
-    c.fillStyle = projectile.abilityId ? '#c0afff' : '#ffd875';
-    c.shadowColor = projectile.abilityId ? '#a08cff' : '#ffad66';
+    const visual = projectile.visual || {};
+    const projectileSprite = visual.spriteKey ? WEAPON_IMAGES[visual.spriteKey] : null;
+    if (projectileSprite?.complete && projectileSprite.naturalWidth > 0) {
+      const size = visual.size || 30;
+      c.globalAlpha = 0.96;
+      c.drawImage(projectileSprite, x - size / 2, y - size / 2, size, size);
+      c.restore();
+      continue;
+    }
+    c.fillStyle = visual.color || (projectile.abilityId ? '#c0afff' : '#ffd875');
+    c.shadowColor = visual.color || (projectile.abilityId ? '#a08cff' : '#ffad66');
     c.shadowBlur = 12;
     c.beginPath();
-    c.arc(x, y, 7, 0, Math.PI * 2);
-    c.fill();
+    if (visual.kind === 'balloon') {
+      c.ellipse(x, y, visual.radius || 8, (visual.radius || 8) * 1.2, 0, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = visual.highlight || '#fff';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(x, y + (visual.radius || 8));
+      c.lineTo(x + 2, y + (visual.radius || 8) + 7);
+      c.stroke();
+      c.beginPath();
+      c.arc(x - 2, y - 3, Math.max(1.5, (visual.radius || 8) * 0.2), 0, Math.PI * 2);
+      c.fillStyle = visual.highlight || '#fff';
+      c.fill();
+    } else c.arc(x, y, 7, 0, Math.PI * 2);
+    if (visual.kind !== 'balloon') c.fill();
     c.restore();
   }
   c.restore();
@@ -1584,7 +1705,30 @@ function drawExtras() {
   }
   if (selectedMode === 'ability' && selectedCard && activeTroop) {
     const ability = game.abilities[selectedCard.abilityId];
-    if (ability.targeting === 'area') {
+    if (ability.preview?.kind === 'orbit-radius' && activeTroop.orbitingField) {
+      const field = activeTroop.orbitingField;
+      const requestedRadius = Math.hypot(aimPoint.x - activeTroop.x, aimPoint.y - activeTroop.y);
+      const minimumRadius = Math.max(0, field.radius - ability.maxRadiusChange);
+      const maximumRadius = Math.min(ability.maxOrbitRadius, field.radius + ability.maxRadiusChange);
+      const previewRadius = Math.max(minimumRadius, Math.min(maximumRadius, requestedRadius));
+      const halfBand = (field.visual?.bandWidth || 0) / 2;
+      c.save();
+      c.fillStyle = '#d8b85b22';
+      c.strokeStyle = '#f5dc82ee';
+      c.lineWidth = 3;
+      c.setLineDash([9, 6]);
+      c.beginPath();
+      c.arc(activeTroop.x, activeTroop.y, previewRadius + halfBand, 0, Math.PI * 2);
+      c.arc(activeTroop.x, activeTroop.y, Math.max(0, previewRadius - halfBand), 0, Math.PI * 2, true);
+      c.fill('evenodd');
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = '#fff2bf';
+      c.font = 'bold 13px Segoe UI';
+      c.textAlign = 'center';
+      c.fillText(`${Math.round(previewRadius)}`, activeTroop.x, activeTroop.y - previewRadius - halfBand - 8);
+      c.restore();
+    } else if (ability.targeting === 'area') {
       const bondValidation = ability.id === 'susan_bond'
         ? game.applyHeroHook(activeTroop, 'validateAbility', ability, null, selectedCard, aimPoint.x, aimPoint.y)
         : null;

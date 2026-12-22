@@ -4,7 +4,7 @@ Each hero folder contains its balance sheet, individual ability sheets, and a pl
 
 ## Heroes
 
-- [Artificer](artificer/gameplay.md)
+- [Eli](eli/gameplay.md)
 - [Burrower](burrower/gameplay.md)
 - [David Lisnard](david_lisnard/gameplay.md)
 - [Emmanuel Macron](macron/gameplay.md)
@@ -18,7 +18,7 @@ Each hero folder contains its balance sheet, individual ability sheets, and a pl
 - [Rookie](rookie/gameplay.md)
 - [Scout](scout/gameplay.md)
 - [Susan](susan/gameplay.md)
-- [Sentinel](sentinel/gameplay.md)
-- [Spark](spark/gameplay.md)
+- [Alice](alice/gameplay.md)
+- [Claire](claire/gameplay.md)
 - [Vanguard](vanguard/gameplay.md)
 - [Warden](warden/gameplay.md)

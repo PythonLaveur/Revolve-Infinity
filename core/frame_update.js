@@ -17,9 +17,18 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
     this.board.impacts = this.board.impacts
       .map((impact) => ({ ...impact, remainingSeconds: impact.remainingSeconds - dt }))
       .filter((impact) => impact.remainingSeconds > 0);
-    this.board.areaEffects = this.board.areaEffects
-      .map((effect) => ({ ...effect, remainingSeconds: effect.remainingSeconds - dt }))
-      .filter((effect) => effect.remainingSeconds > 0);
+    const activeAreaEffects = [];
+    const completedAreaEffects = [];
+    for (const effect of this.board.areaEffects) {
+      const updated = { ...effect, remainingSeconds: effect.remainingSeconds - dt };
+      if (updated.remainingSeconds > 0) activeAreaEffects.push(updated);
+      else completedAreaEffects.push(updated);
+    }
+    this.board.areaEffects = activeAreaEffects;
+    for (const effect of completedAreaEffects) {
+      if (!effect.abilityId || !effect.caster) continue;
+      this.applyHeroHook(effect.caster, 'onAreaEffectVisualComplete', effect);
+    }
     const moveStep = 280 * dt;
     const movedThisFrame = new Set();
     const completedDashLandings = [];
@@ -30,7 +39,7 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
       troop.tickTimedEffects(dt);
       if (troop.wanderer && troop.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type)))
         troop.waypoints = [];
-      if (this.applyHeroHook(troop, 'onFrameUpdate', moveStep) === true) {
+      if (this.applyHeroHook(troop, 'onFrameUpdate', moveStep, dt) === true) {
         if (troop.isMoving() || troop.detonateOnArrival) movedThisFrame.add(troop);
         if (troop.resolveUnitCollisionsOnStop && !troop.isMoving()) completedDashLandings.push(troop);
         continue;
@@ -134,6 +143,7 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
         this.recordMovementDiagnostic('automatic-movement-hard-block', unit, {
           refundedMovement: Number(refunded.toFixed(2)),
           physicalMovement: Number(automaticMovement.actualSpend.toFixed(2)),
+          causes: unit.movementBlockStatus?.causes || [],
         });
       } else if (!unit.isMoving()) {
         unit.automaticMovement = null;
@@ -142,7 +152,13 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
     this.startNextBeginningMovement();
     for (let i = this.board.projectiles.length - 1; i >= 0; i--) {
       const projectile = this.board.projectiles[i];
-      projectile.progress += 0.72 * dt;
+      if (this.applyHeroHook(projectile.caster, 'onProjectileFrame', projectile, dt) === true) continue;
+      const projectileTarget = projectile.targetUnit || projectile.targetPoint || projectile.to;
+      const projectileDistance = projectileTarget
+        ? Math.hypot(projectileTarget.x - projectile.from.x, projectileTarget.y - projectile.from.y)
+        : 0;
+      const projectileSpeed = projectile.speed || GAME_PARAMS.combat.projectileAnimationSpeedUnitsPerSecond;
+      projectile.progress += projectileDistance > 0 ? projectileSpeed * dt / projectileDistance : 1;
       if (projectile.progress >= 1) {
         if (projectile.to && projectile.to.hp > 0 && !projectile.to.burrowed) {
           const raw = projectile.damage / 2;

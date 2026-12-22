@@ -1,5 +1,6 @@
 import { applyResistance, scaleDamage } from '../units/damage.js';
-import { collisionRadiusOf, edgeDistanceBetween, edgeDistanceToPoint } from '../units/stats.js';
+import { collisionRadiusOf, edgeDistanceBetween, edgeDistanceToPoint, isBuildingTarget } from '../units/stats.js';
+import { movementTypeOf } from '../units/movement_mode.js';
 
 const hasDirectAbilityDamage = (data) => Boolean(data.damage || data.damageFraction || data.targetMaxHpFraction || (data.scaling && data.damageType));
 
@@ -38,6 +39,9 @@ export function cast(game, card, caster, x, y, target = null) {
       game.message = heroValidation.message || `${card.name} cannot be used now`;
       return false;
     }
+    const castCosts = game.applyHeroHook(caster, 'getCastCosts', data, target, card, x, y) || {};
+    const apCost = castCosts.apCost ?? data.apCost;
+    const acCost = castCosts.acCost ?? data.acCost;
     const targeting = data.targeting || (data.heal ? 'self' : 'area');
     if (targeting === 'unit') {
       const isAlly = target?.team === caster.team && target !== caster;
@@ -122,16 +126,16 @@ export function cast(game, card, caster, x, y, target = null) {
     }
     const directionalTargets =
       targeting === 'direction' ? game.directionalAbilityTargets(data, caster, x, y) : null;
-    if (player.ap < data.apCost) {
+    if (player.ap < apCost) {
       game.message = 'Not enough AP';
       return false;
     }
-    if (caster.ac < data.acCost) {
+    if (caster.ac < acCost) {
       game.message = 'Not enough AC';
       return false;
     }
-    player.ap -= data.apCost;
-    game.spendAC(caster, data.acCost);
+    player.ap -= apCost;
+    game.spendAC(caster, acCost);
     if (caster.hp <= 0) {
       game.message = 'Troop was defeated by its bleed before casting';
       return false;
@@ -161,6 +165,7 @@ export function cast(game, card, caster, x, y, target = null) {
         caster,
         targetUnit: target,
         from: { x: caster.x, y: caster.y },
+        speed: data.projectileSpeed || GAME_PARAMS.combat.projectileAnimationSpeedUnitsPerSecond,
         progress: 0,
       });
     } else if (targeting === 'unit') {
@@ -188,6 +193,7 @@ export function cast(game, card, caster, x, y, target = null) {
         caster,
         from: { x: caster.x, y: caster.y },
         targetPoint: { x, y },
+        speed: data.projectileSpeed || GAME_PARAMS.combat.projectileAnimationSpeedUnitsPerSecond,
         progress: 0,
       });
     } else if (targeting === 'area' && data.createsZone) {
@@ -248,7 +254,7 @@ export function applyAbilityArea(game, data, caster, x, y) {
       if (dragon && Math.hypot(dragon.x - x, dragon.y - y) <= radius + collisionRadiusOf(dragon))
         targets.push(dragon);
     }
-    const alsoHitsAir = targets.some((target) => target.stats?.movementType === 'air');
+      const alsoHitsAir = targets.some((target) => movementTypeOf(target) === 'air');
     for (const target of targets) game.applyAbilityToTarget(data, caster, target, null, { alsoHitsAir });
   
 }
@@ -415,7 +421,7 @@ export function teleportDestination(game, caster, target) {
             position.y,
             20,
             caster,
-            caster.stats.movementType || 'ground',
+            movementTypeOf(caster),
           ),
       ) || null
     );
@@ -437,9 +443,12 @@ export function damageWithAbility(game, data, caster, target, damageFlags = {}) 
         : (target.armor ?? target.stats?.armor ?? 0);
     const armorPen = type === 'physical' ? caster.flatArmorPen : caster.flatMagicPen;
     const percentPen = type === 'magic' ? caster.magicPenPercent : caster.armorPenPercent;
-    const damageMultiplier = !target.stats || target.isArenaStructure
-      ? (caster.stats.structureDamageMultiplier ?? 1) * (data.structureDamageMultiplier ?? 0.5)
-      : 1;
+    const damageMultiplier = data.buildingDamageMultiplier !== undefined &&
+      !target.isNeutralDragonTarget && isBuildingTarget(target)
+      ? data.buildingDamageMultiplier
+      : !target.stats || target.isArenaStructure
+        ? (caster.stats.structureDamageMultiplier ?? 1) * (data.structureDamageMultiplier ?? 0.5)
+        : 1;
     const mitigatedDamage =
       applyResistance(raw, resistance, type, armorPen, percentPen) * damageMultiplier;
     game.history.reduction(caster, target, raw - mitigatedDamage);
@@ -566,7 +575,7 @@ export function applyDirectionalAbility(game, data, caster, targets, x, y) {
         remainingSeconds: 0.85,
       });
     }
-    const alsoHitsAir = targets.some((target) => target.stats?.movementType === 'air');
+      const alsoHitsAir = targets.some((target) => movementTypeOf(target) === 'air');
     for (const target of chain) {
       const damage = game.applyAbilityToTarget(data, caster, target, null, { alsoHitsAir }) || 0;
       if (
@@ -587,7 +596,7 @@ export function applyDirectionalAbility(game, data, caster, targets, x, y) {
 }
 
 export function knockbackTarget(game, caster, target, distance) {
-    if (target?.isNeutralDragonTarget) return false;
+    if (target?.isNeutralDragonTarget || target?.knockbackImmune || target?.effects?.some((effect) => effect.knockbackImmune)) return false;
 
     // Explicit knockback is a forced displacement: target force does not
     // resist it. Mass alone determines travel distance.

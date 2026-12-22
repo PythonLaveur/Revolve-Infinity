@@ -47,6 +47,7 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
     const attackers = [...player.units, ...structures, ...jungleMonsters];
     const unitOrder = new Map(attackers.map((unit, index) => [unit, index]));
     const targetFor = (attacker) => {
+      if (attacker.stats.basicAttack?.targetGroup === 'none') return null;
       if (attacker.stats.isNeutralMonster)
         return attacker.camp?.attackTargetForTeam(attacker, player.team) || null;
 
@@ -66,12 +67,13 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
       const candidates = [];
       for (const attacker of attackers) {
         const attackCost = attacker.stats.attackCost;
-        const disabled = attacker.stunned || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
+        const disabled = attacker.stunned || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup', 'disarm'].includes(effect.type));
         if (attacker.hp <= 0 || disabled || attacker.burrowed ||
           !attacker.stats.basicAttack || attacker.isDrone || attacker.wanderer ||
           attacker.ac < attackCost || attacker.energy < (attacker.stats.basicAttack.energyCost || 0)) continue;
         const target = targetFor(attacker);
-        if (!target) continue;
+        const targetless = attacker.stats.basicAttack.targetGroup === 'none';
+        if (!target && !targetless) continue;
         candidates.push({
           attacker,
           target,
@@ -88,16 +90,19 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
       let attacksThisPass = 0;
       for (const { attacker } of candidates) {
         const target = targetFor(attacker);
+        const targetless = attacker.stats.basicAttack.targetGroup === 'none';
         const attackCost = attacker.stats.attackCost;
         const disabled = attacker.stunned || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
-        if (attacker.hp <= 0 || disabled || attacker.burrowed || attacker.ac < attackCost || attacker.energy < (attacker.stats.basicAttack.energyCost || 0) || !target) continue;
+        if (attacker.hp <= 0 || disabled || attacker.burrowed || attacker.effects?.some((effect) => effect.type === 'disarm') || attacker.ac < attackCost || attacker.energy < (attacker.stats.basicAttack.energyCost || 0) || (!target && !targetless)) continue;
         const isMonster = Boolean(attacker.stats?.isNeutralMonster);
         const troop = attacker;
-        const targetName = target.stats
+        const targetName = target?.stats
           ? target.stats.name
-          : target.layer
+          : target?.layer
             ? `${target.layer} turret`
-            : 'base';
+            : targetless
+              ? 'no target'
+              : 'base';
         const result = isMonster
             ? attacker.camp?.attack(attacker, target)
             : this.attack(troop, target);
@@ -111,9 +116,9 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
           if (result <= 0) continue;
           attacks.push(`${this.teamName(player.team)} ${troop.stats.name} restored ${result} HP to allies`);
         } else {
-          attacks.push(
-            `${this.teamName(player.team)} ${troop.stats.name} dealt ${result} ${troop.stats.basicAttack.damageType} damage to ${targetName}`,
-          );
+          attacks.push(targetless
+            ? `${this.teamName(player.team)} ${troop.stats.name} used ${troop.stats.basicAttack.name || 'its basic action'}`
+            : `${this.teamName(player.team)} ${troop.stats.name} dealt ${result} ${troop.stats.basicAttack.damageType} damage to ${targetName}`);
         }
       }
       if (!attacksThisPass) break;

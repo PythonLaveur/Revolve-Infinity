@@ -60,6 +60,8 @@ Après une passe d'attaques, les unités encore mobiles et disposant de mouvemen
 
 Les unités fraîchement déployées sont étourdies jusqu'au prochain début de tour de leur équipe et ne peuvent pas agir pendant cet état. La gestion précise de l'AC à la perte ou à la reprise du focus appartient aux stats et règles de l'unité.
 
+Les unités peuvent définir une action de base sans cible pour déclencher un effet ou une ressource tout en conservant une portée nominale de focus. Les effets communs comprennent la conversion temporaire du type de dégâts, les réductions d'armure en pourcentage et le désarmement. Un bâtiment marqué `mobileBuilding` reste traité comme bâtiment pour les cibles et les collisions, mais il peut planifier son déplacement propre. Les interactions d'Eli sont détaillées dans [les règles spécifiques d'Eli](heroes/eli.md).
+
 ## Énergie des unités
 
 Une unité dont les stats déclarent `usesEnergy` a une réserve plafonnée à 100 et une barre bleue au-dessus de ses PV. Un point d'énergie représente une valeur d'équilibrage de 2 AP ou 2 Ink. Le gain, la perte hostile, la consommation et la décroissance passent par le système commun. Une génération réinitialise le délai d'inactivité; après deux tours complets sans génération, l'unité perd 10 énergie à chaque fin de tour. Une consommation par une compétence n'est pas une perte hostile et ne compte pas comme une génération.
@@ -110,4 +112,5 @@ Pour l'ordre précis des appels, des effets différés et des callbacks d'unité
 
 - [Draft](draft.md) · [Combat et effets](combat.md) · [Mouvement et carte](movement.md)
 - [Ressources et Académie](resources-and-academy.md) · [Jungle](jungle.md) · [Dragon neutre](dragons.md)
+- [Claire](heroes/claire.md)
 - Constantes globales : `stats/constants/global.js`; constantes de carte : `stats/maps/arena_1.js`.

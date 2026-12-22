@@ -29,6 +29,12 @@ export class Hand {
     this.cards.push(temporaryCard);
     return temporaryCard;
   }
+  removeTemporaryByAbilityIds(abilityIds) {
+    const ids = new Set(abilityIds);
+    const before = this.cards.length;
+    this.cards = this.cards.filter((card) => !card.temporaryAction || !ids.has(card.abilityId));
+    return before - this.cards.length;
+  }
   expireTemporaryActions(turnNumber) {
     const before = this.cards.length;
     this.cards = this.cards.filter((card) =>

@@ -1,5 +1,7 @@
-import { RADIUS_PER_SIZE } from '../../combat/units/stats.js';
+import { RADIUS_PER_SIZE, isImmobileBuilding } from '../../combat/units/stats.js';
 import { solveCrowdDisplacements } from './crowd_solver.js';
+import { setMovementBlockStatus } from './block_status.js';
+import { unitsShareCollisionPlane } from '../../combat/units/movement_mode.js';
 
 const monotonicNow = () => globalThis.performance?.now?.() ?? Date.now();
 export function findPath(game, unit, target, stopWithinAttackRange = false, deadline = Infinity, gridStep = 20, pathOptions = {}) {
@@ -21,7 +23,7 @@ export function findPath(game, unit, target, stopWithinAttackRange = false, dead
     const nearbyObstacles = () => [
       ...game.board.turrets,
       ...game.board.towers,
-      ...game.board.troops.filter((troop) => troop.stats?.isBuilding && troop.hp > 0),
+      ...game.board.troops.filter((troop) => isImmobileBuilding(troop) && troop.hp > 0),
     ].map((obstacle) => ({
       name: obstacle.stats?.name || obstacle.name || obstacle.type || (obstacle.layer ? `${obstacle.layer} turret` : 'building'),
       distance: Math.round(Math.hypot(unit.x - obstacle.x, unit.y - obstacle.y)),
@@ -391,7 +393,7 @@ function resolveDeploymentPushesInPlace(game, deployed, deadline) {
         if (timedOut()) return { success: false, reason: 'timeout' };
         const a = units[i];
         const b = units[j];
-        if ((a.stats.movementType || 'ground') !== (b.stats.movementType || 'ground')) continue;
+        if (!unitsShareCollisionPlane(a, b)) continue;
         if (!contactChain.has(a) && !contactChain.has(b)) continue;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
@@ -415,7 +417,7 @@ function resolveDeploymentPushesInPlace(game, deployed, deadline) {
     for (let j = i + 1; j < units.length; j++) {
       const a = units[i];
       const b = units[j];
-      if ((a.stats.movementType || 'ground') !== (b.stats.movementType || 'ground')) continue;
+      if (!unitsShareCollisionPlane(a, b)) continue;
       if (!contactChain.has(a) && !contactChain.has(b)) continue;
       if (a.collisionRadius + b.collisionRadius - Math.hypot(a.x - b.x, a.y - b.y) > 0.01)
         return { success: false, reason: 'no-solution' };
@@ -486,6 +488,7 @@ export function moveAutomatically(game, unit, target, stopWhenInAttackRange, ene
 
     if (!target || target.hp <= 0 || unit.stunned) return [];
     let path;
+    const diagnosticsStart = game.movementDiagnostics?.length || 0;
     try {
       path = game.findPath(unit, target, stopWhenInAttackRange, deadline, 20, pathOptions);
     } catch (error) {
@@ -494,14 +497,40 @@ export function moveAutomatically(game, unit, target, stopWhenInAttackRange, ene
       return [];
     }
     if (!path.length) {
+      const reason = monotonicNow() >= deadline ? 'path-timeout' : 'no-path';
+      const detail = [...(game.movementDiagnostics || []).slice(diagnosticsStart)]
+        .reverse()
+        .find((entry) => entry.type === 'pathfinding-detail' && entry.unit === unit.stats?.name);
+      const targetName = target.stats?.name || target.name || target.type ||
+        (target.layer ? `${target.layer} turret` : target.radius ? 'arena structure' : 'unit');
+      const causes = reason === 'path-timeout'
+        ? [`Le budget de recherche du chemin vers ${targetName} a expiré.`]
+        : [`Aucun chemin praticable trouvé vers ${targetName} à travers les contraintes fixes du terrain.`];
+      if (detail?.nearestObstacles?.length)
+        causes.push(`Obstacles les plus proches : ${detail.nearestObstacles.map((obstacle) => `${obstacle.name} (marge ${obstacle.clearance})`).join(', ')}.`);
+      setMovementBlockStatus(unit, {
+        type: reason,
+        source: 'pathfinding',
+        title: reason === 'path-timeout' ? 'Pathfinding timeout' : 'No automatic path',
+        causes,
+        target: targetName,
+        details: detail ? {
+          searchStage: detail.reason,
+          gridStep: detail.gridStep,
+          passableCells: detail.passableCells,
+          exploredCells: detail.exploredCells,
+          elapsedMs: detail.elapsedMs,
+        } : null,
+        turn: game.turns?.turnNumber ?? null,
+      });
       game.recordMovementDiagnostic?.(
-        monotonicNow() >= deadline ? 'path-timeout' : 'no-path',
+        reason,
         unit,
         {
-          target: target.stats?.name || target.name || target.type ||
-            (target.layer ? `${target.layer} turret` : target.radius ? 'arena structure' : `unit at ${Math.round(target.x)},${Math.round(target.y)}`),
+          target: targetName,
           targetX: target.x,
           targetY: target.y,
+          causes,
         },
       );
       return [];

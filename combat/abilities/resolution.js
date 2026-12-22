@@ -1,5 +1,6 @@
 import { collisionRadiusOf } from '../units/stats.js';
 import { applyResistance, scaleDamage } from '../units/damage.js';
+import { movementTypeOf } from '../units/movement_mode.js';
 
 export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem extends Base {
   tickZones() {
@@ -44,7 +45,7 @@ export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem e
       const dragonTarget = this.neutralDragonTargetFor(zone.team);
       if (dragonTarget) targets.push(dragonTarget);
       const alsoHitsAir = this.board.troops.some((unit) =>
-        unit.team !== zone.team && unit.hp > 0 && unit.stats?.movementType === 'air' &&
+        unit.team !== zone.team && unit.hp > 0 && movementTypeOf(unit) === 'air' &&
         Math.hypot(unit.x - zone.x, unit.y - zone.y) <= zone.radius + unit.collisionRadius,
       );
       for (const target of targets) {
@@ -104,7 +105,7 @@ export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem e
       const dragonTarget = this.neutralDragonTargetFor(strike.team);
       if (dragonTarget) targets.push(dragonTarget);
       const alsoHitsAir = this.board.troops.some((unit) =>
-        unit.team !== strike.team && unit.hp > 0 && unit.stats?.movementType === 'air' &&
+        unit.team !== strike.team && unit.hp > 0 && movementTypeOf(unit) === 'air' &&
         Math.hypot(unit.x - strike.x, unit.y - strike.y) <= radius + unit.collisionRadius,
       );
       for (const target of targets) {

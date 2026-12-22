@@ -8,9 +8,15 @@ Une attaque de mêlée ne peut jamais cibler une unité aérienne, même si `att
 
 Une fiche d'attaque peut imposer un coût d'énergie en plus de l'AC. La disponibilité est vérifiée avant le paiement de l'AC, puis l'énergie est consommée par le système commun avant les dégâts et les hooks de l'attaque. `targetGroup: 'heroes'` limite la sélection de l'attaque de base aux héros ; ce filtre prévaut aussi sur Hunting Strategy.
 
+Une fiche `targetGroup: 'none'` décrit une action de base sans cible. Elle paie son AC, peut générer ou consommer de l'énergie via les fonctions partagées, puis appelle le hook `onBasicAttack`; elle ne requiert ni focus ni cible valide et ne crée pas d'animation de projectile ou de coup. Sa portée de stats peut toutefois servir au focus et au déplacement automatique. Une attaque de base peut aussi convertir son type de dégâts avec l'effet standard `basic-attack-damage-type`; `true` ignore armure et résistance. Le désarmement est un effet de contrôle négatif qui bloque les attaques de base, mais pas le déplacement, et sa durée suit la ténacité.
+
 Les attaques automatiques s'ordonnent par AC restant après le coût de l'attaque, du plus élevé au plus faible. Chaque acteur attaque au plus une fois par passe, puis une nouvelle passe est construite après les changements de PV, de focus et de disponibilité. L'ordre d'inscription des acteurs tranche les égalités. Les capacités et commandes manuelles ne sont pas ordonnées par cette file.
 
 Les unités commencent leur tour sans focus avec leur AC initiale. Avec un focus valide, elles ajoutent leur génération d'AC à tout leur reliquat; aucun plafond égal au coût d'une attaque ne s'applique. Une incapacité dure remet l'AC à la valeur initiale. En fin de tour, une unité sans focus est également réinitialisée. Avant les effets de fin de tour, la résolution alterne attaque automatique, déplacement automatique, puis nouvelle attaque tant qu'un déplacement a eu lieu. Chaque acteur peut attaquer une fois par passe; les passes ordonnent les acteurs par AC restant après une attaque. Les tourelles et bases utilisent les mêmes règles et le même résolveur d'attaque que les autres unités; leurs attaques à distance utilisent le projectile commun. Les monstres de jungle partagent la file AC de l'équipe qu'ils attaquent. Le dragon garde une séquence séparée et frappe l'équipe qu'il cible à la fin du tour correspondant.
+
+Les projectiles visuels des attaques à distance et des capacités se déplacent à 280 unités d'arène par seconde par défaut. Une fiche ou une capacité peut préciser une autre vitesse. Cette vitesse ne change pas le moment de résolution des dégâts, sauf si la capacité utilise explicitement le déplacement du projectile comme résolution.
+
+La zone visuelle d'une attaque de zone reste affichée 0,5 seconde par défaut. Le rendu peut utiliser un sprite propre à l'attaque; le sprite clarifie la zone d'impact mais ne change ni son rayon ni ses dégâts.
 
 ## Dégâts, résistances, boucliers et soins
 
@@ -42,7 +48,13 @@ Les effets sont catégorisés `buff`, `debuff` ou `other`. Le système commun le
 
 Les effets peuvent exposer des propriétés génériques comme `healingReceivedMultiplier` et `shieldReceivedMultiplier`. Les systèmes partagés les appliquent aux soins ou boucliers reçus d'un allié, sans réduire les effets de soi-même ou d'un ennemi.
 
-Les troupes terrestres ne traversent pas la rivière hors pont, les bâtiments d'arène et les bâtiments invoqués bloquent leur route et leur déplacement. Les troupes mobiles peuvent être poussées. Le déplacement involontaire par collision conserve la commande; stun et knockback explicite interrompent le mouvement volontaire et les futurs canaux/charges. Les unités neutres peuvent être immunisées par leur statut; le dragon est immunisé aux effets, au contrôle et aux poussées.
+Les unités peuvent avoir un effet `buff-amplification`. Lorsqu'un bonus temporaire positif est appliqué, le système commun amplifie sa valeur numérique (multiplicateurs, boucliers, défenses et bonus plats pris en charge); il ne prolonge pas sa durée et ne renforce pas les malus. Pour les modificateurs de statistiques déjà actifs, leur multiplicateur effectif tient compte de l'amplification courante de l'unité.
+
+Une capacité peut définir `buildingDamageMultiplier` pour déclarer ses dégâts finaux contre tous les bâtiments, qu'il s'agisse d'une structure d'arène ou d'un bâtiment invoqué. Cette valeur remplace le multiplicateur générique contre les structures pour cette capacité.
+
+Les réductions d'armure en pourcentage se représentent par `armor-reduction-percent`. Plusieurs effets indépendants se multiplient sur l'armure effective, puis s'expirent selon leur durée individuelle. Les détails de l'invocatrice et de ses interactions entre passif, poupées et golem sont documentés dans [`stats/heroes/eli/gameplay.md`](../stats/heroes/eli/gameplay.md).
+
+Les troupes terrestres ne traversent pas la rivière hors pont, les bâtiments d'arène et les bâtiments invoqués bloquent leur route et leur déplacement. Un bâtiment déclaré `mobileBuilding` compte comme bâtiment pour les cibles et les collisions fixes, mais peut planifier son propre déplacement. Les troupes mobiles peuvent être poussées. Le déplacement involontaire par collision conserve la commande; stun et knockback explicite interrompent le mouvement volontaire et les futurs canaux/charges. Les unités neutres peuvent être immunisées par leur statut; le dragon est immunisé aux effets, au contrôle et aux poussées.
 
 Le momentum est un vecteur générique par unité. Une partie de ses déplacements réels alimente ce vecteur selon son taux de conversion; son amplitude décroît à chaque tour et reste sous un seuil maximum. Au début de chaque tour, le vecteur restant déplace l'unité dans sa direction, même si elle est étourdie; ce déplacement involontaire ne dépense pas le budget volontaire et ne génère pas de momentum. Les collisions et le terrain limitent toujours le déplacement. Le Bouclier Momentum de Rookie augmente temporairement le taux de conversion et vide le momentum partagé lorsqu'il se brise ou expire.
 

@@ -1,6 +1,10 @@
 // Simultaneous crowd movement with refreshed nonlinear contact normals.
 // Movement intentions are advanced in short substeps; each contact iteration
 // computes all corrections from the same positions and applies them together.
+import { isImmobileBuilding } from '../../combat/units/stats.js';
+import { setMovementBlockStatus, clearMovementBlockStatus } from './block_status.js';
+import { isHoovering, movementTypeOf, unitsShareCollisionPlane } from '../../combat/units/movement_mode.js';
+
 const EPSILON = 1e-7;
 const SUBSTEPS = 5;
 const CONTACT_ITERATIONS = 28;
@@ -18,8 +22,81 @@ function directionForCoincident(aIndex, bIndex, team = 0) {
   return { x: Math.cos(angle), y: Math.sin(angle) };
 }
 
+function pointSegmentDistance(point, start, end) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared <= EPSILON) return Math.hypot(point.x - start.x, point.y - start.y);
+  const progress = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared));
+  return Math.hypot(point.x - start.x - dx * progress, point.y - start.y - dy * progress);
+}
+
+function obstacleLabel(obstacle) {
+  if (obstacle.stats?.name) return obstacle.stats.name;
+  if (obstacle.name) return obstacle.name;
+  if (obstacle.layer) return `${obstacle.layer} turret`;
+  if (obstacle.blocksAllMovementTypes) return 'neutral dragon';
+  if (obstacle.type === 'rock') return obstacle.label || 'rock terrain';
+  return obstacle.type || 'fixed arena obstacle';
+}
+
+function hardBlockCauses(game, unit, start, intent, movable, obstacles, rectangles) {
+  const end = { x: start.x + intent.x, y: start.y + intent.y };
+  const causes = new Set();
+  const movementType = movementTypeOf(unit);
+  for (const other of movable) {
+    if (other === unit || other.hp <= 0 || other.burrowed || other.ignoreUnitCollisions || unit.ignoreUnitCollisions ||
+      !unitsShareCollisionPlane(unit, other)) continue;
+    const clearance = Math.hypot(unit.x - other.x, unit.y - other.y) - unit.collisionRadius - other.collisionRadius;
+    if (clearance <= CONTACT_SLOP + 1)
+      causes.add(`Contact with ${other.stats.name || other.stats.id || 'unit'} (${other.team === 0 ? 'blue' : 'red'} unit).`);
+  }
+  for (const obstacle of obstacles) {
+    if (!obstacle.blocksAllMovementTypes && movementTypeOf(obstacle) !== movementType) continue;
+    const obstacleRadius = obstacle.radius || obstacle.collisionRadius || 0;
+    if (pointSegmentDistance(obstacle, start, end) <= unit.collisionRadius + obstacleRadius + CONTACT_SLOP)
+      causes.add(`Fixed obstacle: ${obstacleLabel(obstacle)}.`);
+  }
+
+  const distance = Math.hypot(intent.x, intent.y);
+  const samples = Math.max(1, Math.ceil(distance / 5));
+  let riverBlocked = false;
+  let boundaryBlocked = false;
+  let evacuationBlocked = false;
+  const terrainLabels = new Set();
+  for (let index = 1; index <= samples; index++) {
+    const ratio = index / samples;
+    const x = start.x + intent.x * ratio;
+    const y = start.y + intent.y * ratio;
+    if (x < unit.collisionRadius || x > game.board.width - unit.collisionRadius ||
+      y < unit.collisionRadius || y > game.board.height - unit.collisionRadius) boundaryBlocked = true;
+    if (movementType !== 'air') {
+      const river = game.board.river;
+      const touchesRiver = x + unit.collisionRadius > river.x && x - unit.collisionRadius < river.x + river.w &&
+        y + unit.collisionRadius > river.y && y - unit.collisionRadius < river.y + river.h;
+      if (touchesRiver && !isHoovering(unit) && !game.isOnBridge(x, y)) riverBlocked = true;
+      const hazard = game.board.centralHazard;
+      if (hazard.phase === 'warning' && game.isOnCentralPassage(x, y) && !unit.isVortexEvacuating)
+        evacuationBlocked = true;
+    }
+    for (const terrain of rectangles) {
+      const nearestX = Math.max(terrain.x, Math.min(x, terrain.x + terrain.w));
+      const nearestY = Math.max(terrain.y, Math.min(y, terrain.y + terrain.h));
+      if (Math.hypot(x - nearestX, y - nearestY) < unit.collisionRadius)
+        terrainLabels.add(terrain.name || terrain.label || terrain.type || 'fixed terrain');
+    }
+  }
+  if (boundaryBlocked) causes.add('The arena boundary blocks the intended segment.');
+  if (riverBlocked) causes.add('The river blocks the intended segment outside a bridge.');
+  if (evacuationBlocked) causes.add('The central hazard evacuation restriction blocks the intended segment.');
+  for (const label of terrainLabels) causes.add(`Fixed terrain: ${label}.`);
+  if (!causes.size)
+    causes.add('The crowd solver could not find a legal displacement through the current contact chain.');
+  return [...causes].slice(0, 6);
+}
+
 function constrainToTerrainSegment(game, unit, from, to) {
-  if (unit.stats.movementType === 'air' ||
+  if (movementTypeOf(unit) === 'air' ||
     game.isPathSegmentClear(from, to, unit, [unit])) return to;
 
   // Crowd displacement can push a ground unit off a bridge or the central
@@ -73,7 +150,8 @@ function riverCenterObstacles(game, radius) {
 }
 
 export function solveCrowdDisplacements(game, units, startPositions, movingUnits) {
-  const movable = units.filter((unit) => !unit.stats.isBuilding && unit.hp > 0 && !unit.burrowed);
+  const movable = units.filter((unit) => !isImmobileBuilding(unit) &&
+    (!unit.stats.isBuilding || movingUnits?.has(unit)) && unit.hp > 0 && !unit.burrowed);
   if (!movable.length) return;
 
   const intents = new Map();
@@ -88,7 +166,8 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
   const obstacles = [
     ...game.board.turrets.filter((obstacle) => obstacle.hp > 0),
     ...game.board.towers.filter((obstacle) => obstacle.hp > 0),
-    ...units.filter((obstacle) => obstacle.stats.isBuilding && obstacle.hp > 0),
+    ...units.filter((obstacle) => (isImmobileBuilding(obstacle) ||
+      (obstacle.stats?.mobileBuilding && !movingUnits?.has(obstacle))) && obstacle.hp > 0),
     ...(game.neutralDragon?.alive ? [{
       x: game.neutralDragon.x,
       y: game.neutralDragon.y,
@@ -132,7 +211,7 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
         for (let j = i + 1; j < movable.length; j++) {
           const b = movable[j];
           if (a.ignoreUnitCollisions || b.ignoreUnitCollisions) continue;
-          if ((a.stats.movementType || 'ground') !== (b.stats.movementType || 'ground')) continue;
+          if (!unitsShareCollisionPlane(a, b)) continue;
           let dx = b.x - a.x;
           let dy = b.y - a.y;
           let distance = Math.hypot(dx, dy);
@@ -161,8 +240,7 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
         }
         for (let oi = 0; oi < obstacles.length; oi++) {
           const obstacle = obstacles[oi];
-          if (!obstacle.blocksAllMovementTypes &&
-            (obstacle.stats?.movementType || 'ground') !== (unit.stats.movementType || 'ground')) continue;
+          if (!obstacle.blocksAllMovementTypes && movementTypeOf(obstacle) !== movementTypeOf(unit)) continue;
           let dx = unit.x - obstacle.x;
           let dy = unit.y - obstacle.y;
           let distance = Math.hypot(dx, dy);
@@ -178,7 +256,7 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
         // Rectangular fixed terrain (including river banks) uses its closest
         // point; if a center is inside, choose the least-penetrating exit.
         const centralPassage = game.isOnCentralPassage?.(unit.x, unit.y) || false;
-        const blockers = unit.stats.movementType === 'air' || centralPassage
+        const blockers = movementTypeOf(unit) === 'air' || isHoovering(unit) || centralPassage
           ? rectangles
           : [...rectangles, ...riverCenterObstacles(game, unit.collisionRadius)];
         for (const rect of blockers) {
@@ -254,7 +332,7 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
     for (let j = i + 1; j < movable.length; j++) {
       const b = movable[j];
       if (a.ignoreUnitCollisions || b.ignoreUnitCollisions) continue;
-      if ((a.stats.movementType || 'ground') !== (b.stats.movementType || 'ground')) continue;
+      if (!unitsShareCollisionPlane(a, b)) continue;
       maximumRemainingOverlap = Math.max(
         maximumRemainingOverlap,
         a.collisionRadius + b.collisionRadius - Math.hypot(a.x - b.x, a.y - b.y),
@@ -276,8 +354,27 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
     if (intendedDistance < 0.5) continue;
     const actualX = unit.x - start.x;
     const actualY = unit.y - start.y;
-    const progress = (actualX * intent.x + actualY * intent.y) / intendedDistance;
-    if (progress < Math.min(0.5, intendedDistance * 0.05)) hardBlockedMovers.add(unit);
+    const actualDistance = Math.hypot(actualX, actualY);
+    // A contact can slide a mover sideways around a turret, building, or
+    // another unit. Low forward progress alone is not a hard block: clearing
+    // its automatic route there makes large units oscillate at obstacles.
+    const blockThreshold = Math.min(0.5, intendedDistance * 0.05);
+    if (actualDistance < blockThreshold) {
+      hardBlockedMovers.add(unit);
+      setMovementBlockStatus(unit, {
+        type: 'collision-solver-hard-block',
+        source: 'collision-solver',
+        title: 'Hard blocked by movement constraints',
+        causes: hardBlockCauses(game, unit, start, intent, movable, obstacles, rectangles),
+        details: {
+          intendedFrameDisplacement: Number(intendedDistance.toFixed(2)),
+          actualFrameDisplacement: Number(actualDistance.toFixed(2)),
+        },
+        turn: game.turns?.turnNumber ?? null,
+      });
+    } else if (unit.movementBlockStatus) {
+      clearMovementBlockStatus(unit);
+    }
   }
   return hardBlockedMovers;
 }

@@ -39,6 +39,33 @@ function applyOptimismDuration(unit, effect) {
   return remainingTurns > 0 ? { ...effect, remainingTurns } : null;
 }
 
+function applyTemporaryBuffAmplification(unit, effect) {
+  if (!effect || effect.type === 'buff-amplification' || effect.category !== EFFECT_CATEGORIES.BUFF) return effect;
+  const amplification = (unit.effects || [])
+    .filter((active) => active.type === 'buff-amplification' && active.amount > 0)
+    .reduce((total, active) => total + active.amount, 0);
+  if (amplification <= 0) return effect;
+  const multiplier = 1 + amplification;
+  const adjusted = { ...effect };
+  for (const key of [
+    'amount', 'remainingAmount', 'shieldAmount', 'armor', 'magicResist', 'heal', 'healAmount',
+    'flatArmorPenetrationBonus', 'flatMagicPenetrationBonus', 'armorPenPercent', 'magicPenPercent',
+    'energyGeneration',
+  ]) {
+    if (Number.isFinite(adjusted[key]) && adjusted[key] > 0) adjusted[key] *= multiplier;
+  }
+  if (adjusted.flatStatModifiers) {
+    adjusted.flatStatModifiers = { ...adjusted.flatStatModifiers };
+    for (const [key, value] of Object.entries(adjusted.flatStatModifiers))
+      if (Number.isFinite(value) && value > 0) adjusted.flatStatModifiers[key] = value * multiplier;
+  }
+  for (const key of ['multiplier', 'healingReceivedMultiplier', 'shieldReceivedMultiplier', 'damageMultiplier'])
+    if (key !== 'multiplier' || adjusted.type !== 'move-speed')
+      if (Number.isFinite(adjusted[key]) && adjusted[key] > 1)
+        adjusted[key] = 1 + (adjusted[key] - 1) * multiplier;
+  return adjusted;
+}
+
 function syncMovementControl(unit) {
   unit.stunned = unit.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type));
 }
@@ -69,6 +96,14 @@ function sameStackCharacteristics(existing, incoming) {
 
 /** Shared lifecycle for temporary effects applied to units. */
 export class EffectSystem {
+  static remove(unit, predicate) {
+    if (!unit || typeof predicate !== 'function') return 0;
+    const removed = unit.effects.filter(predicate);
+    if (!removed.length) return 0;
+    unit.effects = unit.effects.filter((effect) => !predicate(effect));
+    syncMovementControl(unit);
+    return removed.length;
+  }
   static cleanse(unit, predicate = isNegativeEffect, onRemoved = null) {
     if (!unit) return 0;
     const removed = unit.effects.filter(predicate);
@@ -97,7 +132,7 @@ export class EffectSystem {
 
   static apply(unit, data) {
     if (unit?.isNeutralDragonTarget) return false;
-    const normalizedData = normalizeEffect(data);
+    const normalizedData = applyTemporaryBuffAmplification(unit, normalizeEffect(data));
     const tenacityAdjusted = applyTenacityDuration(unit, normalizedData);
     let adjustedData = tenacityAdjusted && applyOptimismDuration(unit, tenacityAdjusted);
     if (!adjustedData) return false;
