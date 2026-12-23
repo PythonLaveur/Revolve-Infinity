@@ -1,8 +1,9 @@
 export class StartMenu {
-  constructor(root, { onAllRandom, onDraft }) {
+  constructor(root, { onAllRandom, onDraft, onWiki }) {
     this.root = root;
     this.root.querySelector('#startAllRandom').addEventListener('click', onAllRandom);
     this.root.querySelector('#startDraft').addEventListener('click', onDraft);
+    this.root.querySelector('#openWikia').addEventListener('click', onWiki);
   }
   render(game) {
     const visible = game.phase === 'menu' || game.phase === 'loading';

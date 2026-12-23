@@ -81,6 +81,7 @@ function resetReturnedUnit(unit, stats, team, game, groupId, isDragon = false) {
   unit.deploymentCardId = null;
   unit.borrowedAbilityIds = [];
   unit.borrowedGroupId = groupId;
+  unit.takeoverActionToken = null;
   unit.squadId = groupId;
   unit.focus = null;
   unit.waypoints = [];
@@ -91,6 +92,15 @@ function resetReturnedUnit(unit, stats, team, game, groupId, isDragon = false) {
   unit.airborne = false;
   unit.stunned = false;
   unit.effects = [];
+  if (!isDragon) {
+    const stunTurns = game.abilities[abilityId].takeoverDeploymentStunTurns;
+    if (stunTurns > 0) unit.addEffect({
+      id: `trump-takeover-${groupId}-deployment-stun-${unit.id}`,
+      type: 'stun',
+      remainingTurns: stunTurns,
+      displayLabel: 'Hostile Takeover deployment stun',
+    });
+  }
   unit.clearMomentum?.();
   unit.momentumConversionRateBonus = 0;
   unit.energy = Number.isFinite(stats.startingEnergy) ? stats.startingEnergy : 0;

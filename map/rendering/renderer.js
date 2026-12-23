@@ -8,6 +8,7 @@ import { applyArenaTransform, arenaTransformScale } from './arena_coordinates.js
 import { GAME_PARAMS } from '../../stats/constants/index.js';
 import { JUNGLE_MONSTER_TYPES, JUNGLE_WANDERER_TYPES } from '../../stats/monsters/index.js';
 import { isHoovering, movementTypeOf } from '../../combat/units/movement_mode.js';
+import { drawTariffLine } from './tariff_line.js';
 
 const spriteAlphaBounds = new WeakMap();
 
@@ -203,6 +204,10 @@ export class Renderer {
     }
     for (const zone of game.board.visualZones || []) {
       const visual = zone.visual || {};
+      if (visual.type === 'tariff-gate' && zone.start && zone.end) {
+        drawTariffLine(c, zone.start, zone.end, visual);
+        continue;
+      }
       if (visual.type === 'segment' && zone.start && zone.end) {
         c.save();
         c.lineCap = 'round';

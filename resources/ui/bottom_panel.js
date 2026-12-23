@@ -49,7 +49,7 @@ function makeCard(card, {
   if (heroMissing) el.classList.add('no-hero');
   const cardIconUrl = card.kind === 'troop'
     ? UNIT_ICON_URLS[card.troopId]
-    : ABILITY_ICON_URLS[card.abilityId];
+    : (card.iconUrl || UNIT_ICON_URLS[card.iconTroopId] || ABILITY_ICON_URLS[card.abilityId]);
   const typeLabel = card.temporaryLabel || (card.kind === 'troop' ? 'HERO' : 'SKILL');
   el.innerHTML = `<div class="card-cost">${card.costDisplayText || cost}</div><div class="card-art" style="--card:${card.color}">${!cardIconUrl ? (card.kind === 'troop' ? card.icon || 'V' : '✦') : ''}</div><div class="card-name">${card.name}</div><div class="card-type">${typeLabel}</div>`;
   if (heroMissing) {

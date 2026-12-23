@@ -7,6 +7,7 @@ import { BottomPanel } from './resources/ui/bottom_panel.js';
 import { DraftPanel } from './menu/draft_panel.js';
 import { MatchSummary } from './core/match_summary.js';
 import { StartMenu } from './menu/start_menu.js';
+import { WikiPanel } from './menu/wiki_panel.js';
 import { applyResistance, scaleDamage } from './combat/units/damage.js';
 import { collisionRadiusOf, edgeDistanceBetween, RADIUS_PER_SIZE } from './combat/units/stats.js';
 import { GAME_PARAMS } from './stats/constants/index.js';
@@ -15,11 +16,13 @@ import { NEUTRAL_DRAGON_STATS } from './stats/dragons/dragon.js';
 import { RESOURCE_STATS } from './resources/player.js';
 import { AcademyPanel } from './academy/panel.js';
 import { AimNoise } from './core/player/aim_noise.js';
+import { cancelTargetingContinuation } from './core/player/targeting.js';
 import { UNIT_ICON_IMAGES } from './assets/heroes/icons.js';
 import { ABILITY_ICON_URLS } from './assets/heroes/ability_icons.js';
 import { WEAPON_IMAGES } from './assets/heroes/weapons.js';
 import { EFFECT_SPRITE_IMAGES } from './assets/heroes/effect_sprites.js';
 import { effectMetadata } from './combat/effects/catalog.js';
+import { drawTariffLine } from './map/rendering/tariff_line.js';
 
 const canvas = document.getElementById('battlefield');
 canvas.width = GAME_PARAMS.arena.width;
@@ -32,6 +35,7 @@ const draftPanel = new DraftPanel((heroId) => {
   if (game.chooseDraftHero(heroId)) renderUI();
 });
 const matchSummary = new MatchSummary();
+const wikiPanel = new WikiPanel(document.getElementById('wikiPanel'));
 const startMenu = new StartMenu(document.getElementById('startMenu'), {
   onAllRandom: () => {
     if (game.startRandomMatch()) renderUI();
@@ -39,6 +43,7 @@ const startMenu = new StartMenu(document.getElementById('startMenu'), {
   onDraft: () => {
     if (game.startDraft()) renderUI();
   },
+  onWiki: () => wikiPanel.open(),
 });
 let selectedCard = null,
   selectedMode = 'select',
@@ -584,14 +589,14 @@ function showTroopInspector() {
   if (controllable) {
     $('inspectorMove').onclick = () => {
       if (game.isMoving() || !isOwner || activeTroop.stunned) return;
-      cancelTargetingContinuation();
+      cancelTargetingContinuation(game);
       selectedMode = selectedMode === 'move' ? 'select' : 'move';
       selectedCard = null;
       renderUI();
     };
     $('inspectorAttack').onclick = () => {
       if (game.isMoving() || !isOwner || activeTroop.stunned) return;
-      cancelTargetingContinuation();
+      cancelTargetingContinuation(game);
       if (selectedMode === 'attack') {
         selectedMode = 'select';
       } else {
@@ -681,18 +686,36 @@ function showCardInfo(card) {
   $('closeAbilityModal').onclick = () => el.classList.add('hidden');
 }
 
-function cancelTargetingContinuation() {
-  const continuation = game.targetingContinuation;
-  if (!continuation) return;
-  game.applyHeroHook(continuation.caster, 'cancelAbilityTargeting', continuation.abilityId);
-  game.targetingContinuation = null;
+function drawAbilityRangeLimit(context, center, radius, color) {
+  context.save();
+  context.beginPath();
+  context.arc(center.x, center.y, radius, 0, Math.PI * 2);
+  context.fillStyle = `${color}12`;
+  context.fill();
+  context.setLineDash([14, 8]);
+  context.lineDashOffset = -performance.now() / 55;
+  context.lineWidth = 7;
+  context.strokeStyle = '#081018e8';
+  context.stroke();
+  context.shadowColor = color;
+  context.shadowBlur = 14;
+  context.lineWidth = 3.5;
+  context.strokeStyle = color;
+  context.stroke();
+  context.shadowBlur = 0;
+  context.setLineDash([2, 9]);
+  context.lineDashOffset = performance.now() / 80;
+  context.lineWidth = 1.5;
+  context.strokeStyle = '#ffffffdf';
+  context.stroke();
+  context.restore();
 }
 
 function selectCard(card) {
   if (game.winner !== null) return;
   if (game.isMoving()) return;
   if (game.targetingContinuation && game.targetingContinuation.card !== card)
-    cancelTargetingContinuation();
+    cancelTargetingContinuation(game);
   if (redrawMode) {
     if (card.temporaryAction) {
       toast('Temporary actions cannot be discarded');
@@ -824,7 +847,7 @@ function basicAttack(target = null) {
 function endTurn() {
   if (game.winner !== null) return;
   if (game.isMoving()) return;
-  cancelTargetingContinuation();
+  cancelTargetingContinuation(game);
   game.endTurn();
   activeTroop = null;
   inspectorExpanded = false;
@@ -1862,26 +1885,19 @@ function drawExtras() {
     const targeting = selectedCard.targetingOverride || ability.targeting;
     if (['two-point-segment', 'two-point-line'].includes(ability.preview?.kind)) {
       const start = game.targetingContinuation?.previewData?.start;
-      c.save();
-      c.strokeStyle = '#8be9ff99';
-      c.setLineDash([6, 6]);
-      c.beginPath();
-      c.arc(activeTroop.x, activeTroop.y, ability.castRange, 0, Math.PI * 2);
-      c.stroke();
-      c.setLineDash([]);
-      c.restore();
+      drawAbilityRangeLimit(c, activeTroop, ability.castRange, ability.preview.rangeColor || '#5cecff');
       if (start) {
         const dx = aimPoint.x - start.x, dy = aimPoint.y - start.y;
         const length = Math.hypot(dx, dy);
         const angle = Math.atan2(dy, dx);
         const valid = Math.hypot(start.x - activeTroop.x, start.y - activeTroop.y) <= ability.castRange &&
           Math.hypot(aimPoint.x - activeTroop.x, aimPoint.y - activeTroop.y) <= ability.castRange;
-        c.save();
-        c.strokeStyle = valid ? (ability.preview.stroke || '#e6c45fdd') : '#ff6477dd';
-        c.lineWidth = ability.preview.lineWidth || ability.segmentWidth || 14;
-        c.setLineDash(ability.preview.kind === 'two-point-line' ? [] : [8, 5]);
-        c.beginPath();
         if (ability.preview.kind === 'two-point-segment') {
+          c.save();
+          c.strokeStyle = valid ? (ability.preview.stroke || '#e6c45fdd') : '#ff6477dd';
+          c.lineWidth = ability.preview.lineWidth || ability.segmentWidth || 14;
+          c.setLineDash([8, 5]);
+          c.beginPath();
           const snapped = Math.max(ability.segmentLength, Math.min(ability.maxSegments * ability.segmentLength,
             Math.round(length / ability.segmentLength) * ability.segmentLength));
           const midX = (start.x + aimPoint.x) / 2, midY = (start.y + aimPoint.y) / 2;
@@ -1891,18 +1907,14 @@ function drawExtras() {
           c.stroke(); c.setLineDash([]);
           c.fillStyle = '#fff2bf'; c.font = 'bold 13px Segoe UI'; c.textAlign = 'center';
           c.fillText(`${snapped} · ${Math.round(angle * 180 / Math.PI)}°`, (start.x + aimPoint.x) / 2, (start.y + aimPoint.y) / 2 - 12);
+          c.restore();
         } else {
-          c.moveTo(start.x, start.y);
-          c.lineTo(aimPoint.x, aimPoint.y);
-          c.stroke();
-          c.setLineDash([]);
+          drawTariffLine(c, start, aimPoint, ability.borderVisual || ability.preview, { invalid: !valid });
+          c.save();
           c.fillStyle = '#fff2bf'; c.font = 'bold 13px Segoe UI'; c.textAlign = 'center';
           c.fillText(`${Math.round(length)} · ${Math.round(angle * 180 / Math.PI)}°`, (start.x + aimPoint.x) / 2, (start.y + aimPoint.y) / 2 - 12);
+          c.restore();
         }
-        c.restore();
-      } else {
-        c.save(); c.strokeStyle = '#e6c45f99'; c.setLineDash([7, 5]); c.beginPath();
-        c.arc(activeTroop.x, activeTroop.y, ability.castRange, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); c.restore();
       }
     } else if (ability.preview?.kind === 'orbit-radius' && activeTroop.orbitingField) {
       const field = activeTroop.orbitingField;
@@ -2185,6 +2197,7 @@ function setArenaZoom(percent) {
 setArenaZoom(100);
 $('cancelAction').onclick = () => {
   if (game.isMoving()) return;
+  cancelTargetingContinuation(game);
   selectedCard = null;
   selectedMode = 'select';
   deploymentPreview = null;

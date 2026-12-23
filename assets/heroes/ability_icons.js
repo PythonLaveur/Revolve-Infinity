@@ -24,7 +24,7 @@ const iconFiles = {
   medhi_vanne: 'medhi-vanne.png',
   medhi_tout_feu_tout_flamme: 'medhi-tout-feu.png',
   medhi_transfusion: 'medhi-tout-feu.png',
-  trump_customs_border: 'trump-customs-border.png',
+  trump_tariff_line: 'trump-tariff-line.png',
   trump_build_the_wall: 'trump-build-the-wall.png',
   trump_everyone_has_a_price: 'trump-everyone-has-a-price.png',
   trump_hostile_takeover: 'trump-hostile-takeover.png',

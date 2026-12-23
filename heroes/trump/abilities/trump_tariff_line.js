@@ -1,4 +1,4 @@
-export const abilityId = 'trump_customs_border';
+export const abilityId = 'trump_tariff_line';
 
 const cross = (a, b, point) =>
   (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x);
@@ -20,39 +20,39 @@ export function attackCrossesBorder(attacker, target, border) {
 
 export function validateAbility(_game, trump, data, _target, _card, x, y) {
   if (data.id !== abilityId) return;
-  if (trump.customsBorder) return { valid: false, message: 'A Customs Border is already active' };
+  if (trump.tariffLine) return { valid: false, message: 'The Great Tariff is already active' };
   if (Math.hypot(x - trump.x, y - trump.y) > data.castRange)
     return { valid: false, message: `Both border points must be within ${data.castRange} units of Trump` };
-  if (trump.pendingCustomsBorderStart && Math.hypot(x - trump.pendingCustomsBorderStart.x, y - trump.pendingCustomsBorderStart.y) < 1)
+  if (trump.pendingTariffLineStart && Math.hypot(x - trump.pendingTariffLineStart.x, y - trump.pendingTariffLineStart.y) < 1)
     return { valid: false, message: 'Choose a second point away from the first' };
 }
 
 export function getCastCosts(_game, trump, data) {
   if (data.id !== abilityId) return;
-  if (!trump.pendingCustomsBorderStart) return { apCost: 0, acCost: 0 };
+  if (!trump.pendingTariffLineStart) return { apCost: 0, acCost: 0 };
 }
 
 export function cancelAbilityTargeting(_game, trump, id) {
-  if (id === abilityId) trump.pendingCustomsBorderStart = null;
+  if (id === abilityId) trump.pendingTariffLineStart = null;
 }
 
 function clearBorder(game, trump, reason) {
-  const border = trump.customsBorder;
+  const border = trump.tariffLine;
   if (!border) return;
   game.board.visualZones = game.board.visualZones.filter((zone) => zone !== border);
-  trump.customsBorder = null;
-  game.addEvent(`Customs Border ended (${reason}).`, trump.team);
+  trump.tariffLine = null;
+  game.addEvent(`The Great Tariff ended (${reason}).`, trump.team);
 }
 
 export function castAbility(game, trump, data, context) {
   if (data.id !== abilityId) return;
-  if (!trump.pendingCustomsBorderStart) {
-    trump.pendingCustomsBorderStart = { x: context.x, y: context.y };
+  if (!trump.pendingTariffLineStart) {
+    trump.pendingTariffLineStart = { x: context.x, y: context.y };
     return {
       handled: true,
       keepCard: true,
       continueTargeting: true,
-      previewData: { start: trump.pendingCustomsBorderStart },
+      previewData: { start: trump.pendingTariffLineStart },
       message: 'Choose the second border point',
     };
   }
@@ -60,48 +60,48 @@ export function castAbility(game, trump, data, context) {
     abilityId,
     team: trump.team,
     owner: trump,
-    start: { ...trump.pendingCustomsBorderStart },
+    start: { ...trump.pendingTariffLineStart },
     end: { x: context.x, y: context.y },
     durationTurns: data.durationTurns,
     expiresAtTurn: game.turns.turnNumber + data.durationTurns,
     visual: data.borderVisual,
   };
-  trump.customsBorder = border;
-  trump.pendingCustomsBorderStart = null;
+  trump.tariffLine = border;
+  trump.pendingTariffLineStart = null;
   game.board.visualZones.push(border);
-  game.addEvent(`Customs Border established for ${data.durationTurns} turns.`, trump.team);
+  game.addEvent(`The Great Tariff established for ${data.durationTurns} turns.`, trump.team);
   return { handled: true };
 }
 
 export function basicAttackRangeBonus(_game, trump, target, position = trump) {
   if (trump.stats.id !== 'trump' || target?.team === trump.team) return 0;
-  return attackCrossesBorder(position, target, trump.customsBorder)
+  return attackCrossesBorder(position, target, trump.tariffLine)
     ? _game.abilities[abilityId].crossBorderRangeBonus
     : 0;
 }
 
 export function basicAttackRangeSearchBonus(_game, trump, target) {
-  if (trump.stats.id !== 'trump' || target?.team === trump.team || !trump.customsBorder) return 0;
+  if (trump.stats.id !== 'trump' || target?.team === trump.team || !trump.tariffLine) return 0;
   return _game.abilities[abilityId].crossBorderRangeBonus;
 }
 
 export function shouldSeekPreferredAttackPosition(_game, trump, target) {
-  return trump.stats.id === 'trump' && target?.team !== trump.team && Boolean(trump.customsBorder) &&
-    !attackCrossesBorder(trump, target, trump.customsBorder);
+  return trump.stats.id === 'trump' && target?.team !== trump.team && Boolean(trump.tariffLine) &&
+    !attackCrossesBorder(trump, target, trump.tariffLine);
 }
 
 export function isPreferredAttackPosition(_game, trump, target, position = trump) {
   return trump.stats.id === 'trump' && target?.team !== trump.team &&
-    attackCrossesBorder(position, target, trump.customsBorder);
+    attackCrossesBorder(position, target, trump.tariffLine);
 }
 
 export function basicAttackStyle(_game, trump, target, position = trump) {
   if (trump.stats.id !== 'trump' || target?.team === trump.team) return;
-  return attackCrossesBorder(position, target, trump.customsBorder) ? 'ranged' : undefined;
+  return attackCrossesBorder(position, target, trump.tariffLine) ? 'ranged' : undefined;
 }
 
 export function onBasicAttackHit(game, trump, attacker, target) {
-  if (trump.stats.id !== 'trump' || !attackCrossesBorder(attacker, target, trump.customsBorder)) return;
+  if (trump.stats.id !== 'trump' || !attackCrossesBorder(attacker, target, trump.tariffLine)) return;
   const data = game.abilities[abilityId];
   if (attacker.team === trump.team) {
     const stolen = Math.abs(game.loseEnergy(target, data.energyStolenPerHit, abilityId));
@@ -119,14 +119,14 @@ export function onBasicAttackHit(game, trump, attacker, target) {
     : Math.min(Math.max(0, enemyPlayer.ink || 0), data.enemyInkTaxPerHit);
   if (tax > 0) {
     if (!enemyPlayer.loseInk) enemyPlayer.ink -= tax;
-    game.addEvent(`Customs Border taxed ${tax} Ink from the ${attacker.team === 0 ? 'blue' : 'red'} team.`, attacker.team);
+    game.addEvent(`The Great Tariff taxed ${tax} Ink from the ${attacker.team === 0 ? 'blue' : 'red'} team.`, attacker.team);
   }
 }
 
 export function onTurnEnd(game, trump) {
-  if (trump.stats.id !== 'trump' || !trump.customsBorder ||
-      game.turns.turnNumber < trump.customsBorder.expiresAtTurn) return;
-  clearBorder(game, trump, `duration expired after ${trump.customsBorder.durationTurns} turns`);
+  if (trump.stats.id !== 'trump' || !trump.tariffLine ||
+      game.turns.turnNumber < trump.tariffLine.expiresAtTurn) return;
+  clearBorder(game, trump, `duration expired after ${trump.tariffLine.durationTurns} turns`);
 }
 
 export default {

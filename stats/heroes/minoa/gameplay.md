@@ -2,80 +2,96 @@
 
 **Type :** héroïne terrestre
 
-**Mise à jour de la fiche source :** 6 octobre 2023
+**Rôle :** artilleur magique, anti-isolation et manipulation psychologique.
 
-Les distances de la fiche du jeu de société sont en centimètres : 1 cm vaut 14 unités d’arène et 2 cm vaut une case de 28 unités. La vitesse de déplacement de Minöa est de **49 unités par tour propre (3,5 cm)** ; son tour propre revient une fois tous les deux tours globaux. Les autres stats et coûts sont conservés sans conversion. Les règles d’objets ne sont pas reprises.
+## Statistiques de référence
 
-## Références de stats
+| Statistique              |                    Valeur |
+| ------------------------ | ------------------------: |
+| Coût en Ink              |                       600 |
+| Vie                      |                        69 |
+| Force                    |                        12 |
+| ATK                      |                        10 |
+| APT                      |                        22 |
+| Mouvement                | 49 unités par tour propre |
+| Vitesse d’action         |                        15 |
+| Stockage d’action        |                         8 |
+| Armure                   |                        50 |
+| Résistance magique       |                        80 |
+| Portée d’attaque de base |                182 unités |
+| Taux critique            |                      10 % |
+| Dégâts critiques         |                         0 |
+| Taille                   |                    Petite |
 
-| Statistique | Valeur transposée |
-| --- | ---: |
-| Coût en Ink | 600 |
-| Vie | 69 |
-| Force | 12 |
-| ATK | 10 |
-| APT | 18 |
-| Mouvement | 49 unités par tour propre (3,5 cm) |
-| Vitesse d’action | 15 |
-| Stockage d’action | 8 |
-| Armure | 50 |
-| Résistance magique | 80 |
-| Portée d’attaque de base | 182 unités (13 cm, 6,5 cases) |
-| Taux critique | 10 % |
-| Dégâts critiques | 0 |
-| Taille | Petite |
-
-La portée de mêlée source est de **0**. La fiche indique une réaction de base de **0** ; les règles d’objets associées sont écartées.
+Son tour propre revient une fois tous les deux tours globaux.
 
 ## Attaque de base — Flèche brûlante
 
-Minöa inflige **100 % de son APT en dégâts magiques** à la cible, à portée **182 unités (13 cm, 6,5 cases)**. L’attaque est automatique et coûte **10 AC**, **0 AP**.
+Minöa inflige 100 % de son APT en dégâts magiques à une cible ennemie. Son attaque automatique priorise la cible ennemie la plus éloignée parmi les cibles valides à portée.
 
-## Compétence 1 — Larme de solitude
-
-Minöa choisit une zone de rayon **42 unités (3 cm, 1,5 case)**, à portée **224 unités (16 cm, 8 cases)**. Après **2 tours**, une grosse larme tombe dans la zone et inflige des dégâts magiques aux unités ennemies touchées.
-
-Les dégâts par cible suivent la formule source :
-
-`500 % de l’APT ÷ (nombre d’unités ennemies touchées)²`
-
-Les dégâts de chaque cible augmentent de **1 % par point de remplissage** des dégâts de **Convoitise**. Les deux membres d’un couple lié par **Attraction toxique** comptent comme une seule unité pour diviser les dégâts.
-
-Coût : **7 AC**, **200 AP**.
-
-## Compétence 2 — Passion rebelle
-
-Minöa donne à un allié un bouclier de portée globale, capable de bloquer jusqu’à **400 % de son APT en dégâts magiques ou d’indignation**, pendant **4 tours**. À la fin du bouclier, une explosion inflige **100 % de l’APT en dégâts magiques** aux ennemis dans un rayon de **56 unités (4 cm, 2 cases)**.
-
-Tant que le bouclier est actif, tous les effets de réduction sont convertis en bonus avec **50 % d’efficacité**.
-
-Coût : **0 AC**, **400 AP**.
-
-## Compétence 3 — Attraction toxique
-
-Minöa lance une chaîne qui inflige **50 % de son APT en dégâts magiques** aux deux premiers héros touchés, à portée **196 unités (14 cm, 7 cases)**. Si le premier héros touché est un allié, la chaîne ricoche automatiquement vers la cible actuelle de Minöa.
-
-Les cibles sont ralenties de **25 %** et attirées l’une vers l’autre de **14 unités (1 cm) par tour**, pendant **4 tours**. Un éclair fait des allers-retours entre elles à **140 unités par tour (10 cm)**. À chaque contact, il consomme **14 unités (1 cm)** de déplacement et inflige :
-
-`25 % de l’APT + 25 % des dégâts après réduction subis par l’autre cible depuis le contact précédent`
-
-La catégorie de dégâts de ces contacts n’est pas précisée dans la source. Les effets d’Attraction toxique ne peuvent pas être purgés et disparaissent si l’une des deux cibles meurt.
-
-Si l’une des cibles est un héros allié, celui-ci gagne **50 % d’AC**, **50 % de vitesse de déplacement** et une pénétration fixe d’armure et magique égale à **100 % de la pénétration magique fixe de Minöa**. Il perd le contrôle de ses actions et ne peut cibler que l’autre cible liée. Si l’autre cible meurt, l’allié récupère **25 % de ses PV manquants**.
-
-Coût : **0 AC**, **500 AP**.
+Portée : 182 unités. Coût : 10 AC, 0 AP.
 
 ## Passif — Passion brûlante
 
-Les dégâts magiques de Minöa infligent aussi des dégâts passionnels égaux à un pourcentage de leurs dégâts après réduction. **Le pourcentage de conversion n’est pas indiqué dans la fiche source.**
+Les dégâts magiques directs infligés par Minöa appliquent également des dégâts psychologiques passionnels égaux à 50 % des dégâts magiques après réduction. Les dégâts générés par la passion elle-même ne déclenchent pas cette conversion.
 
-Les dégâts passionnels infligent ensuite des dégâts magiques sur la durée égaux à **5 % de leur montant par tour**. Tous les **25 % de remplissage**, ils charment leur porteur pendant **2 tours**. Une même quantité de dégâts passionnels ne peut déclencher le charme qu’une fois.
+### nouvelle mécanique générique : Dégâts psychologiques (à déplacer dans rules)
 
-Minöa priorise le héros ennemi ayant le moins de PV actuels.
+Ces dégâts ne réduisent pas les pv usuelles de la cible mais alimentent une jauge séparé. Chaque type de dégâts psychologiques a sa propre jauge, tosu ont un seuil égale à 50% des pv max de la cible. en général ces dégâts appliquent un debuff progressif et un effet burst en atteingnat le seuil. ils de décroit pas automatiquement après quelques tours sans en subir contrairement aux énergies et peuvent qu'être soignée avec certains soins spécifique ou il est précisé explicitement que ça soigne les dégâts psychologiques.
 
-## Précisions à confirmer
+### Dégâts psychologiques passionnels
 
-- La source ne définit pas la jauge de remplissage des dégâts de Convoitise utilisée par Larme de solitude, ni le pourcentage exact de conversion en dégâts passionnels du passif.
-- La source ne donne pas la catégorie de dégâts des contacts de l’éclair dans Attraction toxique ; seuls les dégâts initiaux de la chaîne sont explicitement magiques.
-- « Gagne 50 % AC » n’indique pas s’il s’agit de régénération d’AC, de réserve maximale ou d’un autre bonus d’AC ; la formulation source est conservée.
-- La vitesse de **10 cm par tour** concerne l’éclair entre les cibles ; la source ne précise pas si ce tour est global ou rattaché à un joueur.
+La passion est une famille générique de dégâts psychologiques. Elle alimente une jauge propre à chaque unité sans directement réduire ses PV.
+
+- **Passion dévorante :** à chaque tour, la victime subit des dégâts magiques égaux à 10 % du montant de passion accumulé et réduit sa résistance psychique d'un montant = 20% du montant de passion.
+- **Débordement passionnel :** lorsque la jauge atteint son seuil, reset la jauge, la victime subit immédiatement des dégâts magiques égaux à 25 % de ce seuil et est charmée pendant 2 tours. Pendant ce temps la cible subit le max de l'effet passion dévorante et peut cumuler de nouveau ce type de dégâts et peut reburst si la cumulation est assez rapide (mais reset juste l'effet de burst sans pouvoir stack). (charme = slow de 50% et avance vers la cible qui a provoqué le charme, silence et désarme (ne peut ni gagner ni dépenser d'AC))
+
+## Compétence 1 — Larme de solitude
+
+Minöa désigne une zone de rayon 70 unités à portée de 224 unités. Après 2 tours, une immense larme s’écrase dans la zone et inflige des dégâts magiques à chaque ennemi touché.
+
+Dégâts par cible : `500 % de l’APT / N²`, où N est le nombre d’unités ennemies touchées.
+
+Les dégâts totaux sont donc égaux à `500 % de l’APT / N` lorsque N est supérieur à zéro. Si aucune cible n’est touchée, aucun dégât n’est infligé.
+
+Coût : 7 AC, 200 AP.
+
+## Compétence 2 — Passion rebelle
+
+Minöa confère un bouclier à elle-même ou à un héros allié actuellement lié par Attraction toxique. Aucun autre allié ne peut être ciblé.
+
+Le bouclier absorbe jusqu’à 400 % de l’APT de Minöa en dégâts magiques ou psychologiques pendant 4 tours.
+
+Tant que le bouclier est actif, les réductions de statistiques hostiles donnent un bonus de génération d’AC à raison de 1 % de génération d’AC supplémentaire pour 2 % de réduction de statistique. le bonus durent tant que le bouclier est en place peut importe la durée desréductions. Les contrôles qui ne constituent pas une réduction de statistique ne sont pas convertis.
+
+À sa disparition, le bouclier explose et inflige 200 % de l’APT de Minöa en dégâts magiques aux ennemis dans un rayon de 56 unités.
+
+Portée : globale, sous réserve des restrictions de ciblage. Coût : 0 AC, 400 AP.
+
+## Compétence 3 — Attraction toxique
+
+Minöa lance une chaîne qui lie les deux premiers héros touchés pendant 4 tours. Si le premier héros touché est un allié, la chaîne ricoche automatiquement vers la cible ennemie actuelle de Minöa si la cible est à moins de 126 unités de l'allié. La chaine inflige 150% APT dégâts magiques aux ennemies touchés.
+
+### Deux héros ennemis
+
+Les deux héros sont relié par une foudre rouge et sont attirés l'un vers l'autre de 28 unités fixe par tour et chaque héro inflige à l'autre des dégâts magiques à la hauteur de (100% APT de Minoa + 50% de son propre APT + 50% de son propre Force + 50% de son propre ATK) / max(distance entre les 2 unité, 1) cet effet dure jusqu'à que l'un des 2 meurt et ne peut pas être purgé. Les 2 héros ennemis liées comptent pour une cible pour le calcul de N pour skill 1.
+
+### Un héros allié et un héros ennemi
+
+Le liens dure 8 tours et le héros allié perd le contrôle de ses actions et se focalise exclusivement sur le héros ennemi lié. Il bénéficie des effets suivants :
+
+- +50 % de bonus de pénétration magique flat de Minoa en pénétration magique et physiques
+- le passif de Minoa.
+- +50 % de génération d’AC.
+- +25 % de vitesse de déplacement.
+- Perte de 5 % de ses PV max par tour, pouvant entraîner sa mort et ignorant les résistances.
+
+Le héros ennemi conserve le contrôle de ses actions. Si l’ennemi lié meurt, l’allié récupère 25 % de ses PV manquants, met fin au bulure et garde les bonus jusqu'à la fin de la duréee initial.
+
+Le lien disparaît immédiatement si l’un des deux héros meurt.
+
+### Si uune seule cible est touchée :
+
+inflige juste les dégâts initiaux.
+
+Portée : 196 unités. Coût : 0 AC, 500 AP.

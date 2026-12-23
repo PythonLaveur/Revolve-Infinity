@@ -10,9 +10,9 @@ Trump et ses aigles gagnent un multiplicateur de régénération d’AC égal à
 
 Quand Trump devrait mourir, il transfère sa position et ses PV actuels à un aigle allié encore vivant situé à 168 unités ou moins. L’aigle transféré est retiré; Trump reste le même héros contrôlable et gagne 20 énergie. Le transfert peut se produire une seconde fois si l’autre aigle est admissible. Sans aigle admissible, Trump meurt normalement.
 
-## Compétence 1 — Frontière douanière
+## Compétence 1 — The Great Tariff
 
-Coût : 250 AP. Trump place une ligne par deux clics; chacun des deux points doit être à 150 unités ou moins de Trump. La ligne reste active pendant 8 tours de jeu.
+Coût : 250 AP. Trump place une ligne par deux clics; chacun des deux points doit être à 150 unités ou moins de Trump. La ligne reste active pendant 8 tours de jeu et apparaît comme une barrière lumineuse bicolore avec des balises à ses extrémités.
 
 Chaque attaque de base alliée qui franchit la ligne retire 3 Énergie à la cible. Si l’attaquant peut gagner de l’Énergie, il reçoit la quantité retirée; les aigles donnent cette énergie à Trump. Si l’attaquant ne peut pas en gagner, la cible perd tout de même l’Énergie sans transfert. Chaque attaque de base ennemie qui franchit la ligne retire jusqu’à 20 Ink à l’équipe de l’attaquant, sans faire passer son solde sous zéro.
 
@@ -30,13 +30,13 @@ Chaque image d’orientation est découpée pour représenter une seule travée.
 
 Coût : 25 % du coût Ink de la cible, payé en AP. À portée de 168, Trump peut cibler un héros, un sbire directement déployé depuis une carte ou le dragon neutre. Il ne peut pas cibler les invocations secondaires ni les autres monstres de jungle. La carte affiche « 25% Ink » puisque le coût AP exact dépend de la cible.
 
-La première activation vole 10 % de la Force, vitesse de déplacement, APT, ATT, armure, résistance magique, taille, masse, regain d'AC, PV actuels et PV max de la cible. Ces valeurs sont retirées à la cible et ajoutées définitivement à Trump et à ses aigles vivants. Pour le dragon, les PV actuels et max retirés sont appliqués à la barre de PV de l'équipe ciblée. Si un squad est ciblé, le coût de sa carte est payé une fois, et le vol ainsi que la marque s'appliquent à chaque membre vivant. La marque dure 20 tours.
+La première activation vole 10 % de la Force, vitesse de déplacement, APT, ATT, armure, résistance magique, taille, masse, regain d'AC, PV actuels et PV max de la cible. Ces valeurs sont retirées à la cible et ajoutées définitivement à Trump et à ses aigles vivants; les bonus restent acquis même si la cible meurt. L'effet de marque porte l'icône de cette compétence. Pour le dragon, les PV actuels et max retirés sont appliqués à la barre de PV de l'équipe ciblée. Si un squad est ciblé, le coût de sa carte est payé une fois, et le vol ainsi que la marque s'appliquent à chaque membre vivant. La marque dure 20 tours.
 
 ### Réactivation — Hostile Takeover
 
-Quand la dernière unité vivante marquée du squad meurt, une carte violette temporaire apparaît pendant six tours. Elle coûte 40 % du coût Ink de la carte cible/squad, payé en AP, et peut être jouée même si Trump est mort. Elle redéploie le squad complet, y compris les membres morts avant la première activation, à 75 % des PV max, ATT, APT et Force de base. Les effets, contrôles et momentum de la vie précédente sont effacés. Les unités retournées sont indépendantes de Trump.
+Quand la dernière unité vivante marquée du squad meurt, une carte violette temporaire apparaît pendant six tours. Elle coûte 40 % du coût Ink de la carte cible/squad, payé en AP, et peut être jouée même si Trump est mort. Une seule carte est créée pour chaque cible/squad marqué. En la jouant, le squad complet est redéployé, y compris les membres morts avant la première activation, à 75 % des PV max, ATT, APT et Force de base; les effets, contrôles et momentum précédents sont effacés, puis les unités subissent 2 tours de stun. Elles sont indépendantes de Trump.
 
-Après le déploiement, choisir deux des trois compétences actives. Les cartes violettes coûtent 25 % d’AP en moins et ne consomment pas de pioche. Le dragon neutre coûte fictivement 800 Ink : 200 AP à la première activation puis 320 AP à la réactivation. Il revient sans son bouclier et propose trois compétences non réduites : bouclier de 40 % de ses PV max pendant 10 tours (400 AP), souffle de zone de rayon 42 et portée 170 (200 AP), ou buff équivalent à quatre stacks élémentaires pour les alliés à portée pendant 12 tours (300 AP).
+Le choix des compétences s’ouvre immédiatement dans une fenêtre après le redéploiement; sélectionner deux des trois compétences crée ensuite deux cartes violettes distinctes. Elles coûtent 25 % d’AP en moins et ne consomment pas de pioche. Le dragon neutre coûte fictivement 800 Ink : 200 AP à la première activation puis 320 AP à la réactivation. Il revient sans son bouclier et propose trois compétences non réduites : bouclier de 40 % de ses PV max pendant 10 tours (400 AP), souffle de zone de rayon 42 et portée 170 (200 AP), ou buff équivalent à quatre stacks élémentaires pour les alliés à portée pendant 12 tours (300 AP).
 
 ## Référence technique
 

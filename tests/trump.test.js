@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { Troop } from '../combat/units/troop.js';
 import { HERO_STATS, EAGLE_STATS } from '../stats/heroes/trump/stats.js';
 import { ABILITY as WALL } from '../stats/heroes/trump/abilities/trump_build_the_wall.js';
-import { ABILITY as BORDER } from '../stats/heroes/trump/abilities/trump_customs_border.js';
+import { ABILITY as BORDER } from '../stats/heroes/trump/abilities/trump_tariff_line.js';
 import wallBehavior from '../heroes/trump/abilities/trump_build_the_wall.js';
-import borderBehavior from '../heroes/trump/abilities/trump_customs_border.js';
+import borderBehavior from '../heroes/trump/abilities/trump_tariff_line.js';
 import passiveBehavior from '../heroes/trump/passive.js';
 import takeoverBehavior from '../heroes/trump/abilities/trump_hostile_takeover.js';
 import priceBehavior from '../heroes/trump/abilities/trump_everyone_has_a_price.js';
@@ -15,6 +15,23 @@ import { HERO_STATS as NINJA_STATS } from '../stats/heroes/ninja/stats.js';
 import { findPath } from '../core/movement/pathfinding.js';
 import { NeutralDragon } from '../jungle/dragons/dragon.js';
 import { TRUMP_DRAGON_STATS, TRUMP_DRAGON_ABILITIES } from '../stats/dragons/trump_redeemed_dragon.js';
+import { cancelTargetingContinuation } from '../core/player/targeting.js';
+
+test('cancelling a partial two-point cast clears both the UI continuation and Trump first-click state', () => {
+  for (const [ability, behavior, pendingKey] of [
+    [BORDER, borderBehavior, 'pendingTariffLineStart'],
+    [WALL, wallBehavior, 'pendingWallStart'],
+  ]) {
+    const caster = { [pendingKey]: { x: 120, y: 80 } };
+    const game = {
+      targetingContinuation: { caster, abilityId: ability.id, previewData: { start: caster[pendingKey] } },
+      applyHeroHook(unit, hook, id) { behavior[hook]?.(this, unit, id); },
+    };
+    assert.equal(cancelTargetingContinuation(game), true);
+    assert.equal(game.targetingContinuation, null);
+    assert.equal(caster[pendingKey], null);
+  }
+});
 
 test('Build the Wall has per-segment AP cost, stat-scaled HP and one capsule-sized sprite per segment', () => {
   const trump = new Troop(HERO_STATS, 0, 500, 300);
@@ -48,7 +65,7 @@ test('Build the Wall keeps diagonal art rotated to the hitbox angle', () => {
   assert.ok(Math.abs(placed[0].facing - Math.PI / 4) < 1e-8);
 });
 
-test('Customs Border steals Energy for allied cross-border hits and taxes enemy hits', () => {
+test('The Great Tariff steals Energy for allied cross-border hits and taxes enemy hits', () => {
   const trump = new Troop(HERO_STATS, 0, 400, 200);
   const gainedEnergy = (id, team, x, energy, usesEnergy = true) => ({
     id, team, x, y: 200, energy, stats: { usesEnergy },
@@ -102,7 +119,7 @@ test('Customs Border steals Energy for allied cross-border hits and taxes enemy 
     game.turns.turnNumber += 1;
     borderBehavior.onTurnEnd(game, trump);
   }
-  assert.equal(trump.customsBorder, null);
+  assert.equal(trump.tariffLine, null);
   assert.equal(game.board.visualZones.length, 0);
 });
 
@@ -118,7 +135,7 @@ test('Trump paths to a reachable cross-border firing position even when already 
   };
   game.applyHeroHook = (unit, hook, ...args) => borderBehavior[hook]?.(game, unit, ...args);
   trump.game = game;
-  trump.customsBorder = {
+  trump.tariffLine = {
     start: { x: 180, y: 100 },
     end: { x: 180, y: 300 },
   };
@@ -129,7 +146,7 @@ test('Trump paths to a reachable cross-border firing position even when already 
   const firingPosition = path.at(-1);
   assert.ok(firingPosition, 'pathfinder returns a firing position');
   assert.ok(firingPosition.x < 180, 'preferred firing position is across the border');
-  assert.ok(borderBehavior.attackCrossesBorder(firingPosition, target, trump.customsBorder));
+  assert.ok(borderBehavior.attackCrossesBorder(firingPosition, target, trump.tariffLine));
   const attackDistance = trump.attackDistanceFrom(target, firingPosition);
   const attackRange = trump.attackRangeAgainst(target, firingPosition);
   assert.ok(attackDistance <= attackRange);
@@ -232,6 +249,7 @@ test('Hostile Takeover pays once for and returns the complete squad with discoun
         takeoverStatMultiplier: 0.75,
         takeoverChoicePoolSize: 3, takeoverAbilityCount: 2, takeoverAbilityApMultiplier: 0.75,
       },
+      trump_hostile_takeover: { id: 'trump_hostile_takeover', troop: 'trump', name: 'Hostile Takeover', apCost: 0, takeoverDeploymentStunTurns: 2 },
       test_skill_three: { id: 'test_skill_three', troop: sourceStats.id, name: 'Three', apCost: 300, acCost: 0 },
       test_skill_one: { id: 'test_skill_one', troop: sourceStats.id, name: 'One', apCost: 100, acCost: 0 },
       test_skill_two: { id: 'test_skill_two', troop: sourceStats.id, name: 'Two', apCost: 200, acCost: 0 },
@@ -278,7 +296,9 @@ test('Hostile Takeover pays once for and returns the complete squad with discoun
   assert.equal(takeoverCard.choiceMenuAfterCast, true);
   const redeemedUnits = game.board.troops.filter((unit) => unit.borrowedGroupId);
   assert.ok(redeemedUnits.every((unit) => unit.maxHp === 75 && unit.stats.atk === 15 && unit.stats.apt === 7.5));
-  assert.ok(redeemedUnits.every((unit) => unit.hp === 75 && unit.effects.length === 0));
+  assert.ok(redeemedUnits.every((unit) => unit.hp === 75 && unit.effects.length === 1 &&
+    unit.effects[0].type === 'stun' && unit.effects[0].remainingTurns === 2),
+  'redeployed squad members receive the standard two-turn stun');
   assert.ok(redeemedUnits.every((unit) => unit.summonedBy === null && unit.energy === 12));
 
   takeoverBehavior.castAbility(game, trump, { id: 'trump_hostile_takeover' }, {
@@ -320,9 +340,9 @@ test('Hostile Takeover costs 40% of Ink, expires in six turns and works after Tr
       trump_everyone_has_a_price: {
         id: 'trump_everyone_has_a_price',
         firstActivationInkFraction: 0.25, secondActivationInkFraction: 0.4,
-        secondActivationLifetimeTurns: 6, takeoverChoicePoolSize: 3,
+        secondActivationLifetimeTurns: 6, takeoverChoicePoolSize: 3, takeoverDeploymentStunTurns: 2,
       },
-      trump_hostile_takeover: { id: 'trump_hostile_takeover', troop: 'trump', name: 'Hostile Takeover', apCost: 0 },
+      trump_hostile_takeover: { id: 'trump_hostile_takeover', troop: 'trump', name: 'Hostile Takeover', apCost: 0, takeoverDeploymentStunTurns: 2 },
       priced_skill_one: { id: 'priced_skill_one', troop: 'priced-hero', name: 'One', apCost: 100 },
       priced_skill_two: { id: 'priced_skill_two', troop: 'priced-hero', name: 'Two', apCost: 100 },
       priced_skill_three: { id: 'priced_skill_three', troop: 'priced-hero', name: 'Three', apCost: 100 },
@@ -341,6 +361,9 @@ test('Hostile Takeover costs 40% of Ink, expires in six turns and works after Tr
   assert.equal(cards[0].apCostOverride, 0, 'the custom resolution applies the displayed AP cost once');
   assert.equal(cards[0].allowAnyAlliedCaster, true);
   assert.equal(cards[0].expiresAtTurn, 27);
+  assert.equal(cards[0].iconTroopId, 'priced-hero', 'the takeover card displays the marked unit icon');
+  priceBehavior.onHealthDamage(game, marked, marked);
+  assert.equal(cards.length, 1, 'repeated death hooks never create a duplicate takeover card');
   assert.equal(game.players[0].pendingTakeover.cost, 320);
   assert.equal(takeoverBehavior.getCastCosts(game, trump, { id: 'trump_hostile_takeover' }).apCost, 0);
   assert.equal(priceBehavior.getCastCosts(game, trump, game.abilities.trump_everyone_has_a_price, marked).apCost, 200,
@@ -378,11 +401,24 @@ test('Everyone Has a Price accepts card-deployed minions and applies its mark to
 
   priceBehavior.castAbility(game, trump, price, { target: squad[1] });
   assert.ok(squad.every((unit) => unit.effects.some((effect) => effect.takeoverOwnerId === trump.id)));
+  assert.ok(squad.every((unit) => unit.effects.find((effect) => effect.takeoverOwnerId === trump.id)?.iconUrl),
+    'the marked debuff uses the first activation ability icon');
   assert.equal(trump.stats.atk, HERO_STATS.atk + 3, 'Trump steals 10% ATT from every living squad member');
   assert.equal(trump.maxHp, HERO_STATS.hp + 15, 'the current and max HP theft adds to Trump');
   assert.ok(squad.every((unit) => unit.stats.atk === 9 && unit.maxHp === 45 && unit.hp === 45),
     'each living member loses the stolen 10% attributes and HP');
   assert.equal(summon.effects.length, 0, 'secondary summons are excluded from the squad-wide effect');
+  const stolenAttack = trump.stats.atk;
+  squad.forEach((unit) => { unit.hp = 0; });
+  game.stats = { 'card-minion': squad[0].stats };
+  game.turns = { turnNumber: 8 };
+  game.abilities.trump_hostile_takeover = { id: 'trump_hostile_takeover', troop: 'trump', name: 'Hostile Takeover', apCost: 0 };
+  game.players[0].abilityHand.cards = [];
+  game.players[0].abilityHand.addTemporary = (card) => game.players[0].abilityHand.cards.push({ ...card, temporaryAction: true });
+  game.players[0].pendingTakeover = null;
+  priceBehavior.onHealthDamage(game, squad[2], squad[2]);
+  assert.equal(game.players[0].abilityHand.cards.length, 1, 'only one purple takeover action is created for the squad');
+  assert.equal(trump.stats.atk, stolenAttack, 'Trump retains stolen stats after the marked squad dies');
 });
 
 test('Everyone Has a Price redeploys a marked dragon without shield and offers three full-cost dragon skills', () => {

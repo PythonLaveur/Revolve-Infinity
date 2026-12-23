@@ -109,16 +109,28 @@
 
     <section id="startMenu" class="start-menu hidden" aria-label="Start game">
       <div class="start-menu-card">
-        <h1>Choose your game mode</h1>
+        <h1>Choose a mode or explore the Wikia</h1>
         <div class="start-menu-options">
           <button id="startAllRandom" class="start-mode-button"><strong>ALL RANDOM</strong><span>Random teams from the full hero pool</span></button>
           <button id="startDraft" class="start-mode-button"><strong>DRAFT</strong><span>Ban and pick your team</span></button>
+          <button id="openWikia" class="start-mode-button start-wikia-button"><strong>RE:CREATORS WIKIA</strong><span>Rules, heroes, Academy, jungle and development docs</span></button>
         </div>
         <div class="start-menu-loading hidden" role="status">
           <strong>Loading heroes…</strong>
           <div class="start-loading-progress" role="progressbar" aria-label="Loading heroes" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
           <span class="start-loading-count">0 / 0 heroes loaded</span>
         </div>
+      </div>
+    </section>
+
+    <section id="wikiPanel" class="wiki-panel hidden" aria-label="Re:creators Wikia">
+      <header class="wiki-topbar">
+        <div><small>RE:CREATORS LEGENDS</small><strong>WIKIA</strong></div>
+        <button id="closeWikia" type="button" aria-label="Close Wikia">×</button>
+      </header>
+      <div class="wiki-shell">
+        <nav class="wiki-sidebar" id="wikiSidebar" aria-label="Wikia sections"></nav>
+        <main class="wiki-content" id="wikiContent" tabindex="-1"></main>
       </div>
     </section>
 

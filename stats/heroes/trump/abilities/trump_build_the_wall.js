@@ -15,7 +15,7 @@ export const ABILITY = {
   maxSegments: 11,
   durationTurns: 12,
   detourThresholdTurns: 4,
-  preview: { kind: 'two-point-segment', rangeFromCenter: true },
+  preview: { kind: 'two-point-segment', rangeFromCenter: true, rangeColor: '#63efff' },
   description: 'Clique deux points dans le rayon de 300 unités autour de Trump pour construire une barrière destructible. Le coût est de 100 AP plus 25 AP par segment. Chaque segment possède des PV égaux à 300 % des PV max de Trump plus 700 % de son APT. Les unités terrestres ennemies la bloquent; les alliés de Trump et les unités aériennes la traversent. Les troupes la contournent sauf si le détour ajoute au moins quatre tours de mouvement, auquel cas elles l’attaquent.',
 };
 export default ABILITY;

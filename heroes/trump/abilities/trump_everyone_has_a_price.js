@@ -1,4 +1,5 @@
 import { AbilityCard } from '../../../resources/cards/ability_card.js';
+import { ABILITY_ICON_URLS } from '../../../assets/heroes/ability_icons.js';
 
 export const abilityId = 'trump_everyone_has_a_price';
 
@@ -96,6 +97,12 @@ function addPermanentTheft(game, trump, target, data) {
 
 function addTakeoverAction(game, ownerTeam, pending) {
   const player = game.players[ownerTeam];
+  const existing = player.abilityHand.cards.find((card) => card.takeoverToken === pending.token);
+  if (existing) {
+    player.pendingTakeover = pending;
+    pending.card = existing;
+    return existing;
+  }
   player.pendingTakeover = pending;
   const card = new AbilityCard(game.abilities.trump_hostile_takeover);
   card.apCost = pending.cost;
@@ -105,12 +112,14 @@ function addTakeoverAction(game, ownerTeam, pending) {
   card.expiresAtTurn = pending.expiresAtTurn;
   card.choiceOptions = [];
   card.takeoverToken = pending.token;
+  card.iconTroopId = pending.kind === 'dragon' ? 'trump' : pending.heroId;
   player.abilityHand.addTemporary(card);
   pending.card = player.abilityHand.cards.at(-1);
   game.addEvent(`Hostile Takeover is available for ${takeoverData(game).secondActivationLifetimeTurns} turns.`, ownerTeam);
 }
 
 function createUnitTakeover(game, target, effect) {
+  if (target.takeoverActionToken) return;
   const ownerTeam = effect.takeoverOwnerTeam;
   const sourceStats = game.stats[effect.originalHeroId];
   const squadId = target.squadId || null;
@@ -120,6 +129,8 @@ function createUnitTakeover(game, target, effect) {
     : [target];
   const data = takeoverData(game);
   const cardCostInk = Number(sourceStats?.inkCost) || 0;
+  const token = `trump-takeover-${ownerTeam}-${target.id}-${game.turns.turnNumber}`;
+  target.takeoverActionToken = token;
   addTakeoverAction(game, ownerTeam, {
     kind: 'unit',
     heroId: effect.originalHeroId,
@@ -130,7 +141,7 @@ function createUnitTakeover(game, target, effect) {
     position: { x: target.x, y: target.y },
     cost: Math.round(cardCostInk * data.secondActivationInkFraction),
     expiresAtTurn: game.turns.turnNumber + data.secondActivationLifetimeTurns,
-    token: `trump-takeover-${ownerTeam}-${target.id}-${game.turns.turnNumber}`,
+    token,
   });
 }
 
@@ -177,6 +188,7 @@ export function castAbility(game, trump, data, context) {
   }
 
   const affected = livingDirectSquad(game, target);
+  const iconUrl = ABILITY_ICON_URLS[data.id];
   for (const unit of affected) {
     unit.addEffect({
       id: `${data.id}-${trump.id}-${target.squadId || target.id}-${unit.id}`,
@@ -184,6 +196,7 @@ export function castAbility(game, trump, data, context) {
       remainingTurns: data.duration,
       sourceUnit: trump,
       displayLabel: 'Everyone Has a Price',
+      iconUrl,
       takeoverOwnerId: trump.id,
       takeoverOwnerTeam: trump.team,
       originalHeroId: target.stats.id,
