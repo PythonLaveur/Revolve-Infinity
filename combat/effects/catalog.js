@@ -1,5 +1,7 @@
+import { EFFECT_ICON_URLS } from '../../assets/heroes/effect_icons.js';
+
 export const EFFECT_CATEGORIES = Object.freeze({ BUFF: 'buff', DEBUFF: 'debuff', OTHER: 'other' });
-export const CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'blind', 'disarm']);
+export const CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'blind', 'disarm', 'charm']);
 export const MOVEMENT_CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup']);
 
 export const STANDARD_EFFECTS = Object.freeze({
@@ -32,6 +34,9 @@ export const STANDARD_EFFECTS = Object.freeze({
   'armor-reduction-percent': { label: 'Armor reduction', icon: '⬟', category: 'debuff' },
   'basic-attack-damage-type': { label: 'Basic attack damage conversion', icon: '⚔', category: 'buff' },
   disarm: { label: 'Disarm', icon: '⊘', category: 'debuff' },
+  charm: { label: 'Charm', icon: '♥', iconKey: 'charm', iconUrl: EFFECT_ICON_URLS.charm, category: 'debuff' },
+  'psychological-burst': { label: 'Passion burst', icon: '✦', category: 'debuff' },
+  'psychological-damage-meter': { label: 'Psychological pressure', icon: '◉', category: 'debuff' },
 });
 
 export const SEMI_STANDARD_EFFECTS = Object.freeze({
@@ -84,6 +89,8 @@ export function normalizeEffect(effect = {}) {
     category,
     tag: effect.tag || category,
     icon: effect.icon || metadata.icon,
+    iconKey: effect.iconKey || metadata.iconKey,
+    iconUrl: effect.iconUrl || metadata.iconUrl,
     displayLabel: effect.displayLabel || metadata.label,
   };
 }

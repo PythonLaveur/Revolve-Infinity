@@ -137,10 +137,13 @@ export class Troop extends CombatUnit {
     return this.effectiveAttributes.armor;
   }
   get magicResist() {
-    return this.effectiveAttributes.magicResist;
+    const psychologicalReduction = this.game?.psychologicalResistanceReductionFor?.(this) || 0;
+    return this.effectiveAttributes.magicResist - psychologicalReduction;
   }
   get movementSpeedMultiplier() {
     const speedEffects = this.skillStatMultiplier('movement');
+    const charmMultiplier = this.effects.filter((effect) => effect.type === 'charm')
+      .reduce((multiplier, effect) => multiplier * (Number(effect.movementMultiplier) || 1), 1);
     const momentumBonus = this.effects
       .filter((effect) => effect.type === 'momentum-shield')
       .reduce((bonus, effect) => {
@@ -150,7 +153,7 @@ export class Troop extends CombatUnit {
         return Math.max(bonus, Math.min(maxBonus, (distance / maximum) * maxBonus));
       }, 0);
     const teamSpeedBonus = this.game?.teamMovementSpeedMultiplier?.(this) ?? 1;
-    return speedEffects * (1 + momentumBonus) * teamSpeedBonus;
+    return speedEffects * charmMultiplier * (1 + momentumBonus) * teamSpeedBonus;
   }
   get effectiveAttributes() {
     const buffs = NEUTRAL_DRAGON_STATS.teamBuffs;
@@ -341,6 +344,9 @@ export class Troop extends CombatUnit {
     position = this,
     dynamicAttackRange = false,
   } = {}) {
+    const controlledTarget = this.effects.find((effect) => effect.manualControlDisabled && effect.linkedUnit?.hp > 0)?.linkedUnit;
+    if (controlledTarget && this.eligibleTargets(enemies, position).includes(controlledTarget) &&
+        (edgeDistanceFrom(this, controlledTarget, position) <= maxRange || allowOutOfRangeFallback)) return controlledTarget;
     const huntingTarget = this.stats.basicAttack?.targetGroup === 'heroes'
       ? null
       : this.huntingStrategyTarget(enemies, maxRange, position);
@@ -357,6 +363,8 @@ export class Troop extends CombatUnit {
     if (inRange.length) candidates = inRange;
     else if (fallbackTarget && candidates.includes(fallbackTarget)) return fallbackTarget;
     else if (!allowOutOfRangeFallback) return null;
+    if (this.stats.targetSelection === 'farthest-in-range' && inRange.length)
+      return candidates.sort((a, b) => edgeDistanceFrom(this, b, position) - edgeDistanceFrom(this, a, position))[0] || null;
     return candidates.sort(
       (a, b) => aggroAdjustedDistance(this, a, position) - aggroAdjustedDistance(this, b, position),
     )[0] || null;
@@ -364,7 +372,8 @@ export class Troop extends CombatUnit {
   takeDamage(amount, source = null, flags = {}) {
     let remaining = amount;
     let shieldAbsorbed = 0;
-    for (const shield of this.effects.filter((effect) => effect.type === 'shield' || effect.type === 'momentum-shield')) {
+    for (const shield of this.effects.filter((effect) => (effect.type === 'shield' || effect.type === 'momentum-shield') &&
+      (!effect.shieldDamageTypes || effect.shieldDamageTypes.includes(flags.damageType || 'physical')))) {
       const absorbed = Math.min(shield.remainingAmount, remaining);
       shield.remainingAmount -= absorbed;
       remaining -= absorbed;
@@ -459,7 +468,9 @@ export class Troop extends CombatUnit {
   reset(enemies = null) {
     this.waypoints = [];
     if (enemies) this.validateFocus(enemies);
-    if (this.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type))) {
+    if (this.charmed) {
+      this.stunned = false;
+    } else if (this.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type))) {
       this.stunned = true;
       this.ac = this.initialAC;
     } else if (this.stunned) {
@@ -479,6 +490,11 @@ export class Troop extends CombatUnit {
     this.dashingTo = null;
   }
   validateFocus(enemies) {
+    const controlledTarget = this.effects.find((effect) => effect.manualControlDisabled && effect.linkedUnit?.hp > 0)?.linkedUnit;
+    if (controlledTarget && this.eligibleTargets(enemies).includes(controlledTarget)) {
+      this.focus = controlledTarget;
+      return;
+    }
     const hadFocus = Boolean(this.focus);
     if (
       this.focus &&
@@ -510,7 +526,7 @@ export class Troop extends CombatUnit {
   prepareEndTurn(enemies) {
     this.waypoints = [];
     this.validateFocus(enemies);
-    if (!this.focus) this.ac = this.initialAC;
+    if (!this.focus && !this.charmed) this.ac = this.initialAC;
   }
   updateFocus(enemies) {
     this.validateFocus(enemies);

@@ -19,6 +19,7 @@ const iconFiles = {
   alice: 'alice.png',
   medhi: 'medhi.png',
   trump: 'trump.png',
+  minoa: 'minoa.png',
   trump_eagle: '../summons/trump-eagle.png',
 };
 
@@ -35,6 +36,7 @@ export const UNIT_ICON_IMAGES = Object.fromEntries(
 );
 
 export const HERO_SPLASH_URLS = {
+  minoa: new URL('./splash/minoa.png', import.meta.url).href,
   david_lisnard: new URL('./splash/david-lisnard.png', import.meta.url).href,
   susan: new URL('./splash/susan.png', import.meta.url).href,
   eli: new URL('./splash/eli.png', import.meta.url).href,

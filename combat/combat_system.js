@@ -20,10 +20,10 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       sourceActionType: 'basic-attack',
     });
   }
-  attack(troop, target = null) {
+  attack(troop, target = null, { automatic = false } = {}) {
     if (this.winner !== null || this.phase !== 'battle') return false;
     if (!troop.stats.basicAttack || troop.isDrone) return false;
-    if (troop.stunned || troop.burrowed || troop.effects.some((effect) => effect.type === 'disarm')) return false;
+    if (troop.stunned || troop.charmed || (!automatic && troop.effects.some((effect) => effect.manualControlDisabled)) || troop.burrowed || troop.effects.some((effect) => effect.type === 'disarm')) return false;
     if (target && isDestructibleObstacle(target)) troop.movementObstacleTargetId = target.id;
     const profile = troop.stats.basicAttack;
     const forcedDamageType = troop.effects.find((effect) => effect.type === 'basic-attack-damage-type')?.damageType;
@@ -401,13 +401,17 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       projectileHandSide: profile.projectileHandSide || null,
       projectileHandOffset: profile.projectileHandOffset || 0,
       projectileArcOffset: profile.projectileArcOffset || 0,
+      projectileSpriteKey: profile.projectileSpriteKey || null,
+      projectileVisualWidth: profile.projectileVisualWidth || 0,
+      projectileVisualHeight: profile.projectileVisualHeight || 0,
+      projectileVerticalArc: profile.projectileVerticalArc || 0,
       delaySeconds: (attacker.currentBasicAttackAnimationDelaySeconds || 0) + (profile.animationDelaySeconds || 0),
     };
     this.board.attackAnimations.push(animation);
     return animation;
   }
   spendAC(troop, amount) {
-    if (amount <= 0) return;
+    if (amount <= 0 || troop?.charmed) return;
     troop.ac -= amount;
     for (const effect of [...troop.effects].filter((active) => active.type === 'bleed')) {
       this.applyDamage(troop, effect.intensity);

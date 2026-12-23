@@ -168,6 +168,18 @@ function effectDetailLines(effect) {
   if (effect.type === 'jungle-death-heal') details.push(`When you die, each living allied hero within ${effect.radius} units heals for ${Math.round(effect.fractionOfMaxHp * 100)}% of your maximum HP.`);
   if (effect.conditionalRadius) details.push(`The listed defenses double while no allied living hero is within ${effect.conditionalRadius} units.`);
   if (effect.type === 'shield' || effect.type === 'momentum-shield') details.push(`${Math.ceil(effect.remainingAmount || 0)} shield HP remain.`);
+  if (effect.type === 'psychological-damage-meter')
+    details.push(`Force ${Number(effect.amount || 0).toFixed(1)} / ${Number(effect.maximum || 0).toFixed(1)}.`,
+      `Magic resistance reduced by ${Number(effect.magicResistReduction || 0).toFixed(1)}.`);
+  if (effect.type === 'charm') details.push('Moves toward the source, has movement slowed, and cannot attack or cast.');
+  if (Number.isFinite(effect.acGenerationBonusFraction)) details.push(`Bonus AC generation +${Math.round(effect.acGenerationBonusFraction * 100)}%.`);
+  if (effect.type === 'minoa-ally-buff') details.push(
+    `Flat armor and magic penetration +${Number(effect.flatArmorPenetrationBonus || 0).toFixed(1)}.`,
+    `AC generation ×${Number(effect.acGenerationMultiplier || 1).toFixed(2)}; movement ×${Number(effect.statModifiers?.movement || 1).toFixed(2)}.`,
+    `Direct magic damage also applies ${Math.round((effect.psychologicalDamageOnMagicFraction || 0) * 100)}% as Passion.`,
+    `Health loss per turn: ${Math.round((effect.trueHealthLossFraction || 0) * 100)}% of maximum HP.`,
+  );
+  if (effect.type === 'minoa-enemy-link') details.push(`Linked to ${effect.linkedUnit?.stats?.name || 'the other hero'}. Both heroes move toward each other and deal magic damage based on their attributes.`);
   if (effect.type === 'magic-penetration') details.push(`Magic penetration +${effect.amount || 0}%.`);
   if (effect.type === 'stat-steal') {
     for (const [attribute, amount] of Object.entries(effect.flatStatModifiers || {})) {
@@ -686,7 +698,22 @@ function showCardInfo(card) {
   $('closeAbilityModal').onclick = () => el.classList.add('hidden');
 }
 
-function drawAbilityRangeLimit(context, center, radius, color) {
+const ABILITY_MAX_RANGE_COLOR = '#5cecff';
+
+function abilityMaxRangeRadius(ability, targeting, caster) {
+  const maxRange = targeting === 'area'
+    ? ability.castRange
+    : targeting === 'unit'
+      ? (ability.targetRange ?? ability.castRange)
+      : targeting === 'direction'
+        ? ability.range
+        : null;
+  if (!Number.isFinite(maxRange)) return null;
+  const fromCenter = ability.preview?.rangeFromCenter === true;
+  return maxRange + (fromCenter ? 0 : collisionRadiusOf(caster));
+}
+
+function drawAbilityRangeLimit(context, center, radius, color = ABILITY_MAX_RANGE_COLOR) {
   context.save();
   context.beginPath();
   context.arc(center.x, center.y, radius, 0, Math.PI * 2);
@@ -1883,9 +1910,11 @@ function drawExtras() {
   if (selectedMode === 'ability' && selectedCard && activeTroop) {
     const ability = game.abilities[selectedCard.abilityId];
     const targeting = selectedCard.targetingOverride || ability.targeting;
+    const maxRangeRadius = abilityMaxRangeRadius(ability, targeting, activeTroop);
+    if (maxRangeRadius !== null)
+      drawAbilityRangeLimit(c, activeTroop, maxRangeRadius, ability.preview?.rangeColor || ABILITY_MAX_RANGE_COLOR);
     if (['two-point-segment', 'two-point-line'].includes(ability.preview?.kind)) {
       const start = game.targetingContinuation?.previewData?.start;
-      drawAbilityRangeLimit(c, activeTroop, ability.castRange, ability.preview.rangeColor || '#5cecff');
       if (start) {
         const dx = aimPoint.x - start.x, dy = aimPoint.y - start.y;
         const length = Math.hypot(dx, dy);
@@ -1957,13 +1986,6 @@ function drawExtras() {
       c.arc(aimPoint.x, aimPoint.y, ability.radius || (ability.burrowTurns ? 22 : ability.summonBuilding ? 26 : 0), 0, Math.PI * 2);
       c.fill();
       c.stroke();
-      if (ability.castRange) {
-        c.strokeStyle = '#8be9ff99';
-        c.setLineDash([6, 6]);
-        c.beginPath();
-        c.arc(activeTroop.x, activeTroop.y, ability.castRange + activeTroop.collisionRadius, 0, Math.PI * 2);
-        c.stroke();
-      }
       if (ability.id === 'susan_bond') {
         c.strokeStyle = '#d8d0ff99';
         c.setLineDash([4, 7]);
@@ -1973,16 +1995,6 @@ function drawExtras() {
       }
       c.restore();
     } else if (targeting === 'unit') {
-      if (ability.targetRange) {
-        c.save();
-        c.strokeStyle = '#70f0a855';
-        c.lineWidth = 2;
-        c.setLineDash([6, 6]);
-        c.beginPath();
-        c.arc(activeTroop.x, activeTroop.y, ability.targetRange + activeTroop.collisionRadius, 0, Math.PI * 2);
-        c.stroke();
-        c.restore();
-      }
       const target = abilityTargetAt(hover, ability, activeTroop);
       if (target) {
         c.save();

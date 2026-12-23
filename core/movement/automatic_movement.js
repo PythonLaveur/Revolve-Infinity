@@ -86,7 +86,7 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
       unit.isVortexEvacuating = false;
       let customMovement;
       try {
-        customMovement = this.applyHeroHook(unit, 'planTurnMovement', deadline);
+        customMovement = unit.charmed ? null : this.applyHeroHook(unit, 'planTurnMovement', deadline);
       } catch (error) {
         this.recordMovementDiagnostic('movement-planning-exception', unit, { error: String(error?.stack || error) });
         console.error('Hero movement planning failed:', error);
@@ -100,6 +100,13 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
       }
       if (customMovement?.handled) {
         waypoints = customMovement.waypoints || [];
+      } else if (unit.charmed && unit.charmTarget?.hp > 0) {
+        unit.focus = null;
+        waypoints = this.moveAutomatically(unit, unit.charmTarget, false, this.targetsFor(unit), deadline, {
+          goalRadius: unit.collisionRadius + unit.charmTarget.collisionRadius,
+          ignoreTargetEligibility: true,
+          ignoreVisibleEnemies: true,
+        });
       } else if (!unit.stunned && unit.stats.targetPreference === 'allies') {
         const allies = this.targetsFor(unit);
         unit.validateFocus(allies);
@@ -153,11 +160,15 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
         };
         return;
       }
+      const acquiredInRangeFocus = unit.focus && unit.focus.hp > 0 && unit.canTarget(unit.focus) &&
+        unit.attackDistanceTo(unit.focus) <= unit.attackRangeAgainst(unit.focus)
+        ? unit.focus
+        : null;
       if (unit.focus && unit.attackDistanceTo(unit.focus) <= unit.attackRangeAgainst(unit.focus))
         clearMovementBlockStatus(unit);
       unit.automaticMovement = null;
       unit.movementRemaining = startMovementRemaining;
-      unit.focus = startFocus;
+      unit.focus = acquiredInRangeFocus || startFocus;
       unit.facing = startFacing;
       unit.detonateOnArrival = startDetonateOnArrival;
     }

@@ -5,6 +5,11 @@ const effectIconFiles = {
   trumpCorruption: 'trump-corruption.png',
   macronAtkSteal: 'macron-atk-steal.png',
   macronAptSteal: 'macron-apt-steal.png',
+  minoaPsychologicalPassion: 'minoa-psychological-passion.png',
+  passionProc: 'passion-proc.png',
+  charm: 'charm.png',
+  minoaPassionRebelAc: 'minoa-passion-rebelle-ac.png',
+  minoaToxicAttractionAlly: 'minoa-attraction-toxique-ally.png',
 };
 
 export const EFFECT_ICON_URLS = Object.fromEntries(

@@ -28,6 +28,9 @@ const iconFiles = {
   trump_build_the_wall: 'trump-build-the-wall.png',
   trump_everyone_has_a_price: 'trump-everyone-has-a-price.png',
   trump_hostile_takeover: 'trump-hostile-takeover.png',
+  minoa_larme_de_solitude: 'minoa-larme-solitude.png',
+  minoa_passion_rebelle: 'minoa-passion-rebelle.png',
+  minoa_attraction_toxique: 'minoa-attraction-toxique.png',
 };
 
 export const ABILITY_ICON_URLS = Object.fromEntries(
@@ -46,4 +49,5 @@ export const HERO_PASSIVE_ICON_URLS = {
   alice: new URL('./ability-icons/alice-passive.png', import.meta.url).href,
   medhi: new URL('./ability-icons/medhi-passive.png', import.meta.url).href,
   trump: new URL('./ability-icons/trump-passive.png', import.meta.url).href,
+  minoa: new URL('./ability-icons/minoa-passive.png', import.meta.url).href,
 };

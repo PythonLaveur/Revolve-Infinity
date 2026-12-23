@@ -17,11 +17,13 @@ export class CombatUnit {
       Number(this.stats?.acGenerationBonusMaximum ?? Infinity),
       resource * Number(this.stats?.acGenerationBonusPerEnergy ?? 0),
     );
-    return this.effects
-      .filter((effect) => effect.type === 'ac-generation')
+    const base = this.effects
+      .filter((effect) => effect.type === 'ac-generation' || Number.isFinite(Number(effect.acGenerationMultiplier)))
       .reduce((multiplier, effect) => multiplier * (
-        Number.isFinite(Number(effect.multiplier)) ? Number(effect.multiplier) : 1
+        Number.isFinite(Number(effect.multiplier)) ? Number(effect.multiplier) :
+          Number.isFinite(Number(effect.acGenerationMultiplier)) ? Number(effect.acGenerationMultiplier) : 1
       ), 1 + bonus);
+    return base * (1 + this.effects.reduce((total, effect) => total + (Number(effect.acGenerationBonusFraction) || 0), 0));
   }
 
   addEffect(effect) {

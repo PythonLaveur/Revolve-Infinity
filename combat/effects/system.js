@@ -68,6 +68,9 @@ function applyTemporaryBuffAmplification(unit, effect) {
 
 function syncMovementControl(unit) {
   unit.stunned = unit.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type));
+  const charm = unit.effects.find((effect) => effect.type === 'charm');
+  unit.charmed = Boolean(charm);
+  unit.charmTarget = charm?.sourceUnit || null;
 }
 
 const EFFECT_APPLICATION_FIELDS = new Set(['id', 'stacks', 'refreshOnly', 'stacking']);
@@ -146,6 +149,11 @@ export class EffectSystem {
       unit.waypoints = [];
       unit.dashingTo = null;
     }
+    if (adjustedData.type === 'charm') {
+      unit.focus = null;
+      unit.waypoints = [];
+      unit.dashingTo = null;
+    }
     const existing = unit.effects.find((effect) =>
       effect.id === adjustedData.id && sameStackCharacteristics(effect, adjustedData),
     );
@@ -168,6 +176,9 @@ export class EffectSystem {
       appliedEffect = new Effect(adjustedData);
       unit.effects.push(appliedEffect);
     }
+    const activeCharm = unit.effects.find((effect) => effect.type === 'charm');
+    unit.charmed = Boolean(activeCharm);
+    unit.charmTarget = activeCharm?.sourceUnit || null;
     unit.game?.history?.effectApplied(unit, adjustedData);
     if (
       appliedEffect?.sourceUnit &&

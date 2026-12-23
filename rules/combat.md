@@ -67,3 +67,5 @@ Le momentum est un vecteur générique par unité. Une partie de ses déplacemen
 La résolution générique affiche les dégâts physiques en rouge, magiques en bleu et bruts en doré; les soins apparaissent en vert avec un préfixe `+` et montent verticalement. Les dégâts absorbés par un bouclier portent une icône. Les nombres et barres de PV sont des présentations des mêmes événements globaux.
 
 L'historique conserve les dégâts, réductions, soins, effets, déploiements et éliminations. Il expose le principal ennemi ayant blessé une unité, les attaques récentes reçues par les alliés à proximité et les totaux de match par entité. Les invocations sont enregistrées mais ne comptent pas comme héros draftés.
+
+Les attaques automatiques peuvent déclarer `targetSelection: 'farthest-in-range'`; cette option ne change que le choix parmi les cibles actuellement à portée. Les dégâts psychologiques utilisent une jauge distincte et le résolveur partagé; leurs règles sont détaillées dans [Dégâts psychologiques](psychological-damage.md).

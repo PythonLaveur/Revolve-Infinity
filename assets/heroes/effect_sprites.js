@@ -5,6 +5,7 @@ const effectSpriteFiles = {
   aliceJudgmentArena: 'alice-judgment-arena.png',
   medhiAmbulanceExplosion: 'medhi-ambulance-explosion.png',
   medhiGoodMoodAura: 'medhi-good-mood-aura.png',
+  minoaArrow: 'minoa/base-attack-arrow.png',
 };
 
 export const EFFECT_SPRITE_IMAGES = Object.fromEntries(
@@ -14,3 +15,11 @@ export const EFFECT_SPRITE_IMAGES = Object.fromEntries(
     return [effectId, image];
   }),
 );
+
+export const EFFECT_SPRITE_FRAMES = {
+  minoaTearStrike: Array.from({ length: 16 }, (_, index) => {
+    const image = new Image();
+    image.src = new URL(`./effects/minoa/tear-${String(index + 1).padStart(2, '0')}.png`, import.meta.url).href;
+    return image;
+  }),
+};

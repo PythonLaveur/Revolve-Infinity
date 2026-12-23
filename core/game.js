@@ -20,6 +20,7 @@ import { isImmobileBuilding } from '../combat/units/stats.js';
 const HERO_ABILITY_HOOKS = new Set([
   'validateAbility', 'getCastCosts', 'activateAbility', 'castAbility', 'onAbilityHit', 'onZoneHit', 'chainZone', 'onProjectileFrame',
   'onAreaEffectVisualComplete',
+  'resolveDelayedStrike',
 ]);
 
 export class Game extends GameSystems {
@@ -449,6 +450,7 @@ export class Game extends GameSystems {
     this.tickStrikes();
     for (const troop of this.combatants()) {
       this.tickDelayedDamage(troop);
+      this.tickPsychologicalDamage(troop);
       const effectsBeforeTick = [...troop.effects];
       troop.tickEffects();
       for (const effect of effectsBeforeTick)

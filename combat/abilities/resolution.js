@@ -100,6 +100,7 @@ export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem e
     for (const strike of this.board.strikes) {
       strike.remainingTurns -= 1;
       if (strike.remainingTurns > 0) continue;
+      if (this.applyHeroHook(strike.caster, 'resolveDelayedStrike', strike) === true) continue;
       const data = this.abilities[strike.abilityId];
       const radius = strike.radius ?? data.radius;
       const targets = [...this.board.troops, ...this.board.turrets, ...this.board.towers];

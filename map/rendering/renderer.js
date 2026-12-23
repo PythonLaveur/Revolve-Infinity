@@ -1,6 +1,6 @@
 import { UNIT_ICON_IMAGES } from '../../assets/heroes/icons.js';
 import { EFFECT_ICON_IMAGES } from '../../assets/heroes/effect_icons.js';
-import { EFFECT_SPRITE_IMAGES } from '../../assets/heroes/effect_sprites.js';
+import { EFFECT_SPRITE_IMAGES, EFFECT_SPRITE_FRAMES } from '../../assets/heroes/effect_sprites.js';
 import { WEAPON_IMAGES } from '../../assets/heroes/weapons.js';
 import { NEUTRAL_DRAGON_STATS } from '../../stats/dragons/dragon.js';
 import { collisionRadiusOf, RADIUS_PER_SIZE } from '../../combat/units/stats.js';
@@ -1139,6 +1139,29 @@ export class Renderer {
     const gap = Math.min(limits.maximumGap, 4 * Math.sqrt(t.size)) / t.size;
     const barY = -bodyRadius - gap - barHeight;
     this.drawHealthBar(t, -barWidth / 2, barY, barWidth, barHeight, color);
+    const psychological = Object.entries(t.psychologicalMeters || {}).filter(([, meter]) => meter.amount > 0);
+    if (psychological.length) {
+      c.save();
+      c.scale(1 / t.size, 1 / t.size);
+      psychological.forEach(([type, meter], index) => {
+        const maximum = meter.maximum || t.maxHp * 0.5;
+        const width = Math.min(42, barWidth * t.size);
+        const y = barY - barHeight - 8 - index * 6;
+        c.fillStyle = '#10141beF';
+        c.fillRect(-width / 2, y, width, 4);
+        c.fillStyle = meter.color || '#ed438b';
+        c.fillRect(-width / 2, y, width * Math.max(0, Math.min(1, meter.amount / maximum)), 4);
+        const icon = EFFECT_ICON_IMAGES[meter.iconKey];
+        if (icon?.complete && icon.naturalWidth > 0) c.drawImage(icon, -width / 2 - 12, y - 4, 11, 11);
+        else {
+          c.fillStyle = meter.color || '#ed438b';
+          c.font = 'bold 9px Segoe UI';
+          c.textAlign = 'center';
+          c.fillText('◉', -width / 2 - 7, y + 3);
+        }
+      });
+      c.restore();
+    }
     const overheadEffects = t.effects.filter((effect) => effect.visual?.type === 'icon-above');
     if (overheadEffects.length) {
       c.save();
@@ -1448,6 +1471,20 @@ export class Renderer {
       const progress = Math.max(0, Math.min(1, (animation.elapsed - (animation.delaySeconds || 0)) / animation.duration));
       const attacker = animation.attacker;
       const target = animation.target;
+      if (animation.kind === 'sprite-sequence') {
+        const frames = EFFECT_SPRITE_FRAMES[animation.framesKey] || [];
+        const frame = frames[Math.min(frames.length - 1, Math.floor(progress * frames.length))];
+        if (frame?.complete && frame.naturalWidth > 0) {
+          const scale = 0.55 + progress * 0.45;
+          const width = animation.width * scale;
+          const height = animation.height * scale;
+          c.save();
+          c.globalAlpha = 0.9 * (1 - progress * 0.25);
+          c.drawImage(frame, animation.x - width / 2, animation.y - height / 2, width, height);
+          c.restore();
+        }
+        continue;
+      }
       if (animation.kind === 'origami-projectile') {
         const dx = target.x - animation.from.x;
         const dy = target.y - animation.from.y;
@@ -1486,7 +1523,7 @@ export class Renderer {
         const endX = target.x - targetRadius * dx / distance;
         const endY = target.y - targetRadius * dy / distance;
         const controlX = (startX + endX) / 2 + normalX * animation.projectileArcOffset;
-        const controlY = (startY + endY) / 2 + normalY * animation.projectileArcOffset;
+        const controlY = (startY + endY) / 2 + normalY * animation.projectileArcOffset - 2 * (animation.projectileVerticalArc || 0);
         const pointAt = (t) => {
           const inverse = 1 - t;
           return {
@@ -1503,6 +1540,18 @@ export class Renderer {
           : animation.damageType === 'magic' ? '#81aaff' : '#ffd875');
         c.save();
         c.globalAlpha = 1 - progress * 0.25;
+        const arrow = animation.projectileSpriteKey ? EFFECT_SPRITE_IMAGES[animation.projectileSpriteKey] : null;
+        if (arrow?.complete && arrow.naturalWidth > 0) {
+          const tangentX = 2 * (1 - progress) * (controlX - startX) + 2 * progress * (endX - controlX);
+          const tangentY = 2 * (1 - progress) * (controlY - startY) + 2 * progress * (endY - controlY);
+          c.translate(projectile.x, projectile.y);
+          c.rotate(Math.atan2(tangentY, tangentX));
+          c.globalAlpha = 1 - progress * 0.15;
+          c.drawImage(arrow, -animation.projectileVisualWidth / 2, -animation.projectileVisualHeight / 2,
+            animation.projectileVisualWidth, animation.projectileVisualHeight);
+          c.restore();
+          continue;
+        }
         c.strokeStyle = color;
         c.lineWidth = 3 * Math.sqrt(attacker.size || 1);
         c.lineCap = 'round';

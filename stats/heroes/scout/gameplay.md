@@ -1,117 +1,209 @@
-# Amélie
+# Amélie — Touriste aigrie
 
-**Classe :** Tank
+## Identité
 
-**Sous-classe :** Gardien
+- **Classe :** Tank
+- **Sous-classe :** Battle tank / Gardien
+- **Spécialités :** Peel, régénération, protection collective, isolation, anti-assassin.
+- **Dégâts psychologiques :** Opprobre.
 
-**Type :** héroïne terrestre, taille moyenne
+Amélie est un tank de mêlée spécialisé dans la protection des alliés vulnérables et la neutralisation de leurs agresseurs. Sa régénération naturelle lui permet de sacrifier ses propres PV pour protéger ses alliés et de prendre l'avantage lors des combats prolongés.
 
-**Mise à jour de la fiche source :** 12 septembre 2025
+Elle excelle dans les duels contre les assassins, dont elle retourne les statistiques offensives contre eux. Elle reste cependant vulnérable au kiting et aux effets de réduction des soins.
 
-Cette fiche remplace le kit placeholder de Scout par le concept d’Amélie. Les distances de la fiche du jeu de société sont en centimètres : 1 cm vaut 14 unités d’arène et 2 cm vaut une case de 28 unités. Sa vitesse de 5 cm vaut **70 unités par tour propre** ; elle se déplace à son tour, une fois tous les deux tours globaux. Les autres stats et coûts sont conservés sans conversion. Les règles d’objets ne sont pas reprises.
+## Statistiques de base
 
-## Références de stats
+| Statistique        | Valeur |
+| ------------------ | -----: |
+| Coût en Ink        |    800 |
+| PV                 |    349 |
+| Force              |     16 |
+| ATK                |     15 |
+| APT                |     39 |
+| Mouvement          |     70 |
+| Vitesse d'action   |     15 |
+| Stockage d'action  |      6 |
+| Armure             |     25 |
+| Résistance magique |     50 |
+| Portée d'attaque   |     21 |
 
-| Statistique | Valeur transposée |
-| --- | ---: |
-| Coût en Ink | 800 |
-| Vie | 349 |
-| Force | 16 |
-| ATK | 15 |
-| APT | 39 |
-| Mouvement | 70 unités par tour propre (5 cm) |
-| Vitesse d’action | 15 |
-| Stockage d’action | 6 |
-| Armure | 25 |
-| Résistance magique | 50 |
-| Portée d’attaque de mêlée | 21 unités (1,5 cm, 0,75 case) |
-| Taux critique | 0 |
-| Dégâts critiques | 0 |
-| Taille | Moyenne |
+Les statistiques et coefficients numériques devront être reportés dans les feuilles de statistiques et d'aptitudes correspondantes, qui constituent la source de vérité numérique.
 
-La fiche source indique une réaction « Base + objets », sans valeur de base distincte. La composante liée aux objets n’est pas transposée ; aucune mécanique de réaction spécifique n’est décrite ici.
+## Passif — Humeur indomptable
 
-## Formes
+Amélie régénère 3 % de ses PV maximum par tour global.
 
-Amélie possède deux formes : **influenceuse** (aussi appelée « protectrice » dans la description du passif) et **irritée**. Elle commence en forme influenceuse et change automatiquement de forme tous les **10 tours**. Certaines compétences changent aussi sa forme immédiatement. Les effets propres à chaque forme sont décrits avec les compétences et passifs concernés.
+Chaque fois qu'Amélie inflige des dégâts physiques, magiques ou bruts, elle inflige également des dégâts d'Opprobre égaux à 50 % des dégâts effectivement infligés après réduction.
 
-## Attaque de base — Photo gâchette / Rafale de baffes
+Les dégâts d'Opprobre ne déclenchent pas cette conversion.
 
-L’attaque coûte **8 AC**, **0 AP**. Son effet dépend de la forme d’Amélie.
+à chaque fois qu'un burst d'opprobre a lieu sur un ennemi, elle regen 5% de ses pv max.
 
-### Forme influenceuse — Photo gâchette
+## Attaque de base — Rafale de baffes
 
-Amélie prend une photo dans la direction de la cible. Sa fenêtre de visée couvre **60°** et se décale de **60°** après chaque photo. À son déploiement, elle est orientée vers le camp ennemi.
+- **Coût :** 8 AC.
+- **Portée :** 21 unités.
+- **Dégâts :** 100 % de l'ATK, physiques.
 
-La photo inflige **50 % de l’ATK en dégâts magiques** dans un arc de **30°**, de rayon **98 unités (7 cm, 3,5 cases)**, et applique une marque **Éblouissement** pendant **4 tours**. Chaque marque rafraîchit la durée des marques précédentes. La cinquième marque consomme toutes les marques et étourdit la cible pendant **2 tours**.
+Chaque attaque bénéficie d'une pénétration d'armure supplémentaire égale à 100 % de la pénétration d'armure de la cible avant toute réduction de pénétration sur la cible.
 
-### Forme irritée — Rafale de baffes
+Cette pénétration supplémentaire est propre à l'attaque et ne modifie pas les statistiques permanentes d'Amélie ou de sa cible.
 
-Amélie donne une baffe de mêlée à la cible, infligeant **70 % de l’ATK en dégâts physiques**. Elle gagne de la pénétration d’armure égale à **100 % de la pénétration d’armure fixe de la cible, avant réduction**, pour cette attaque. Elle applique une marque **Baffe** pendant **4 tours** ; chaque nouvelle marque rafraîchit les précédentes.
+Chaque attaque applique une marque Baffe à la cible pendant 4 tours globaux. L'application d'une nouvelle marque rafraîchit la durée de l'ensemble des marques Baffe présentes sur cette cible.
 
-À la troisième marque, Amélie consomme toutes les marques, inflige **140 % de l’ATK en dégâts physiques supplémentaires**, repousse la cible avec une force égale à **30 % de sa Force**, puis dash vers elle sur cette même distance.
+À la quatrième marque :
 
-## Compétence 1 — Selfie / Lynchage
+- Toutes les marques Baffe sont consommées.
+- La cible subit des dégâts physiques supplémentaires égaux à 200 % de l'ATK d'Amélie.
+- Ces dégâts bénéficient également de la pénétration d'armure supplémentaire.
+- La cible est repoussée avec une force égale à 30 % de la Force d'Amélie.
+- Amélie se rue immédiatement dans la même direction, sur la distance effectivement parcourue par la cible, afin de maintenir le contact.
 
-Coût : **8 AC**, **100 AP**.
+Les dégâts supplémentaires bénéficient normalement de la conversion en Opprobre du passif.
 
-### Forme influenceuse — Selfie
+## Compétence 1 — Selfie solidaire
 
-Amélie gagne un bouclier égal à **12 % de ses PV maximum pendant 4 tours**. Elle peut attirer un héros allié situé dans un rayon de **70 unités (5 cm, 2,5 cases)** avec une force égale à **50 % de sa Force**. Si l’allié arrive dans sa portée d’attaque de mêlée, Amélie prend un selfie avec lui : elle sacrifie **12 % de ses PV maximum** et lui donne le même bouclier.
+- **Coût :** 8 AC et 100 AP.
+- **Portée :** 70 unités.
+- **Durée :** 6 tours globaux.
+- **Ciblage :** un autre héros allié.
 
-À ce moment, chaque héros allié peut aussi choisir de prendre un selfie une fois : il paie **5 % de ses PV maximum** et reçoit un bouclier égal à **6 % des PV maximum d’Amélie**. Chaque selfie allié augmente de **25 %** le montant des boucliers liés à cette séquence de selfies.
+Amélie attire le héros allié ciblé vers elle avec une force égale à 50 % de sa Force, mais la cible s'arrête prématurément si elle rentre en contect avec Amélie. Si c'est pas assez pour créer le contact Amélie se rue jusqu'à la cible.
+Elle sacrifie ensuite 12 % de ses PV maximum pour lui conférer un bouclier égal à 200 % des PV effectivement sacrifiés pendant 4 tours.
 
-### Forme irritée — Lynchage
+### Participation collective
 
-Amélie attire un héros ennemi situé dans un rayon de **70 unités (5 cm, 2,5 cases)** avec une force égale à **50 % de sa Force**. Si elle le tire dans sa portée d’attaque de mêlée, elle sacrifie **8 % de ses PV maximum** et lui inflige des dégâts magiques égaux à **150 % du montant sacrifié**.
+Puis un menu ouvre avec la liste de tous les héros allié en jeu. chaque héro peut participer au selfie en sacrifiant chacun 6 % de leurs propres PV maximum et en payant la moitié du coût de selfie solidaire pour renforcer le bouclier de 200% des pv sacrifiés.
 
-À ce moment, chaque héros allié peut payer **6 % de ses PV maximum** pour infliger à cette même cible des dégâts magiques égaux à **6 % des PV maximum d’Amélie** et lui voler **5 énergie**.
+Amélie et le bénéficiaire du bouclier ne comptent pas parmi les participants supplémentaires.
 
-## Compétence 2 — Pas touche ! / Reprends-toi !
+Chaque héros ne peut participer qu'une fois par activation. les squads participent en tant que squad : une participation unique par squad et le sacrifice s'applique à tous les membres vivants.
 
-Coût : **7 AC**, **300 AP**. L’effet et le changement de forme dépendent de la forme actuelle d’Amélie.
+### Régénération partagée
 
-### Forme influenceuse — Pas touche !
+Tant que lee bouclier est en place, le bénéficiaire reçoit également la composante régénération du passif Humeur indomptable.
 
-Amélie passe en forme irritée et dash vers un héros ennemi. À l’arrivée, elle lui inflige **200 % de sa Force en dégâts physiques** et **20 % de son APT en dégâts magiques d’indignation**. Elle l’entraîne avec elle avec une force égale à **20 % de sa Force**. Portée : **70 unités (5 cm, 2,5 cases)**.
+Cette régénération dépend des PV maximum d'Amélie et non de ceux du bénéficiaire.
 
-Si un héros allié se trouve dans la portée d’attaque de mêlée de l’ennemi ciblé, la portée, les dégâts et le repoussement sont augmentés d’un bonus `100 % × clamp(√(Force de l’ennemi avant réduction / Force de l’allié), 0, 2)`. Amélie vole **25 % de la Force** de cet allié pendant **6 tours** et lui accorde **Impénétrable** pendant cette durée.
+Le bénéficiaire ne reçoit pas la conversion des dégâts en Opprobre.
 
-### Forme irritée — Reprends-toi !
+## Compétence 2 — Prends-t'en à quelqu'un de ta taille !
 
-Amélie passe en forme influenceuse et repousse un héros allié vers son propre côté de l’arène avec une force égale à **75 % de sa Force**, sur une distance maximale de **140 unités (10 cm, 5 cases)**. La cible doit être dans la portée d’attaque de mêlée d’Amélie. Elle devient immunisée aux effets qui réduisent son regain d’AC ou la ralentissent et reçoit **Balance ton lourd** pendant **6 tours**.
+- **Coût :** 7 AC et 300 AP.
+- **Portée de base :** 70 unités.
+- **Ciblage :** un héros ennemi.
+- **Dégâts de base :** 200 % de la Force d'Amélie, physiques. bénéficie de la pénétration de la cible comme le base attack.
+- **Force de repoussement de base :** 100 % de la Force d'Amélie.
+
+Amélie se rue sur un héros ennemi, lui assène un violent coup et l'emporte dans la direction de sa charge.
+
+Amélie accompagne l'ennemi pendant son déplacement forcé afin de rester au contact de celui-ci.
+
+Cette compétence permet d'extraire un agresseur d'un combat collectif pour engager un duel contre lui.
+
+### Circonstances aggravantes
+
+Si la cible a des héros alliés dans un rayon de 56 unités, la compétence bénéficie d'un bonus dépendant du rapport de Force entre l'agresseur et sa victime.
+
+Le coefficient de bonus B est calculé ainsi :
+
+`B = min(2, sqrt(Force_agresseur pré_réduction par l'effet opprobre / Force_victime))`
+
+Les valeurs de Force utilisées sont celles avant réduction.
+
+Si plusieurs héros alliés ont été agressés pendant cette période, retenir celui qui possède la Force la plus faible.
+
+Le coefficient multiplicateur final est égal à `1 + B`.
+
+Ce multiplicateur s'applique à :
+
+- La portée de la compétence.
+- Ses dégâts physiques.
+- Sa force de repoussement.
+
+Le bonus est plafonné à +200 %.
+
+Les déplacements forcés respectent les règles générales de collision de l'arène. le dahs d'Amélie travers les unités (mais pas terrains) mais après contact le déplacement des 2 ne traverse plus les unité et sont soumis aux physiques de collisions.
 
 ## Compétence 3 — Vous êtes filmés !
 
-Première activation : **5 AC**, **200 AP**. Réactivation : **10 AC**, **500 AP**.
+- **Coût :** 8 AC et 400 AP.
+- **Durée :** 12 tours globaux.
+- **Portée de la caméra :** 140 unités.
+- **Angle du secteur filmé :** 60°.
+- **Rotation :** 60° dans le sens horaire par tour propre.
 
-Amélie choisit une zone de rayon **4 cm + 5 % de son APT**, à portée **168 unités (12 cm, 6 cases)**. Elle filme et canalise pendant **4 tours**, tout en réduisant les dégâts reçus de **50 %**. Les compétences ennemies qui prennent effet dans la zone sont enregistrées. L’enregistrement est conservé pendant un maximum de **14 tours**.
+Amélie sort son smartphone et filme les agresseurs autour d'elle.
 
-Amélie peut réactiver la compétence pour rejouer l’enregistrement dans une zone de même rayon pendant **4 tours**. Les effets enregistrés sont rejoués comme des compétences alliées, avec la même orientation et limités à la zone choisie ; leurs dégâts valent **40 % des dégâts d’origine**.
+### État d'enregistrement
 
-- **Pendant la canalisation en forme influenceuse**, les alliés dans la zone filmée gagnent **Impénétrable**.
-- **Pendant la canalisation en forme irritée**, les dégâts appliquent **Balance ton lourd**, mais seulement si Amélie est toujours en forme irritée pendant la canalisation.
+Pendant toute la durée de la compétence :
 
-## Passifs
+- Amélie est désarmée et ne peut pas effectuer d'attaques de base.
+- Sa régénération passive personnelle est doublée.
+- Son focus est supprimé.
+- Elle ne peut pas acquérir automatiquement de nouveau focus.
+- Aucun déplacement automatique vers une cible n'est effectué.
+- Le joueur dispose d'un contrôle manuel total de ses déplacements.
+- Ses autres compétences restent utilisables.
 
-### Balance ton lourd
+À la fin de l'effet, Amélie retrouve son comportement normal.
 
-Quand Amélie inflige des dégâts, elle inflige aussi des dégâts magiques d’indignation égaux à **50 % des dégâts après réduction**.
+### Rotation de la caméra
 
-Chaque **1 % de remplissage** réduit la Force de **0,5 % par ennemi** dans un rayon de **70 unités (5 cm, 2,5 cases)** ; l’effet est réduit contre les sbires. Quand le montant dépasse les PV actuels d’une cible, celle-ci est **retirée du jeu**, avec tous ses effets persistants. Amélie récupère alors **0,5 % du coût d’invocation** de la cible pour chaque **1 % de ses PV restants**.
+La caméra couvre un secteur de 60° centré sur Amélie.
 
-### Humeur instable
+Son orientation initiale est déterminée lors de l'activation de la compétence.
 
-La forme influenceuse accorde **Impénétrable**. En forme irritée, Amélie perd **100 % de sa résistance magique**, gagne **50 % de Force** et **50 % d’ATK**, et active **Balance ton lourd**.
+À la fin de chaque tour global, une prise de vue est effectuée dans le secteur actif, puis celui-ci pivote de 60° dans le sens horaire.
+
+L'orientation de la caméra est indépendante de la direction de déplacement d'Amélie.
+
+Le joueur est ainsi encouragé à tourner manuellement autour de ses adversaires pour les maintenir dans le secteur filmé à chaque prise de vue.
+
+### Prises de vue
+
+Chaque ennemi présent dans le secteur actif au moment de la prise de vue :
+
+- Subit des dégâts bruts égaux à 50 % de l'APT d'Amélie.
+- Reçoit une marque Preuve.
+  les unité allié et Amélie reçoivent impénétrable pendant 2 tours.
+
+### Preuves
+
+Lorsqu'un ennemi accumule 3 marques Preuve :
+
+- Les 3 marques sont consommées.
+- L'ennemi est étourdi pendant 2 tours globaux.
+
+Toutes les marques Preuve restantes disparaissent à la fin de la compétence.
 
 ### Impénétrable
 
-Les effets de pénétration d’armure ou de pénétration magique appliqués aux alliés dans un rayon de **70 unités (5 cm, 2,5 cases)**, ou lancés par des ennemis dans un rayon de **42 unités (3 cm, 1,5 case)**, sont **50 % moins efficaces**.
+Cet effet réduit de 50 % l'efficacité des pénétrations d'armure et de résistance magique adverses à son encontre.
 
-## Précisions à confirmer
+## Dégâts psychologiques — Opprobre
 
-- La fiche emploie « influenceuse » et « protectrice » pour la même forme ; cette fiche les traite comme un seul état.
-- Le rayon de Vous êtes filmés ! est indiqué comme `4 + 5 % APT`, sans unité explicite pour la contribution de l’APT. Seuls les 4 cm de base sont convertis en 56 unités ; la contribution de l’APT reste dans sa formule source.
-- Le fonctionnement du « remplissage » de Balance ton lourd et la valeur de Force qu’il réduit ne sont pas détaillés davantage dans la fiche source.
-- La source mentionne « Norma » comme celle qui sacrifie ses PV dans le selfie de forme influenceuse ; le texte est transposé à Amélie, héroïne de la fiche.
-- La fiche ne précise pas si les durées de tour sont des tours propres ou des tours globaux ; les durées sont donc reprises en tours sans les convertir.
+L'Opprobre est un type de dégâts psychologiques représentant la honte, le discrédit et la perte progressive de contenance d'une unité exposée à la condamnation publique.
+
+Les dégâts d'Opprobre ne sont pas directement soustraits aux PV de la cible. Ils alimentent une jauge psychologique indépendante.
+
+chaque % de remplissage réduit l'ATK, l'APT de 0.25% et la force de 0.35% par unité adverse dans un rayon de 112. (effet réduit pour les sbires). ne peut pas descendre en dessous de 10% de la valeur d'origine.
+
+### Burst psychologique — Humiliation publique
+
+Lorsque la jauge atteint 100 % de sa capacité, la cible subit immédiatement :
+
+- Des dégâts magiques égaux à 20 % de ses PV maximum.
+- L'effet Humiliation publique pendant 4 tours globaux.
+
+Pendant Humiliation publique :
+
+- Les malus maximaux sont maintenus.
+- Réduit les pééntration fixes de 150% (donc ça va dans les négatifs).
+- La jauge d'Opprobre est vidée
+- Les nouveaux dégâts d'Opprobre peut realimenter la jauge sans augmenter pour l'instant le malus. les nouveau burst pendant la durée inflige les dégâts en pv max de nouveau et raffraichi la durée de l'humiliation.
+
+Les dégâts du burst psychologique ne déclenchent pas la conversion du passif d'Amélie.
+
+L'Opprobre constitue une mécanique générique du jeu et peut être utilisé par d'autres héros.

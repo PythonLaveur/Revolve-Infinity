@@ -23,6 +23,10 @@ export function cast(game, card, caster, x, y, target = null) {
       game.message = 'Troop is stunned';
       return false;
     }
+    if (caster.charmed || caster.effects.some((effect) => effect.manualControlDisabled)) {
+      game.message = 'Troop is charmed and cannot use abilities';
+      return false;
+    }
     if (caster.effects.some((effect) => effect.type === 'silence')) {
       game.message = 'Troop is silenced and cannot use abilities';
       return false;
@@ -46,6 +50,7 @@ export function cast(game, card, caster, x, y, target = null) {
     const acCost = castCosts.acCost ?? data.acCost;
     const targeting = card.targetingOverride || data.targeting || (data.heal ? 'self' : 'area');
     if (targeting === 'unit') {
+      const isSelf = target === caster && data.targetSelf;
       const isAlly = target?.team === caster.team && target !== caster;
       const isEnemy = target?.team !== caster.team;
       const isArenaStructure = [...game.board.turrets, ...game.board.towers].includes(target);
@@ -55,7 +60,7 @@ export function cast(game, card, caster, x, y, target = null) {
           ? isAlly
           : data.targetTeam === 'enemy'
             ? isEnemy
-            : isAlly || isEnemy;
+            : isAlly || isEnemy || isSelf;
       const targetAllowed = game.board.troops.includes(target)
         ? !target.burrowed
         : (isArenaStructure || isNeutralDragon) && (hasDirectAbilityDamage(data) || data.targetArenaStructures) && data.targetTeam !== 'ally';
