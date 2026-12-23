@@ -472,6 +472,8 @@ export class Game extends GameSystems {
     this.tickNeutralDragon(ending.team);
     this.tickJungle(ending.team);
     const next = this.activePlayer();
+    for (const troop of next.units)
+      this.applyHeroHook(troop, 'onTeamTurnStart', next.team);
     next.generate();
     [...next.units, ...this.board.turrets, ...this.board.towers]
       .filter((unit) => unit.team === next.team)

@@ -54,7 +54,7 @@ H.A.I. porte l’icône du passif d’Alice. Le Jugement de l’Aube conserve ce
 
 Le hoovering est un état intermédiaire entre terrestre et aérien. Pour le ciblage et les attaques qui touchent les unités terrestres, Alice reste terrestre. Elle peut traverser la rivière sans pont et passer au-dessus des unités de taille strictement inférieure à **0,7**. Les bâtiments et unités de taille **0,7 ou plus** restent des obstacles physiques. Le vol complet commence au seuil supérieur de momentum et suit les règles aériennes communes.
 
-L’éclair est rendu avec l’illustration `assets/heroes/effects/alice-skill-3-lightning.png`; l’effet visuel dure le temps standard d’affichage d’une zone de dégâts.
+L’éclair est rendu avec l’illustration `assets/heroes/alice/alice-skill-3-lightning.png`; l’effet visuel dure le temps standard d’affichage d’une zone de dégâts.
 
 ## Référence d’implémentation
 

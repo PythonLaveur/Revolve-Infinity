@@ -1,6 +1,55 @@
 import { HERO_STATS } from '../../stats/heroes/amelie/index.js';
+import { EFFECT_ICON_URLS } from '../../assets/heroes/effect_icons.js';
 export { HERO_STATS };
 export const heroId = 'amelie';
+
+export function onBasicAttack(game, amelie, target) {
+  if (amelie.stats.id !== heroId || !target || target.hp <= 0) return;
+  const marks = target.effects.filter((effect) =>
+    effect.type === 'amelie-baffe' && effect.sourceUnit === amelie,
+  );
+  for (const mark of marks) mark.remainingTurns = HERO_STATS.passive.baffeDurationTurns;
+  let mark = marks[0];
+  if (!mark) {
+    mark = target.addEffect({
+      id: `amelie-baffe-${amelie.id}-${target.id}`,
+      type: 'amelie-baffe',
+      category: 'debuff',
+      displayLabel: 'Baffe',
+      iconUrl: EFFECT_ICON_URLS.amelieBaffe,
+      stacks: 0,
+      remainingTurns: HERO_STATS.passive.baffeDurationTurns,
+      sourceUnit: amelie,
+      sourceActionType: 'amelie-basic-attack',
+    });
+  }
+  mark.stacks = (mark.stacks || 0) + 1;
+  if (mark.stacks < HERO_STATS.passive.baffeStacksForBurst) return;
+  target.effects = target.effects.filter((effect) => effect !== mark);
+  game.damageWithAbility({
+    id: 'amelie-baffe-burst', troop: heroId, targeting: 'unit', damageType: 'physical',
+    scaling: { atk: HERO_STATS.passive.baffeBurstAtkScaling },
+    flatArmorPenetrationFromTargetFraction: 1,
+  }, amelie, target);
+  game.knockbackTarget(amelie, target,
+    amelie.effectiveAttributes.force * HERO_STATS.passive.baffeKnockbackForceMultiplier);
+  if (target.knockbackWaypoints?.length) {
+    amelie.waypoints = target.knockbackWaypoints.map((point) => ({ ...point }));
+    amelie.ignoreUnitCollisions = true;
+    amelie.resolveUnitCollisionsOnStop = true;
+  }
+  game.board.attackAnimations.push({
+    kind: 'impact-sprite', spriteKey: 'amelieBaffeHit', x: target.x, y: target.y,
+    size: target.collisionRadius * 2.4,
+    elapsed: 0,
+    duration: HERO_STATS.passive.baffeImpactDurationSeconds,
+  });
+}
+
+export function onPsychologicalDamageBurst(game, amelie, source, target, type) {
+  if (amelie.stats.id !== heroId || source !== amelie || type !== 'opprobrium' || target.team === amelie.team) return;
+  game.applyHealing(amelie, amelie.maxHp * HERO_STATS.passive.healthRegenPerOpprobriumBurstFraction, amelie);
+}
 
 export function onTurnEnd(game, amelie) {
   if (amelie.stats.id !== heroId || amelie.hp <= 0) return;
@@ -24,4 +73,4 @@ export function onTurnEnd(game, amelie) {
   }
 }
 
-export default function createPassiveBehavior() { return { onTurnEnd }; }
+export default function createPassiveBehavior() { return { onTurnEnd, onBasicAttack, onPsychologicalDamageBurst }; }

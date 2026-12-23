@@ -457,8 +457,11 @@ export function damageWithAbility(game, data, caster, target, damageFlags = {}) 
       type === 'magic'
         ? (target.magicResist ?? target.stats?.magicResist ?? 0)
         : (target.armor ?? target.stats?.armor ?? 0);
-    const armorPen = type === 'physical' ? caster.flatArmorPen : caster.flatMagicPen;
-    const percentPen = type === 'magic' ? caster.magicPenPercent : caster.armorPenPercent;
+    const finiteStat = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
+    const armorPen = type === 'physical'
+      ? finiteStat(caster.flatArmorPen) + finiteStat(target.stats?.flatArmorPen ?? target.flatArmorPen) * (Number(data.flatArmorPenetrationFromTargetFraction) || 0)
+      : finiteStat(caster.flatMagicPen);
+    const percentPen = finiteStat(type === 'magic' ? caster.magicPenPercent : caster.armorPenPercent);
     const damageMultiplier = data.buildingDamageMultiplier !== undefined &&
       !target.isNeutralDragonTarget && isBuildingTarget(target)
       ? data.buildingDamageMultiplier

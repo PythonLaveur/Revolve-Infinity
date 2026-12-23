@@ -1,28 +1,28 @@
 const weaponFiles = {
-  chainsaw: 'david-lisnard-chainsaw.png',
-  susanBaseballBat: 'susan-baseball-bat.png',
-  susanViolin: 'susan-violin.png',
-  susanKatana: 'susan-katana.png',
-  susanPaddle: 'susan-paddle.png',
-  susanOrigami: 'susan-origami.png',
-  eliPillar: 'eli-poteau-ancrage.png',
-  claireTornado: 'claire-tornado.png',
-  aliceSpear: 'alice-spear.png',
-  aliceWings: 'alice-wings.png',
-  aliceEnergyBolt: '../ability-icons/alice-energy-bolt.png',
-  medhiAmbulance: 'medhi-ambulance.png',
-  medhiAmbulanceWreck: 'medhi-ambulance-wreck.png',
-  trumpEagle: '../summons/trump-eagle.png',
-  trumpWallHorizontal: 'wall-segments/trump-wall-segment-horizontal.png',
-  trumpWallPlus45: 'wall-segments/trump-wall-segment-plus-45.png',
-  trumpWallMinus45: 'wall-segments/trump-wall-segment-minus-45.png',
-  trumpWallVertical: 'wall-segments/trump-wall-segment-vertical.png',
+  chainsaw: 'david_lisnard/david-lisnard-chainsaw.png',
+  susanBaseballBat: 'susan/susan-baseball-bat.png',
+  susanViolin: 'susan/susan-violin.png',
+  susanKatana: 'susan/susan-katana.png',
+  susanPaddle: 'susan/susan-paddle.png',
+  susanOrigami: 'susan/susan-origami.png',
+  eliPillar: 'eli/eli-poteau-ancrage.png',
+  claireTornado: 'claire/claire-tornado.png',
+  aliceSpear: 'alice/alice-spear.png',
+  aliceWings: 'alice/alice-wings.png',
+  aliceEnergyBolt: 'alice/alice-energy-bolt.png',
+  medhiAmbulance: 'medhi/medhi-ambulance.png',
+  medhiAmbulanceWreck: 'medhi/medhi-ambulance-wreck.png',
+  trumpEagle: 'trump/trump-eagle.png',
+  trumpWallHorizontal: 'trump/trump-wall-segment-horizontal.png',
+  trumpWallPlus45: 'trump/trump-wall-segment-plus-45.png',
+  trumpWallMinus45: 'trump/trump-wall-segment-minus-45.png',
+  trumpWallVertical: 'trump/trump-wall-segment-vertical.png',
 };
 
 export const WEAPON_IMAGES = Object.fromEntries(
   Object.entries(weaponFiles).map(([weaponId, file]) => {
     const image = new Image();
-    image.src = new URL(`./props/${file}`, import.meta.url).href;
+    image.src = new URL(`./${file}`, import.meta.url).href;
     return [weaponId, image];
   }),
 );

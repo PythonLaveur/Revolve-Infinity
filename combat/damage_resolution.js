@@ -77,6 +77,7 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
           sourceUnit: source, sourceActionType: flags.sourceActionType || `${type}-burst`,
         });
       }
+      this.notifyHeroHooks('onPsychologicalDamageBurst', source, target, type, config);
     }
     return amount;
   }
@@ -299,10 +300,20 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
     }
   }
   applyDamage(target, amount, source = null, flags = {}) {
+    amount = Number(amount);
+    if (!Number.isFinite(amount)) {
+      console.error('Ignoring non-finite damage input', {
+        source: source?.stats?.id || source?.stats?.name || 'unknown',
+        target: target?.stats?.id || target?.stats?.name || 'unknown',
+        sourceActionType: flags.sourceActionType || null,
+      });
+      return 0;
+    }
+    amount = Math.max(0, amount);
     const ranged = !flags.ignoreRanged && Boolean(flags.ranged);
     const damageResult = this.modifyIncomingDamage(target, amount, source, { ranged, flags });
     target = damageResult.target;
-    amount = damageResult.amount;
+    amount = Number.isFinite(Number(damageResult.amount)) ? Math.max(0, Number(damageResult.amount)) : 0;
     const combatTurn = this.turns?.turnNumber;
     if (Number.isFinite(combatTurn)) {
       if (source && Number.isFinite(source.hp)) source.jungleLastCombatTurn = combatTurn;

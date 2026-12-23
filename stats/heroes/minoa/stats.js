@@ -18,7 +18,7 @@ export const HERO_STATS = {
   sight: 224,
   aggro: 1,
   mass: 0.75,
-  attackTypes: ['ground'],
+  attackTypes: ['ground', 'air'],
   attackStyle: 'ranged',
   attackCost: 10,
   initialAC: 8,

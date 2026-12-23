@@ -37,6 +37,11 @@ export const STANDARD_EFFECTS = Object.freeze({
   charm: { label: 'Charm', icon: '♥', iconKey: 'charm', iconUrl: EFFECT_ICON_URLS.charm, category: 'debuff' },
   'psychological-burst': { label: 'Passion burst', icon: '✦', category: 'debuff' },
   'psychological-damage-meter': { label: 'Psychological pressure', icon: '◉', category: 'debuff' },
+  'amelie-baffe': { label: 'Baffe', iconKey: 'amelieBaffe', iconUrl: EFFECT_ICON_URLS.amelieBaffe, category: 'debuff' },
+  'amelie-proof': { label: 'Preuve', iconKey: 'ameliePreuve', iconUrl: EFFECT_ICON_URLS.ameliePreuve, category: 'debuff' },
+  'amelie-impenetrable': { label: 'Impénétrable', iconKey: 'amelieImpenetrable', iconUrl: EFFECT_ICON_URLS.amelieImpenetrable, category: 'buff' },
+  'amelie-shared-regeneration': { label: 'Régénération partagée', iconKey: 'amelieImpenetrable', iconUrl: EFFECT_ICON_URLS.amelieImpenetrable, category: 'buff' },
+  'opprobre-humiliation': { label: 'Humiliation publique', iconKey: 'amelieHumiliation', iconUrl: EFFECT_ICON_URLS.amelieHumiliation, category: 'debuff' },
 });
 
 export const SEMI_STANDARD_EFFECTS = Object.freeze({

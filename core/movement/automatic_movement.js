@@ -53,6 +53,7 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
       const startFacing = unit.facing;
       const startDetonateOnArrival = unit.detonateOnArrival;
       let waypoints = [];
+      const automaticMovementDisabled = unit.effects.some((effect) => effect.automaticMovementDisabled);
       if (!this.isAirUnit(unit) && this.board.centralHazard.phase === 'warning' && this.isOnCentralPassage(unit.x, unit.y)) {
         if (!unit.stunned) {
           unit.isVortexEvacuating = true;
@@ -100,6 +101,9 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
       }
       if (customMovement?.handled) {
         waypoints = customMovement.waypoints || [];
+      } else if (automaticMovementDisabled) {
+        unit.focus = null;
+        waypoints = [];
       } else if (unit.charmed && unit.charmTarget?.hp > 0) {
         unit.focus = null;
         waypoints = this.moveAutomatically(unit, unit.charmTarget, false, this.targetsFor(unit), deadline, {
@@ -168,7 +172,7 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
         clearMovementBlockStatus(unit);
       unit.automaticMovement = null;
       unit.movementRemaining = startMovementRemaining;
-      unit.focus = acquiredInRangeFocus || startFocus;
+      unit.focus = automaticMovementDisabled ? null : acquiredInRangeFocus || startFocus;
       unit.facing = startFacing;
       unit.detonateOnArrival = startDetonateOnArrival;
     }

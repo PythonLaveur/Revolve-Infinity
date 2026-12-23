@@ -54,7 +54,7 @@ export class Renderer {
     this.arenaBackground.src = new URL('../../assets/arena/arena-background-no-bridges-expanded.png', import.meta.url).href;
     this.boundaryZoneImages = new Map();
     const boundaryImage = new Image();
-    boundaryImage.src = new URL('../../assets/heroes/effects/macron-republican-arena.png', import.meta.url).href;
+    boundaryImage.src = new URL('../../assets/heroes/macron/macron-republican-arena.png', import.meta.url).href;
     this.boundaryZoneImages.set('macron-republican-arena.png', boundaryImage);
     this.bridgeImages = new Map();
     for (const bridge of GAME_PARAMS.arena.bridges) {
@@ -819,6 +819,33 @@ export class Renderer {
     }
     for (const effect of t.effects) {
       const visual = effect.visual;
+      if (visual?.type === 'camera-sector') {
+        const angle = effect.cameraAngle ?? t.amelieCameraAngle ?? 0;
+        const halfArc = visual.arcAngle * Math.PI / 360;
+        const start = angle - halfArc;
+        const end = angle + halfArc;
+        c.save();
+        c.globalAlpha = 0.16;
+        c.fillStyle = visual.color || '#cf54e8';
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.arc(0, 0, visual.radius, start, end);
+        c.closePath();
+        c.fill();
+        c.globalAlpha = 0.72;
+        c.strokeStyle = visual.color || '#cf54e8';
+        c.lineWidth = 2 / t.size;
+        c.shadowColor = visual.color || '#cf54e8';
+        c.shadowBlur = 7 / t.size;
+        c.beginPath();
+        c.arc(0, 0, visual.radius, start, end);
+        c.moveTo(0, 0);
+        c.lineTo(Math.cos(start) * visual.radius, Math.sin(start) * visual.radius);
+        c.moveTo(0, 0);
+        c.lineTo(Math.cos(end) * visual.radius, Math.sin(end) * visual.radius);
+        c.stroke();
+        c.restore();
+      }
       if (visual?.type !== 'insect-swarm') continue;
       const time = performance.now() / 1000;
       const radius = (visual.radius || RADIUS_PER_SIZE * 1.25) / t.size;
@@ -1471,16 +1498,38 @@ export class Renderer {
       const progress = Math.max(0, Math.min(1, (animation.elapsed - (animation.delaySeconds || 0)) / animation.duration));
       const attacker = animation.attacker;
       const target = animation.target;
+      if (animation.kind === 'impact-sprite') {
+        const sprite = EFFECT_SPRITE_IMAGES[animation.spriteKey];
+        if (sprite?.complete && sprite.naturalWidth > 0) {
+          const scale = 0.7 + progress * 0.3;
+          const size = animation.size * scale;
+          c.save();
+          c.globalAlpha = 1 - progress;
+          c.drawImage(sprite, animation.x - size / 2, animation.y - size / 2, size, size);
+          c.restore();
+        }
+        continue;
+      }
       if (animation.kind === 'sprite-sequence') {
         const frames = EFFECT_SPRITE_FRAMES[animation.framesKey] || [];
-        const frame = frames[Math.min(frames.length - 1, Math.floor(progress * frames.length))];
+        const desiredIndex = Math.min(frames.length - 1, Math.floor(progress * frames.length));
+        const desiredFrame = frames[desiredIndex];
+        if (desiredFrame?.complete && desiredFrame.naturalWidth > 0)
+          animation.lastDrawableFrameIndex = desiredIndex;
+        else if (animation.lastDrawableFrameIndex === undefined) {
+          const previousReady = frames.findLastIndex((frame, index) => index <= desiredIndex && frame?.complete && frame.naturalWidth > 0);
+          animation.lastDrawableFrameIndex = previousReady >= 0
+            ? previousReady
+            : frames.findIndex((frame) => frame?.complete && frame.naturalWidth > 0);
+        }
+        const frame = frames[animation.lastDrawableFrameIndex ?? desiredIndex];
         if (frame?.complete && frame.naturalWidth > 0) {
-          const scale = 0.55 + progress * 0.45;
-          const width = animation.width * scale;
-          const height = animation.height * scale;
+          const width = animation.width;
+          const height = animation.height;
+          const y = animation.y - (animation.fallHeight || 0) * (1 - progress);
           c.save();
           c.globalAlpha = 0.9 * (1 - progress * 0.25);
-          c.drawImage(frame, animation.x - width / 2, animation.y - height / 2, width, height);
+          c.drawImage(frame, animation.x - width / 2, y - height / 2, width, height);
           c.restore();
         }
         continue;

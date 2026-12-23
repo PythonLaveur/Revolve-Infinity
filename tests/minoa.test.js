@@ -47,27 +47,36 @@ test('Minoa has a lazy hero module with individually registered ability handlers
   ]);
 });
 
-test('Coeur volage resets Minoa focus on her turn and selects the farthest visible enemy', async () => {
+test('Coeur volage resets Minoa focus at her actual team turn start and can select air or ground', async () => {
   const game = new Game();
   game.phase = 'battle';
   game.heroBehaviors.set('minoa', await loadHeroBehavior('minoa'));
   const minoa = new Troop(game.stats.minoa, 0, 500, 300);
   const near = new Troop({ ...TROOPS.find((unit) => unit.id === 'rookie'), hp: 100 }, 1, 600, 300);
-  const far = new Troop({ ...TROOPS.find((unit) => unit.id === 'rookie'), hp: 100 }, 1, 680, 300);
+  const far = new Troop({ ...TROOPS.find((unit) => unit.id === 'rookie'), movementType: 'air', hp: 100 }, 1, 680, 300);
   game.board.addTroop(minoa);
   game.board.addTroop(near);
   game.board.addTroop(far);
+  game.players[0].units.push(minoa);
+  game.players[1].units.push(near, far);
   minoa.focus = near;
-  game.applyHeroHook(minoa, 'onTurnStart');
+
+  game.turns.currentTeam = 1;
+  game.endTurnResolution = { ending: game.players[1], autoAttacks: [], iterations: 0 };
+  game.finishEndTurn(game.players[1]);
+
   assert.equal(minoa.focus, far);
+  assert.equal(minoa.canTarget(far), true);
+  assert.deepEqual(minoa.stats.attackTypes, ['ground', 'air']);
+  assert.equal(minoa.stats.preferredTargetTag, 'any');
   minoa.stunned = false;
   minoa.ac = minoa.stats.attackCost;
-  game.players[0].units.push(minoa);
   game.autoAttack(game.players[0]);
   assert.ok(game.board.attackAnimations.some((animation) => animation.attacker === minoa && animation.target === far));
+
   game.turns.currentTeam = 1;
   minoa.focus = near;
-  game.applyHeroHook(minoa, 'onTurnStart');
+  game.applyHeroHook(minoa, 'onTeamTurnStart');
   assert.equal(minoa.focus, near);
 });
 
@@ -82,7 +91,7 @@ test('Minoa keeps her farthest visible focus while approaching it and does not a
   game.board.addTroop(near);
   game.board.addTroop(far);
   minoa.focus = near;
-  game.applyHeroHook(minoa, 'onTurnStart');
+  game.applyHeroHook(minoa, 'onTeamTurnStart');
   assert.equal(minoa.focus, far);
 
   minoa.stunned = false;
@@ -130,7 +139,7 @@ test('direct magic damage applies Minoa psychological pressure after health dama
   assert.equal(target.psychologicalMeters.passion.amount, 10);
 });
 
-test('Minoa delayed strike plays the split animation and damages grouped enemies through the shared resolver', async () => {
+test('Minoa delayed strike falls from above and applies damage only when its slower animation lands', async () => {
   const game = new Game();
   game.phase = 'battle';
   game.heroBehaviors.set('minoa', await loadHeroBehavior('minoa'));
@@ -147,8 +156,13 @@ test('Minoa delayed strike plays the split animation and damages grouped enemies
   assert.equal(game.cast(card, minoa, target.x, target.y), true);
   game.board.strikes[0].remainingTurns = 1;
   game.tickStrikes();
+  const animation = game.board.attackAnimations.find((entry) => entry.kind === 'sprite-sequence');
+  assert.ok(animation);
+  assert.equal(animation.duration, 3);
+  assert.equal(animation.fallHeight, 112);
+  assert.equal(target.hp, 1000);
+  game.update(3.01);
   assert.ok(target.hp < 1000);
-  assert.ok(game.board.attackAnimations.some((animation) => animation.kind === 'sprite-sequence' && animation.duration === 1.5));
 });
 
 test('Minoa Passion rebelle accepts self-targeting and applies a type-limited shield', async () => {

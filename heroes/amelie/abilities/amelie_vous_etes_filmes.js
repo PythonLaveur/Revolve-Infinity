@@ -98,4 +98,13 @@ export function onTurnEnd(game, amelie) {
   }
 }
 
-export default { abilityId, castAbility, onTurnEnd };
+export function onEffectExpired(game, amelie, _target, effect) {
+  if (effect.type !== 'amelie-camera' || effect.sourceUnit !== amelie) return;
+  for (const target of game.board.troops)
+    target.effects = target.effects.filter((active) =>
+      active.type !== 'amelie-proof' || active.sourceUnit !== amelie,
+    );
+  amelie.amelieCameraAngle = null;
+}
+
+export default { abilityId, castAbility, onTurnEnd, onEffectExpired };

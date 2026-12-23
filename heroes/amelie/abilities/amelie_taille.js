@@ -42,9 +42,7 @@ export function castAbility(game, amelie, ability, context) {
   };
   const path = game.findPath(amelie, context.target);
   if (path.length <= 1) {
-    amelie.waypoints = [];
-    amelie.dashingTo = context.target;
-    amelie.amelieChargePendingImpact = true;
+    onDashComplete(game, amelie);
     return { handled: true };
   }
   amelie.waypoints = path.slice(1);

@@ -35,7 +35,7 @@ The local project agent inspects the contents of `art-drop/`, matches files to t
 - Moves files into the established `assets/` structure and updates the relevant asset registry or UI.
 - Removes staged copies from `art-drop/` only after confirming the integrated assets are referenced.
 
-Inspect the runtime before choosing destinations. `assets/heroes/icons.js` currently maps hero/unit icons; do not assume there is already a runtime path for splash art or ability icons. Add support through a shared, data-driven registry or rendering component where needed, instead of adding hero-specific checks to `main.js`.
+Keep every hero's artwork together in `assets/heroes/<hero_id>/`. Use descriptive filenames for splash art, unit icons, ability/effect icons, props, summon portraits, and visual effects; avoid per-type subfolders because each hero has a small asset set. Put an image in `assets/heroes/shared/` only when multiple heroes use the same artwork. Update the shared registries (`icons.js`, `ability_icons.js`, `effect_icons.js`, `effect_sprites.js`, or `weapons.js`) to point to the owning hero folder; gameplay modules should consume those registries rather than hardcoding file paths. Keep the registry modules at the `assets/heroes/` root because they are shared code, not artwork.
 
 ## 5. Implement hero behavior
 

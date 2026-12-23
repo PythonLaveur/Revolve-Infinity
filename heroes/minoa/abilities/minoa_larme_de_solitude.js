@@ -8,7 +8,7 @@ function targetsForStrike(game, strike) {
     Math.hypot(target.x - strike.x, target.y - strike.y) <= radius + target.collisionRadius);
 }
 
-export function resolveDelayedStrike(game, minoa, strike) {
+export function resolveStrikeImpact(game, minoa, strike) {
   if (strike.abilityId !== abilityId) return false;
   const victims = targetsForStrike(game, strike);
   const linkedGroups = new Map();
@@ -19,12 +19,6 @@ export function resolveDelayedStrike(game, minoa, strike) {
     linkedGroups.get(key).push(victim);
   }
   const groupCount = linkedGroups.size;
-  game.board.attackAnimations.push({
-    kind: 'sprite-sequence', framesKey: data.strikeAnimationFramesKey,
-    x: strike.x, y: strike.y, width: data.strikeAnimationWidth, height: data.strikeAnimationHeight,
-    elapsed: 0, duration: data.strikeAnimationDurationSeconds,
-    onProjectileImpact: null,
-  });
   game.showDamageArea({ x: strike.x, y: strike.y, radius: strike.radius ?? data.radius, team: strike.team });
   if (groupCount > 0) {
     const perTargetRatio = data.totalDamageRatio / (groupCount * groupCount);
@@ -34,4 +28,16 @@ export function resolveDelayedStrike(game, minoa, strike) {
   return true;
 }
 
-export default { abilityId, resolveDelayedStrike };
+export function resolveDelayedStrike(game, minoa, strike) {
+  if (strike.abilityId !== abilityId) return false;
+  game.board.attackAnimations.push({
+    kind: 'sprite-sequence', framesKey: data.strikeAnimationFramesKey,
+    x: strike.x, y: strike.y, width: data.strikeAnimationWidth, height: data.strikeAnimationHeight,
+    elapsed: 0, duration: data.strikeAnimationDurationSeconds,
+    fallHeight: data.strikeAnimationFallHeightUnits,
+    onProjectileImpact: () => resolveStrikeImpact(game, minoa, strike),
+  });
+  return true;
+}
+
+export default { abilityId, resolveDelayedStrike, resolveStrikeImpact };

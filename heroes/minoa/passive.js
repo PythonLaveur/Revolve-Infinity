@@ -3,7 +3,7 @@ import { HERO_STATS } from '../../stats/heroes/minoa/index.js';
 export { HERO_STATS };
 export const heroId = 'minoa';
 
-export function onTurnStart(game, minoa) {
+export function onTeamTurnStart(game, minoa) {
   if (minoa.hp <= 0 || game.turns.currentTeam !== minoa.team) return;
   const enemies = game.targetsFor(minoa);
   minoa.focus = null;
@@ -11,5 +11,5 @@ export function onTurnStart(game, minoa) {
 }
 
 export default function createPassiveBehavior() {
-  return { onTurnStart };
+  return { onTeamTurnStart };
 }

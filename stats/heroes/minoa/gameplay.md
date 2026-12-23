@@ -37,11 +37,11 @@ Les dégâts magiques directs de Minöa alimentent aussi la jauge générique de
 
 ## Passif — Cœur volage
 
-Au début de chacun de ses tours, Minöa abandonne son focus actuel et choisit l’ennemi visible le plus éloigné. Elle garde ce focus pendant qu’elle s’en approche, même si une autre cible est déjà à portée, puis l’attaque automatiquement dès qu’elle peut l’atteindre. Elle recommence ce choix à chaque tour, même si sa cible actuelle reste valide.
+Au début de chacun de ses tours, avant son déplacement automatique, Minöa abandonne son focus actuel et choisit l’ennemi visible le plus éloigné qu’elle peut cibler. Elle peut cibler les unités terrestres et aériennes et ne privilégie aucun type d’ennemi. Elle garde ce focus pendant qu’elle s’en approche, même si une autre cible est déjà à portée, puis l’attaque automatiquement dès qu’elle peut l’atteindre. Elle recommence ce choix à chaque tour, même si sa cible actuelle reste valide.
 
 ## Compétence 1 — Larme de solitude
 
-Minöa vise une zone. Une larme tombe après un délai et partage ses dégâts entre les groupes ennemis touchés. Les héros liés par Attraction toxique comptent comme un seul groupe. La fiche de compétence définit les valeurs exactes.
+Minöa vise une zone. Après le délai, une larme tombe depuis le haut et éclate au sol; les dégâts sont appliqués à l’impact visuel. Ils sont partagés entre les groupes ennemis touchés. Les héros liés par Attraction toxique comptent comme un seul groupe. La fiche de compétence définit les valeurs exactes.
 
 ## Compétence 2 — Passion rebelle
 

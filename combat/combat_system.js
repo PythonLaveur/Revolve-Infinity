@@ -4,6 +4,8 @@ import { GAME_PARAMS } from '../stats/constants/index.js';
 import { movementTypeOf } from './units/movement_mode.js';
 import { isDestructibleObstacle } from './units/obstacle_rules.js';
 
+const finiteStat = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+
 export const CombatSystem = (Base) => class CombatSystem extends Base {
   applyAerialMeleeHover(attacker, target, attackStyle = attacker?.stats?.attackStyle) {
     if (!target || attackStyle !== 'melee' ||
@@ -101,8 +103,10 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       ? (150 + (effective.criticalDamage || 0)) / 100
       : 1;
     const basicAttackMultiplier = troop.skillStatMultiplier?.('basicAttackDamage') || 1;
-    const raw = (scaleDamage(troop.effectiveScalingStats, profile.scaling) + targetHpBonus) *
-      basicAttackMultiplier * (profile.damageMultiplier || 1) * criticalMultiplier;
+    const raw = finiteStat(
+      (scaleDamage(troop.effectiveScalingStats, profile.scaling) + targetHpBonus) *
+        basicAttackMultiplier * (profile.damageMultiplier || 1) * criticalMultiplier,
+    );
     const calculateDamage = (victim) => {
       const preMitigationRaw = this.modifyPreMitigationDamage(victim, raw, troop, {
         damageType: attackDamageType,
@@ -115,18 +119,18 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
           applyResistance(preMitigationRaw / 2, victim.magicResist ?? victim.stats?.magicResist ?? 0, 'magic', troop.flatMagicPen, troop.magicPenPercent),
         );
       }
-      const resistance = attackDamageType === 'magic'
-        ? victim.magicResist ?? victim.stats?.magicResist ?? 0
-        : victim.armor ?? victim.stats?.armor ?? 0;
-      const targetFlatPenetration = attackDamageType === 'physical'
-        ? (victim.flatArmorPen ?? victim.stats?.flatArmorPen ?? 0)
-        : (victim.flatMagicPen ?? victim.stats?.flatMagicPen ?? 0);
+      const resistance = finiteStat(attackDamageType === 'magic'
+        ? victim.magicResist ?? victim.stats?.magicResist
+        : victim.armor ?? victim.stats?.armor);
+      const targetFlatPenetration = finiteStat(attackDamageType === 'physical'
+        ? victim.flatArmorPen ?? victim.stats?.flatArmorPen
+        : victim.flatMagicPen ?? victim.stats?.flatMagicPen);
       const targetPenetrationFraction = attackDamageType === 'physical'
         ? Number(profile.flatArmorPenetrationFromTargetFraction) || 0
         : 0;
-      const flatPen = (attackDamageType === 'physical' ? troop.flatArmorPen : troop.flatMagicPen) +
+      const flatPen = finiteStat(attackDamageType === 'physical' ? troop.flatArmorPen : troop.flatMagicPen) +
         targetFlatPenetration * targetPenetrationFraction;
-      const percentPen = attackDamageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent;
+      const percentPen = finiteStat(attackDamageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent);
       return Math.round(applyResistance(preMitigationRaw, resistance, attackDamageType, flatPen, percentPen));
     };
     const damageMultiplier = !resolvedTarget.stats || resolvedTarget.isArenaStructure
@@ -151,7 +155,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
         criticalMultiplier,
         actionId: troop.currentCombatActionId,
         armorPenetration: troop.flatArmorPen +
-          (resolvedTarget.flatArmorPen ?? resolvedTarget.stats?.flatArmorPen ?? 0) * (Number(profile.flatArmorPenetrationFromTargetFraction) || 0),
+          finiteStat(resolvedTarget.flatArmorPen ?? resolvedTarget.stats?.flatArmorPen) * (Number(profile.flatArmorPenetrationFromTargetFraction) || 0),
         magicPenetration: troop.flatMagicPen,
         armorPenPercent: troop.armorPenPercent,
         magicPenPercent: troop.magicPenPercent,
