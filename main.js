@@ -167,10 +167,16 @@ function effectDetailLines(effect) {
   if (effect.type === 'stat-steal') {
     for (const [attribute, amount] of Object.entries(effect.flatStatModifiers || {})) {
       if (!Number.isFinite(amount) || amount === 0) continue;
-      const direction = amount > 0 ? '+' : '−';
-      details.push(`${attribute.toUpperCase()} ${direction}${Math.abs(amount).toFixed(2)} (${amount > 0 ? 'gained' : 'lost'}).`);
+      const statName = attribute === 'atk' ? 'ATT' : attribute.toUpperCase();
+      const magnitude = Math.abs(amount).toFixed(2);
+      const attackerName = effect.sourceUnit?.stats?.name || 'the attacker';
+      details.push(amount > 0
+        ? `Stole ${magnitude} ${statName} from the affected target.`
+        : `Lost ${magnitude} ${statName} to ${attackerName}.`);
     }
   }
+  if (effect.type === 'medhi-transfusion-self' && Number.isFinite(effect.damageTakenMultiplier))
+    details.push(`Damage taken reduced by ${Math.round((1 - effect.damageTakenMultiplier) * 100)}%.`);
   if (effect.type === 'jungle-buff' && effect.displayLabel) details.push(effect.displayLabel);
   if (!details.length) {
     const hiddenFields = new Set([
@@ -317,7 +323,8 @@ function updateTargetingPreview(now = performance.now()) {
   }
   if (selectedMode === 'ability' && selectedCard && activeTroop) {
     const ability = game.abilities[selectedCard.abilityId];
-    if (ability && ['area', 'direction'].includes(ability.targeting)) {
+    const targeting = selectedCard.targetingOverride || ability?.targeting;
+    if (ability && ['area', 'direction'].includes(targeting)) {
       aimPoint = aimNoise.sample(hover, activeTroop, ability.precision ?? 1, null, now);
       deploymentPreview = null;
       return;
@@ -515,11 +522,12 @@ function showTroopInspector() {
     ? `<span>ARMOR PEN <b>${activeTroop.flatArmorPen.toFixed(1)}</b></span><span>MAGIC PEN <b>${activeTroop.flatMagicPen.toFixed(1)}</b></span>`
     : '';
   const isOwner = activeTroop.team === game.turns.currentTeam;
-  const controllable = isOwner && !activeTroop.isMinion && !activeTroop.isDrone && !activeTroop.isClone && !activeTroop.isSummon && !s.isMinion && !s.isSummon;
+  const controllable = isOwner && (activeTroop.isControllableMinion ||
+    (!activeTroop.isMinion && !activeTroop.isDrone && !activeTroop.isClone && !activeTroop.isSummon && !s.isMinion && !s.isSummon));
   const canMove = controllable && !s.isBuilding && activeTroop.availableMovement > 0.01 && !activeTroop.stunned && !activeTroop.burrowed;
   const eligibleTargets = activeTroop.eligibleTargets(game.targetsFor(activeTroop));
   const hasTargetInRange = eligibleTargets.some((target) =>
-    target.hp > 0 && activeTroop.attackDistanceTo(target) <= activeTroop.attackRange,
+    target.hp > 0 && activeTroop.attackDistanceTo(target) <= activeTroop.attackRangeAgainst(target),
   );
   const canAttack = controllable && !activeTroop.stunned && !activeTroop.burrowed &&
     activeTroop.ac >= s.attackCost && activeTroop.energy >= (s.basicAttack?.energyCost || 0) && hasTargetInRange;
@@ -592,7 +600,7 @@ function showTroopInspector() {
         activeTroop.validateFocus(enemies);
         const eligible = activeTroop.eligibleTargets(enemies);
         const currentFocusInRange = activeTroop.focus && eligible.includes(activeTroop.focus) &&
-          activeTroop.attackDistanceTo(activeTroop.focus) <= activeTroop.attackRange;
+          activeTroop.attackDistanceTo(activeTroop.focus) <= activeTroop.attackRangeAgainst(activeTroop.focus);
         const target = currentFocusInRange
           ? activeTroop.focus
           : activeTroop.selectTarget(enemies, { maxRange: activeTroop.attackRange });
@@ -647,7 +655,9 @@ function showCardInfo(card) {
   const formula = data.damageFraction
     ? 'Fraction of target maximum HP'
     : scaleText || (data.damage ? 'Flat damage' : 'No damage scaling');
-  const targeting = data.targeting || (data.heal ? 'self' : 'area');
+  const targeting = card.targetingOverride || data.targeting || (data.heal ? 'self' : 'area');
+  const apCost = card.targetingOverride ? 0 : (card.apCostOverride ?? card.apCost ?? data.apCost);
+  const acCost = card.targetingOverride ? 0 : data.acCost;
   const targetText = data.choiceOptions?.length
     ? 'Target: choose an option'
     : data.summonBuilding
@@ -666,7 +676,7 @@ function showCardInfo(card) {
   const duration = data.durationSeconds
     ? `Duration: ${data.durationSeconds} seconds`
     : data.duration ? `Duration: ${data.duration} turn ends` : '';
-  el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>ABILITY CARD</small><h3>${data.name}</h3><p>${description}</p><div><span>Owner: ${owner.name}</span><span>AP cost: ${data.apCost}</span><span>AC cost: ${data.acCost}</span><span>${targetText}</span>${['area', 'direction'].includes(targeting) ? `<span>Aim precision: ${data.precision ?? 1}</span>` : ''}<span>${damage}</span><span>${heal}</span><span>${duration}</span><span>Scaling: ${formula}</span></div>`;
+  el.innerHTML = `<button class="modal-close" id="closeAbilityModal">×</button><small>ABILITY CARD</small><h3>${card.name || data.name}</h3><p>${description}</p><div><span>Owner: ${owner.name}</span><span>AP cost: ${apCost}</span><span>AC cost: ${acCost}</span><span>${targetText}</span>${['area', 'direction'].includes(targeting) ? `<span>Aim precision: ${data.precision ?? 1}</span>` : ''}<span>${damage}</span><span>${heal}</span><span>${duration}</span><span>Scaling: ${formula}</span></div>`;
   el.classList.remove('hidden');
   $('closeAbilityModal').onclick = () => el.classList.add('hidden');
 }
@@ -701,7 +711,12 @@ function selectCard(card) {
   selectedMode = card.kind === 'troop' ? 'deploy' : 'ability';
   aimNoise.reset(performance.now());
   updateTargetingPreview();
-  if (card.kind === 'ability' && (!activeTroop || activeTroop.team !== game.turns.currentTeam || activeTroop.stats.id !== card.troopId)) {
+  const canUseAbilityCard = activeTroop && activeTroop.team === game.turns.currentTeam &&
+    (card.allowAnyAlliedCaster
+      ? card.ownerTeam === activeTroop.team
+      : activeTroop.stats.id === card.troopId ||
+        (activeTroop.isControllableMinion && activeTroop.borrowedAbilityIds?.includes(card.abilityId)));
+  if (card.kind === 'ability' && !canUseAbilityCard) {
     toast('Select your matching troop on the battlefield');
     selectedCard = null;
     selectedMode = 'select';
@@ -709,7 +724,7 @@ function selectCard(card) {
     return;
   }
   const ability = card.kind === 'ability' ? game.abilities[card.abilityId] : null;
-  if (ability?.choiceOptions?.length) {
+  if ((card.choiceOptions || ability?.choiceOptions)?.length) {
     openAbilityChoice(card, ability);
     return;
   }
@@ -719,25 +734,31 @@ function selectCard(card) {
 function openAbilityChoice(card, ability) {
   const el = $('abilityModal');
   el.classList.remove('hero-card-modal', 'academy-modal');
-  el.innerHTML = `<button class="modal-close" id="closeAbilityChoice">×</button><small>CHOOSE AN OPTION</small><h3>${ability.name}</h3><p>${ability.description || ''}</p><div class="ability-choice-list"></div>`;
+  el.innerHTML = `<button class="modal-close" id="closeAbilityChoice">×</button><small>${card.choicePrompt ? 'CHOOSE SKILLS' : 'CHOOSE AN OPTION'}</small><h3>${ability.name}</h3><p>${card.choicePrompt || ability.description || ''}</p><div class="ability-choice-list"></div>`;
   const choices = el.querySelector('.ability-choice-list');
-  for (const option of ability.choiceOptions) {
+  for (const option of (card.choiceOptions || ability.choiceOptions)) {
     const button = document.createElement('button');
     button.className = 'ability-choice-option';
-    const currentForm = activeTroop.susanForm || activeTroop.stats.startingForm;
-    if (option.value === currentForm) {
+    const currentForm = activeTroop?.susanForm || activeTroop?.stats.startingForm;
+    if (option.value && option.value === currentForm) {
       button.disabled = true;
       button.classList.add('current-choice');
     }
-    const image = WEAPON_IMAGES[option.imageKey];
+    const image = option.imageKey ? WEAPON_IMAGES[option.imageKey] : null;
     button.innerHTML = `${image?.src ? `<img src="${image.src}" alt="">` : ''}<span>${option.label}</span>`;
     button.addEventListener('click', () => {
       const choiceTarget = { abilityChoice: option.value };
       if (game.cast(card, activeTroop, activeTroop.x, activeTroop.y, choiceTarget)) {
-        el.classList.add('hidden');
-        selectedCard = null;
-        selectedMode = 'select';
-        renderUI();
+        if (card.choiceMenuAfterCast && card.choiceOptions?.length) {
+          selectedCard = card;
+          selectedMode = 'ability';
+          openAbilityChoice(card, ability);
+        } else {
+          el.classList.add('hidden');
+          selectedCard = null;
+          selectedMode = 'select';
+          renderUI();
+        }
       } else toast(game.message);
     });
     choices.appendChild(button);
@@ -773,7 +794,7 @@ function basicAttack(target = null) {
   if (!activeTroop.focus) activeTroop.updateFocus(eligible);
   const resolvedTarget = target?.team !== undefined ? target : activeTroop.focus;
   const supportAttack = activeTroop.stats.targetPreference === 'allies';
-  if (!resolvedTarget || (resolvedTarget.team === activeTroop.team && !supportAttack) || resolvedTarget.hp <= 0 || activeTroop.attackDistanceTo(resolvedTarget) > activeTroop.attackRange) {
+  if (!resolvedTarget || (resolvedTarget.team === activeTroop.team && !supportAttack) || resolvedTarget.hp <= 0 || activeTroop.attackDistanceTo(resolvedTarget) > activeTroop.attackRangeAgainst(resolvedTarget)) {
     toast(supportAttack ? 'No ally in attack range' : 'No enemy in attack range');
     return;
   }
@@ -881,16 +902,24 @@ canvas.onclick = (e) => {
       updateTargetingPreview();
     }
   } else if (selectedMode === 'ability' && selectedCard && activeTroop) {
-    const ability = game.abilities[selectedCard.abilityId];
+    const castCard = selectedCard;
+    const ability = game.abilities[castCard.abilityId];
     const target = ability.targeting === 'unit' ? abilityTargetAt(p, ability, activeTroop) : null;
-    const targetPoint = ['area', 'direction'].includes(ability.targeting) ? aimPoint : p;
-    if (game.cast(selectedCard, activeTroop, targetPoint.x, targetPoint.y, target)) {
-      if (game.targetingContinuation?.card === selectedCard) {
+    const targeting = castCard.targetingOverride || ability.targeting;
+    const targetPoint = ['area', 'direction'].includes(targeting) ? aimPoint : p;
+    if (game.cast(castCard, activeTroop, targetPoint.x, targetPoint.y, target)) {
+      if (game.targetingContinuation?.card === castCard) {
         toast(game.message);
       } else {
-        toast(`${selectedCard.name} cast`);
-        selectedCard = null;
-        selectedMode = 'select';
+        toast(`${castCard.name} cast`);
+        if (castCard.choiceMenuAfterCast && castCard.choiceOptions?.length) {
+          selectedCard = castCard;
+          selectedMode = 'ability';
+          openAbilityChoice(castCard, ability);
+        } else {
+          selectedCard = null;
+          selectedMode = 'select';
+        }
       }
     } else {
       toast(game.message);
@@ -958,7 +987,7 @@ canvas.onclick = (e) => {
         const structure = structureAt(p);
         if (structure) {
           if (activeTroop && activeTroop.team === game.turns.currentTeam && structure.team !== activeTroop.team) {
-            if (activeTroop.attackDistanceTo(structure) <= activeTroop.attackRange) activeTroop.focus = structure;
+            if (activeTroop.attackDistanceTo(structure) <= activeTroop.attackRangeAgainst(structure)) activeTroop.focus = structure;
             else toast('Structure is outside attack range');
           }
           activeStructure = structure;
@@ -1008,13 +1037,18 @@ function drawExtras() {
   if (deploymentPreview && selectedCard) {
     const stats = game.stats[selectedCard.troopId];
     const color = deploymentPreview.valid ? '#55aaff' : '#ff4d64';
-    const size = stats?.size ?? 1;
     const positions = deploymentPreview.positions.length
       ? deploymentPreview.positions
       : [{ x: aimPoint.x, y: aimPoint.y }];
-    const icon = UNIT_ICON_IMAGES[selectedCard.troopId];
+    const previewPositions = deploymentPreview.previewPositions || positions.map((position) => ({
+      ...position,
+      troopId: selectedCard.troopId,
+    }));
     const arenaScale = arenaTransformScale(canvas.width, canvas.height);
-    for (const position of positions) {
+    for (const position of previewPositions) {
+      const previewStats = game.stats[position.troopId] || stats;
+      const size = previewStats?.size ?? 1;
+      const icon = UNIT_ICON_IMAGES[position.troopId] || UNIT_ICON_IMAGES[selectedCard.troopId];
       const unitRadius = RADIUS_PER_SIZE;
       c.save();
       c.translate(position.x, position.y);
@@ -1028,14 +1062,14 @@ function drawExtras() {
       c.lineWidth = 2.5 / size;
       c.setLineDash(deploymentPreview.valid ? [] : [5 / size, 3 / size]);
       c.beginPath();
-      if (stats?.isBuilding) c.rect(-unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
+      if (previewStats?.isBuilding) c.rect(-unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
       else c.arc(0, 0, unitRadius, 0, Math.PI * 2);
       c.fill();
       c.shadowBlur = 0;
       if (icon?.complete && icon.naturalWidth > 0) {
         c.save();
         c.beginPath();
-        if (stats?.isBuilding) c.rect(-unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
+        if (previewStats?.isBuilding) c.rect(-unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
         else c.arc(0, 0, unitRadius, 0, Math.PI * 2);
         c.clip();
         c.drawImage(icon, -unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
@@ -1265,6 +1299,7 @@ function drawExtras() {
     renderer.drawTroop(troop);
   }
   renderer.drawWandererCreatures(c, game);
+  renderer.drawEffectTethers(c, game);
   for (const troop of game.board.troops) {
     const barrier = troop.effects.find((effect) => effect.type === 'line-barrier' && effect.remainingTurns > 0);
     if (!barrier || troop.hp <= 0) continue;
@@ -1510,6 +1545,27 @@ function drawExtras() {
       c.restore();
       continue;
     }
+    if (impact.kind === 'medhi-ambulance-explosion') {
+      const alpha = Math.max(0, 1 - progress);
+      const explosion = EFFECT_SPRITE_IMAGES.medhiAmbulanceExplosion;
+      if (explosion?.complete && explosion.naturalWidth > 0) {
+        const height = impact.radius * 2.6 * (0.55 + progress * 0.45);
+        const width = height * explosion.naturalWidth / explosion.naturalHeight;
+        c.globalAlpha = alpha;
+        c.drawImage(explosion, impact.x - width / 2, impact.y - height / 2, width, height);
+      } else {
+        c.globalAlpha = alpha;
+        c.fillStyle = '#ffb44455';
+        c.strokeStyle = '#fff0bd';
+        c.lineWidth = 5 * alpha;
+        c.beginPath();
+        c.arc(impact.x, impact.y, impact.radius * progress, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+      c.restore();
+      continue;
+    }
     c.fillStyle = `rgba(243, 223, 255, ${0.25 * (1 - progress)})`;
     c.strokeStyle = `rgba(226, 189, 255, ${1 - progress})`;
     c.lineWidth = 5;
@@ -1558,9 +1614,10 @@ function drawExtras() {
       c.fillStyle = '#eef2f7';
       c.fillRect(-18 * sizeScale, -4.5 * sizeScale, 36 * sizeScale, 9 * sizeScale);
     }
-    const gap = 4 * Math.sqrt(turret.size);
-    const barHeight = 5 * Math.sqrt(turret.size);
-    const barWidth = radius * 1.7;
+    const limits = GAME_PARAMS.presentation.healthBars;
+    const gap = Math.min(limits.maximumGap, 4 * Math.sqrt(turret.size));
+    const barHeight = Math.min(limits.maximumThickness, 5 * Math.sqrt(turret.size));
+    const barWidth = Math.min(limits.maximumLength, radius * 1.7);
     const barY = -radius - gap - barHeight;
     renderer.drawHealthBar(turret, -barWidth / 2, barY, barWidth, barHeight, color);
     c.fillStyle = '#eef3f7';
@@ -1594,9 +1651,10 @@ function drawExtras() {
       c.fill();
       c.shadowBlur = 0;
     }
-    const gap = 4 * Math.sqrt(tower.size);
-    const barHeight = 5 * Math.sqrt(tower.size);
-    const barWidth = radius * 1.7;
+    const limits = GAME_PARAMS.presentation.healthBars;
+    const gap = Math.min(limits.maximumGap, 4 * Math.sqrt(tower.size));
+    const barHeight = Math.min(limits.maximumThickness, 5 * Math.sqrt(tower.size));
+    const barWidth = Math.min(limits.maximumLength, radius * 1.7);
     const barY = -radius - gap - barHeight;
     renderer.drawHealthBar(tower, -barWidth / 2, barY, barWidth, barHeight, color);
     c.fillStyle = '#eef3f7';
@@ -1696,6 +1754,64 @@ function drawExtras() {
     c.save();
     const visual = projectile.visual || {};
     const projectileSprite = visual.spriteKey ? WEAPON_IMAGES[visual.spriteKey] : null;
+    if (visual.kind === 'directional-energy-wave' && target) {
+      const directionX = dx / distance;
+      const directionY = dy / distance;
+      const elapsed = projectile.elapsedSeconds || 0;
+      const chargeDuration = game.abilities[projectile.abilityId]?.chargeDurationSeconds || 0.45;
+      const focusDistance = Math.min(distance, 34);
+      const focusX = projectile.from.x + directionX * focusDistance;
+      const focusY = projectile.from.y + directionY * focusDistance;
+      c.save();
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      c.shadowColor = visual.color || '#ce75ff';
+      c.shadowBlur = 12;
+      if (elapsed < chargeDuration) {
+        const flicker = 0.7 + (Math.sin(performance.now() / 31) + 1) * 0.15;
+        c.globalAlpha = flicker;
+        c.fillStyle = '#d79aff';
+        c.beginPath();
+        c.arc(focusX, focusY, 5 + flicker * 3, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = '#f2ceff';
+        c.lineWidth = 2;
+        for (let bolt = 0; bolt < 5; bolt++) {
+          const angle = performance.now() / 130 + bolt * Math.PI * 2 / 5;
+          const outerX = focusX + Math.cos(angle) * (16 + 4 * Math.sin(elapsed * 19 + bolt));
+          const outerY = focusY + Math.sin(angle) * (16 + 4 * Math.cos(elapsed * 15 + bolt));
+          c.beginPath();
+          c.moveTo(outerX, outerY);
+          c.lineTo(focusX + Math.cos(angle + 0.28) * 8, focusY + Math.sin(angle + 0.28) * 8);
+          c.lineTo(focusX, focusY);
+          c.stroke();
+        }
+        c.strokeStyle = '#c76aff';
+        c.globalAlpha = flicker * 0.7;
+        c.lineWidth = 1.5;
+        for (let strand = 0; strand < 3; strand++) {
+          c.beginPath();
+          c.moveTo(projectile.from.x, projectile.from.y);
+          const bend = Math.sin(elapsed * 25 + strand * 2.2) * 9;
+          c.lineTo(projectile.from.x + directionX * focusDistance * 0.45 - directionY * bend,
+            projectile.from.y + directionY * focusDistance * 0.45 + directionX * bend);
+          c.lineTo(focusX, focusY);
+          c.stroke();
+        }
+      } else if (projectileSprite?.complete && projectileSprite.naturalWidth > 0) {
+        const beamLength = Math.max(2, (distance - focusDistance) * projectile.progress);
+        const centerX = focusX + directionX * beamLength / 2;
+        const centerY = focusY + directionY * beamLength / 2;
+        c.globalAlpha = Math.min(1, (elapsed - chargeDuration) / 0.12 + 0.35);
+        c.translate(centerX, centerY);
+        c.rotate(Math.atan2(directionY, directionX) + Math.PI);
+        c.drawImage(projectileSprite, -beamLength / 2, -(visual.beamWidth || 48) / 2,
+          beamLength, visual.beamWidth || 48);
+      }
+      c.restore();
+      c.restore();
+      continue;
+    }
     if (projectileSprite?.complete && projectileSprite.naturalWidth > 0) {
       const size = visual.size || 30;
       c.globalAlpha = 0.96;
@@ -1743,7 +1859,52 @@ function drawExtras() {
   }
   if (selectedMode === 'ability' && selectedCard && activeTroop) {
     const ability = game.abilities[selectedCard.abilityId];
-    if (ability.preview?.kind === 'orbit-radius' && activeTroop.orbitingField) {
+    const targeting = selectedCard.targetingOverride || ability.targeting;
+    if (['two-point-segment', 'two-point-line'].includes(ability.preview?.kind)) {
+      const start = game.targetingContinuation?.previewData?.start;
+      c.save();
+      c.strokeStyle = '#8be9ff99';
+      c.setLineDash([6, 6]);
+      c.beginPath();
+      c.arc(activeTroop.x, activeTroop.y, ability.castRange, 0, Math.PI * 2);
+      c.stroke();
+      c.setLineDash([]);
+      c.restore();
+      if (start) {
+        const dx = aimPoint.x - start.x, dy = aimPoint.y - start.y;
+        const length = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
+        const valid = Math.hypot(start.x - activeTroop.x, start.y - activeTroop.y) <= ability.castRange &&
+          Math.hypot(aimPoint.x - activeTroop.x, aimPoint.y - activeTroop.y) <= ability.castRange;
+        c.save();
+        c.strokeStyle = valid ? (ability.preview.stroke || '#e6c45fdd') : '#ff6477dd';
+        c.lineWidth = ability.preview.lineWidth || ability.segmentWidth || 14;
+        c.setLineDash(ability.preview.kind === 'two-point-line' ? [] : [8, 5]);
+        c.beginPath();
+        if (ability.preview.kind === 'two-point-segment') {
+          const snapped = Math.max(ability.segmentLength, Math.min(ability.maxSegments * ability.segmentLength,
+            Math.round(length / ability.segmentLength) * ability.segmentLength));
+          const midX = (start.x + aimPoint.x) / 2, midY = (start.y + aimPoint.y) / 2;
+          const half = snapped / 2;
+          c.moveTo(midX - Math.cos(angle) * half, midY - Math.sin(angle) * half);
+          c.lineTo(midX + Math.cos(angle) * half, midY + Math.sin(angle) * half);
+          c.stroke(); c.setLineDash([]);
+          c.fillStyle = '#fff2bf'; c.font = 'bold 13px Segoe UI'; c.textAlign = 'center';
+          c.fillText(`${snapped} · ${Math.round(angle * 180 / Math.PI)}°`, (start.x + aimPoint.x) / 2, (start.y + aimPoint.y) / 2 - 12);
+        } else {
+          c.moveTo(start.x, start.y);
+          c.lineTo(aimPoint.x, aimPoint.y);
+          c.stroke();
+          c.setLineDash([]);
+          c.fillStyle = '#fff2bf'; c.font = 'bold 13px Segoe UI'; c.textAlign = 'center';
+          c.fillText(`${Math.round(length)} · ${Math.round(angle * 180 / Math.PI)}°`, (start.x + aimPoint.x) / 2, (start.y + aimPoint.y) / 2 - 12);
+        }
+        c.restore();
+      } else {
+        c.save(); c.strokeStyle = '#e6c45f99'; c.setLineDash([7, 5]); c.beginPath();
+        c.arc(activeTroop.x, activeTroop.y, ability.castRange, 0, Math.PI * 2); c.stroke(); c.setLineDash([]); c.restore();
+      }
+    } else if (ability.preview?.kind === 'orbit-radius' && activeTroop.orbitingField) {
       const field = activeTroop.orbitingField;
       const requestedRadius = Math.hypot(aimPoint.x - activeTroop.x, aimPoint.y - activeTroop.y);
       const minimumRadius = Math.max(0, field.radius - ability.maxRadiusChange);
@@ -1766,7 +1927,7 @@ function drawExtras() {
       c.textAlign = 'center';
       c.fillText(`${Math.round(previewRadius)}`, activeTroop.x, activeTroop.y - previewRadius - halfBand - 8);
       c.restore();
-    } else if (ability.targeting === 'area') {
+    } else if (targeting === 'area') {
       const bondValidation = ability.id === 'susan_bond'
         ? game.applyHeroHook(activeTroop, 'validateAbility', ability, null, selectedCard, aimPoint.x, aimPoint.y)
         : null;
@@ -1799,7 +1960,7 @@ function drawExtras() {
         c.stroke();
       }
       c.restore();
-    } else if (ability.targeting === 'unit') {
+    } else if (targeting === 'unit') {
       if (ability.targetRange) {
         c.save();
         c.strokeStyle = '#70f0a855';
@@ -1823,16 +1984,18 @@ function drawExtras() {
         c.stroke();
         c.restore();
       }
-    } else if (ability.targeting === 'direction') {
+    } else if (targeting === 'direction') {
       c.save();
       c.strokeStyle = '#c0afffbb';
       if (ability.arcAngle) {
         const center = Math.atan2(aimPoint.y - activeTroop.y, aimPoint.x - activeTroop.x);
         const halfArc = ability.arcAngle * Math.PI / 360;
+        const rangePadding = ability.preview?.rangeFromCenter ? 0 : activeTroop.collisionRadius;
+        const previewRange = Number.isFinite(ability.range) ? ability.range + rangePadding : 0;
         c.fillStyle = '#c0afff22';
         c.beginPath();
         c.moveTo(activeTroop.x, activeTroop.y);
-        c.arc(activeTroop.x, activeTroop.y, ability.range + activeTroop.collisionRadius, center - halfArc, center + halfArc);
+        c.arc(activeTroop.x, activeTroop.y, previewRange, center - halfArc, center + halfArc);
         c.closePath();
         c.fill();
         c.stroke();
@@ -1842,15 +2005,18 @@ function drawExtras() {
         const dx = aimPoint.x - activeTroop.x;
         const dy = aimPoint.y - activeTroop.y;
         const distance = Math.hypot(dx, dy);
-        const maxDistance = ability.range + activeTroop.collisionRadius;
-        const scale = ability.range && distance > maxDistance ? maxDistance / distance : 1;
+        const rangePadding = ability.preview?.rangeFromCenter ? 0 : activeTroop.collisionRadius;
+        const maxDistance = Number.isFinite(ability.range) ? ability.range + rangePadding : Infinity;
+        const scale = distance > maxDistance ? maxDistance / distance : 1;
         c.beginPath();
         c.moveTo(activeTroop.x, activeTroop.y);
         c.lineTo(activeTroop.x + dx * scale, activeTroop.y + dy * scale);
         c.stroke();
       }
       c.restore();
-      const targets = game.directionalAbilityTargets(ability, activeTroop, aimPoint.x, aimPoint.y);
+      const targets = ability.preview?.showTargets === false
+        ? []
+        : game.directionalAbilityTargets(ability, activeTroop, aimPoint.x, aimPoint.y);
       for (const target of targets) {
         c.save();
         c.strokeStyle = '#70f0a8';
@@ -1862,7 +2028,7 @@ function drawExtras() {
         c.stroke();
         c.restore();
       }
-    } else if (ability.targeting === 'self') {
+    } else if (targeting === 'self') {
       c.save();
       c.strokeStyle = '#70f0a8cc';
       c.lineWidth = 2;
@@ -1961,6 +2127,7 @@ function renderUI() {
   drawExtras();
   showTroopInspector();
 }
+
 
 $('endTurn').onclick = endTurn;
 $('academyButton').onclick = () => academyPanel.open(game);

@@ -11,11 +11,17 @@ export class CombatUnit {
   }
 
   get acGenerationMultiplier() {
+    const owner = this.stats?.acGenerationOwner ? this.summonedBy : this;
+    const resource = Math.max(0, Number(owner?.energy) || 0);
+    const bonus = Math.min(
+      Number(this.stats?.acGenerationBonusMaximum ?? Infinity),
+      resource * Number(this.stats?.acGenerationBonusPerEnergy ?? 0),
+    );
     return this.effects
       .filter((effect) => effect.type === 'ac-generation')
       .reduce((multiplier, effect) => multiplier * (
         Number.isFinite(Number(effect.multiplier)) ? Number(effect.multiplier) : 1
-      ), 1);
+      ), 1 + bonus);
   }
 
   addEffect(effect) {

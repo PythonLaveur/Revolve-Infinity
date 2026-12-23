@@ -37,6 +37,13 @@ export class NeutralDragon {
       aggro: this.game.players[attackingTeam].huntLevel,
       armor: this.armor,
       magicResist: this.magicResist,
+      atk: NEUTRAL_DRAGON_STATS.basicDamage * this.variant.damageMultiplier,
+      apt: 0,
+      force: 0,
+      movement: 0,
+      mass: NEUTRAL_DRAGON_STATS.mass,
+      acPerTurn: 0,
+      hp: NEUTRAL_DRAGON_STATS.hp,
       flatArmorPen: this.variant.flatArmorPen,
       flatMagicPen: this.variant.flatMagicPen,
       isNeutralMonster: true,
@@ -187,6 +194,7 @@ export class NeutralDragon {
     if (!this.alive) return false;
     this.alive = false;
     this.killerTeam = killerTeam;
+    this.onDefeated?.(this, killerTeam);
     const rewards = this.game.players[killerTeam].recordDragonKill(this.variant.id);
     this.game.players[killerTeam].awardHuntXp(NEUTRAL_DRAGON_STATS.teamXpPerKill);
     this.game.neutralDragonRespawnAt = this.game.turns.turnNumber + GAME_PARAMS.neutralDragon.respawnDelayTurns;

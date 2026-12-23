@@ -138,7 +138,8 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
             waypoints = waypoints.concat(this.moveAutomatically(unit, visible, true, enemies, deadline));
           unit.updateFocus(enemies);
         }
-        if (unit.focus && unit.attackDistanceTo(unit.focus) > unit.attackRange)
+        if (unit.focus && (unit.attackDistanceTo(unit.focus) > unit.attackRangeAgainst(unit.focus) ||
+            unit.shouldSeekPreferredAttackPosition(unit.focus)))
           waypoints = waypoints.concat(this.moveAutomatically(unit, unit.focus, true, enemies, deadline));
       }
       unit.x = startX;
@@ -152,7 +153,7 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
         };
         return;
       }
-      if (unit.focus && unit.attackDistanceTo(unit.focus) <= unit.attackRange)
+      if (unit.focus && unit.attackDistanceTo(unit.focus) <= unit.attackRangeAgainst(unit.focus))
         clearMovementBlockStatus(unit);
       unit.automaticMovement = null;
       unit.movementRemaining = startMovementRemaining;

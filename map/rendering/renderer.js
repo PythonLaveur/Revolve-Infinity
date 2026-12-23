@@ -1,7 +1,9 @@
 import { UNIT_ICON_IMAGES } from '../../assets/heroes/icons.js';
+import { EFFECT_ICON_IMAGES } from '../../assets/heroes/effect_icons.js';
+import { EFFECT_SPRITE_IMAGES } from '../../assets/heroes/effect_sprites.js';
 import { WEAPON_IMAGES } from '../../assets/heroes/weapons.js';
 import { NEUTRAL_DRAGON_STATS } from '../../stats/dragons/dragon.js';
-import { RADIUS_PER_SIZE } from '../../combat/units/stats.js';
+import { collisionRadiusOf, RADIUS_PER_SIZE } from '../../combat/units/stats.js';
 import { applyArenaTransform, arenaTransformScale } from './arena_coordinates.js';
 import { GAME_PARAMS } from '../../stats/constants/index.js';
 import { JUNGLE_MONSTER_TYPES, JUNGLE_WANDERER_TYPES } from '../../stats/monsters/index.js';
@@ -197,6 +199,53 @@ export class Renderer {
       c.fill();
       c.stroke();
       c.setLineDash([]);
+      c.restore();
+    }
+    for (const zone of game.board.visualZones || []) {
+      const visual = zone.visual || {};
+      if (visual.type === 'segment' && zone.start && zone.end) {
+        c.save();
+        c.lineCap = 'round';
+        c.strokeStyle = visual.glow || visual.stroke || '#f5cc61';
+        c.globalAlpha = visual.opacity ?? 0.3;
+        c.lineWidth = (visual.lineWidth || 5) * 2.8;
+        c.shadowColor = visual.glow || visual.stroke || '#f5cc61';
+        c.shadowBlur = visual.glowBlur || 12;
+        c.beginPath();
+        c.moveTo(zone.start.x, zone.start.y);
+        c.lineTo(zone.end.x, zone.end.y);
+        c.stroke();
+        c.shadowBlur = 0;
+        c.globalAlpha = visual.opacity ?? 0.92;
+        c.strokeStyle = visual.stroke || '#f5cc61';
+        c.lineWidth = visual.lineWidth || 5;
+        c.beginPath();
+        c.moveTo(zone.start.x, zone.start.y);
+        c.lineTo(zone.end.x, zone.end.y);
+        c.stroke();
+        c.restore();
+        continue;
+      }
+      const image = visual.spriteKey ? EFFECT_SPRITE_IMAGES[visual.spriteKey] : null;
+      c.save();
+      if (visual.fill) {
+        c.fillStyle = visual.fill;
+        c.beginPath();
+        c.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+        c.fill();
+      }
+      if (image?.complete && image.naturalWidth > 0) {
+        c.globalAlpha = visual.opacity ?? 1;
+        c.drawImage(image, zone.x - zone.radius, zone.y - zone.radius, zone.radius * 2, zone.radius * 2);
+      }
+      if (visual.stroke) {
+        c.globalAlpha = visual.opacity ?? 1;
+        c.strokeStyle = visual.stroke;
+        c.lineWidth = visual.lineWidth || 2;
+        c.beginPath();
+        c.arc(zone.x, zone.y, zone.radius, 0, Math.PI * 2);
+        c.stroke();
+      }
       c.restore();
     }
     c.restore();
@@ -510,8 +559,8 @@ export class Renderer {
           c.textAlign = 'center';
           c.fillText('HIDDEN', 0, radius + 13);
         }
-        const barWidth = Math.max(28, radius * 1.5);
-        this.drawHealthBar(monster, -barWidth / 2, -radius - 10, barWidth, 4, '#e8c568');
+        const barWidth = Math.min(GAME_PARAMS.presentation.healthBars.maximumLength, Math.max(28, radius * 1.5));
+        this.drawHealthBar(monster, -barWidth / 2, -radius - GAME_PARAMS.presentation.healthBars.maximumGap, barWidth, 4, '#e8c568');
         c.restore();
       }
       const storage = camp.archetype?.apStorage && camp.apStored > 0;
@@ -571,8 +620,8 @@ export class Renderer {
       c.beginPath();
       c.arc(0, 0, radius + 1, 0, Math.PI * 2);
       c.stroke();
-      const width = Math.max(34, radius * 2.5);
-      this.drawHealthBar(fairy, -width / 2, -radius - 14, width, 4, '#d7e5ef');
+      const width = Math.min(GAME_PARAMS.presentation.healthBars.maximumLength, Math.max(34, radius * 2.5));
+      this.drawHealthBar(fairy, -width / 2, -radius - GAME_PARAMS.presentation.healthBars.maximumGap, width, 4, '#d7e5ef');
       c.restore();
     }
   }
@@ -583,7 +632,7 @@ export class Renderer {
     c.translate(t.x, t.y);
     const arenaScale = arenaTransformScale(this.canvas.width, this.canvas.height);
     c.scale(1 / arenaScale.x, 1 / arenaScale.y);
-    const color = t.team === 0 ? '#55e1dd' : '#ff6978';
+    const color = t.stats.color || (t.team === 0 ? '#55e1dd' : '#ff6978');
     c.fillStyle = color;
     c.shadowColor = color;
     c.shadowBlur = 22;
@@ -599,9 +648,10 @@ export class Renderer {
     c.closePath();
     c.fill();
     c.shadowBlur = 0;
-    const gap = 4 * Math.sqrt(t.size || 3);
-    const barHeight = 5 * Math.sqrt(t.size || 3);
-    const barWidth = radius * 1.6;
+    const limits = GAME_PARAMS.presentation.healthBars;
+    const gap = Math.min(limits.maximumGap, 4 * Math.sqrt(t.size || 3));
+    const barHeight = Math.min(limits.maximumThickness, 5 * Math.sqrt(t.size || 3));
+    const barWidth = Math.min(limits.maximumLength, radius * 1.6);
     const barY = -radius - gap - barHeight;
     this.drawHealthBar(t, -barWidth / 2, barY, barWidth, barHeight, color);
     c.fillStyle = '#eef3f7';
@@ -734,6 +784,97 @@ export class Renderer {
       }
       c.restore();
     }
+    for (const effect of t.effects) {
+      const visual = effect.visual;
+      if (visual?.type !== 'energy-bubble') continue;
+      const time = performance.now() / 1000;
+      const pulse = 0.88 + Math.sin(time * 5.2) * 0.12;
+      const radius = RADIUS_PER_SIZE * (visual.radiusMultiplier || 1.65);
+      c.save();
+      c.globalAlpha = (visual.opacity ?? 0.3) * pulse;
+      c.fillStyle = visual.color || '#b341ff';
+      c.shadowColor = visual.color || '#b341ff';
+      c.shadowBlur = 12 / t.size;
+      c.beginPath();
+      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.fill();
+      c.globalAlpha = Math.min(0.9, (visual.opacity ?? 0.3) * 2.2 * pulse);
+      c.lineWidth = 2 / t.size;
+      c.strokeStyle = '#e9b5ff';
+      c.beginPath();
+      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.stroke();
+      c.globalAlpha *= 0.72;
+      c.setLineDash([8 / t.size, 6 / t.size]);
+      c.lineDashOffset = -time * 24 / t.size;
+      c.beginPath();
+      c.arc(0, 0, radius * 0.78, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+    }
+    for (const effect of t.effects) {
+      const visual = effect.visual;
+      if (visual?.type !== 'insect-swarm') continue;
+      const time = performance.now() / 1000;
+      const radius = (visual.radius || RADIUS_PER_SIZE * 1.25) / t.size;
+      const insectCount = Math.max(1, Math.floor(visual.insectCount || 6));
+      const orbitSpeed = visual.orbitSpeedRadiansPerSecond || 1.7;
+      const color = visual.color || '#91d96b';
+      const insectSize = (visual.insectSize || 5) / t.size;
+      c.save();
+      c.globalAlpha = visual.radiusOpacity ?? 0.3;
+      c.strokeStyle = color;
+      c.fillStyle = `${color}0a`;
+      c.lineWidth = 1.5 / t.size;
+      c.setLineDash([5 / t.size, 5 / t.size]);
+      c.beginPath();
+      c.arc(0, 0, radius, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.setLineDash([]);
+      for (let index = 0; index < insectCount; index++) {
+        const phase = time * orbitSpeed + index * Math.PI * 2 / insectCount;
+        const orbitRadius = radius * (0.53 + (index % 2) * 0.13);
+        const x = Math.cos(phase) * orbitRadius;
+        const y = Math.sin(phase * (index % 2 ? 1.08 : 0.92)) * orbitRadius * 0.72;
+        c.save();
+        c.translate(x, y);
+        c.rotate(phase + Math.PI / 2);
+        c.globalAlpha = 0.75 + Math.sin(time * 8 + index) * 0.15;
+        c.fillStyle = '#d5ff9b';
+        c.strokeStyle = color;
+        c.lineWidth = 0.8 / t.size;
+        c.shadowColor = color;
+        c.shadowBlur = 4 / t.size;
+        c.beginPath();
+        c.ellipse(-insectSize * 0.33, -insectSize * 0.18, insectSize * 0.38, insectSize * 0.2, -0.5, 0, Math.PI * 2);
+        c.ellipse(insectSize * 0.33, -insectSize * 0.18, insectSize * 0.38, insectSize * 0.2, 0.5, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.ellipse(0, insectSize * 0.12, insectSize * 0.22, insectSize * 0.55, 0, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.arc(0, -insectSize * 0.48, insectSize * 0.22, 0, Math.PI * 2);
+        c.fill();
+        c.shadowBlur = 0;
+        c.beginPath();
+        c.moveTo(-insectSize * 0.12, -insectSize * 0.62);
+        c.lineTo(-insectSize * 0.34, -insectSize * 0.86);
+        c.moveTo(insectSize * 0.12, -insectSize * 0.62);
+        c.lineTo(insectSize * 0.34, -insectSize * 0.86);
+        for (const side of [-1, 1]) {
+          c.moveTo(side * insectSize * 0.12, -insectSize * 0.02);
+          c.lineTo(side * insectSize * 0.44, insectSize * 0.12);
+          c.moveTo(side * insectSize * 0.12, insectSize * 0.2);
+          c.lineTo(side * insectSize * 0.42, insectSize * 0.42);
+          c.moveTo(side * insectSize * 0.1, insectSize * 0.42);
+          c.lineTo(side * insectSize * 0.3, insectSize * 0.64);
+        }
+        c.stroke();
+        c.restore();
+      }
+      c.restore();
+    }
   }
   drawTroop(t) {
     if (t.burrowed) return;
@@ -746,6 +887,17 @@ export class Renderer {
     const arenaScale = arenaTransformScale(this.canvas.width, this.canvas.height);
     c.scale(1 / arenaScale.x, 1 / arenaScale.y);
     c.scale(t.size, t.size);
+    for (const effect of t.effects) {
+      if (effect.visual?.type !== 'sprite-aura') continue;
+      const aura = EFFECT_SPRITE_IMAGES[effect.visual.spriteKey];
+      if (!aura?.complete || !aura.naturalWidth) continue;
+      const radius = effect.visual.radius || RADIUS_PER_SIZE * 3.2;
+      c.save();
+      c.globalCompositeOperation = 'screen';
+      c.globalAlpha = effect.visual.opacity ?? 0.62;
+      c.drawImage(aura, -radius / t.size, -radius / t.size, radius * 2 / t.size, radius * 2 / t.size);
+      c.restore();
+    }
     if (t.movementBlockStatus) {
       const pulse = 0.72 + (Math.sin(performance.now() / 170) + 1) * 0.14;
       c.save();
@@ -830,24 +982,40 @@ export class Renderer {
       c.fill();
     }
     c.save();
+    const bodySprite = t.stats.visuals?.bodySpriteKey ? WEAPON_IMAGES[t.stats.visuals.bodySpriteKey] : null;
+    const hasBodySprite = bodySprite?.complete && bodySprite.naturalWidth > 0;
     if (spin) {
       const progress = Math.max(0, Math.min(1, (spin.elapsed - (spin.delaySeconds || 0)) / spin.duration));
       c.rotate(Math.PI * 2 * spin.spinRevolutions * progress);
     }
-    c.fillStyle = color;
-    c.shadowColor = color;
-    c.shadowBlur = t === window.activeTroop ? 10 : (t.isMoving && t.isMoving() ? 8 : 3.5);
-    c.beginPath();
-    if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE, -RADIUS_PER_SIZE, RADIUS_PER_SIZE * 2, RADIUS_PER_SIZE * 2);
-    else c.arc(0, 0, RADIUS_PER_SIZE, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = '#171b24';
-    c.beginPath();
-    if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE * 0.946, -RADIUS_PER_SIZE * 0.946, RADIUS_PER_SIZE * 1.892, RADIUS_PER_SIZE * 1.892);
-    else c.arc(0, 0, RADIUS_PER_SIZE * 0.946, 0, Math.PI * 2);
-    c.fill();
+    if (!hasBodySprite) {
+      c.fillStyle = color;
+      c.shadowColor = color;
+      c.shadowBlur = t === window.activeTroop ? 10 : (t.isMoving && t.isMoving() ? 8 : 3.5);
+      c.beginPath();
+      if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE, -RADIUS_PER_SIZE, RADIUS_PER_SIZE * 2, RADIUS_PER_SIZE * 2);
+      else c.arc(0, 0, RADIUS_PER_SIZE, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#171b24';
+      c.beginPath();
+      if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE * 0.946, -RADIUS_PER_SIZE * 0.946, RADIUS_PER_SIZE * 1.892, RADIUS_PER_SIZE * 1.892);
+      else c.arc(0, 0, RADIUS_PER_SIZE * 0.946, 0, Math.PI * 2);
+      c.fill();
+    }
     const icon = UNIT_ICON_IMAGES[t.visualIconId || t.stats.id];
-    if (icon?.complete && icon.naturalWidth > 0) {
+    if (hasBodySprite) {
+      c.save();
+      if (t.stats.visuals?.bodySpritePreOriented) {
+        let relativeAngle = (t.facing || 0) - (t.stats.visuals.bodySpriteBaseAngle || 0);
+        while (relativeAngle > Math.PI / 2) relativeAngle -= Math.PI;
+        while (relativeAngle < -Math.PI / 2) relativeAngle += Math.PI;
+        c.rotate(relativeAngle);
+      } else c.rotate(t.facing || 0);
+      const width = (t.stats.visuals.bodySpriteWidth || RADIUS_PER_SIZE * 2) / t.size;
+      const height = (t.stats.visuals.bodySpriteHeight || RADIUS_PER_SIZE * 2) / t.size;
+      c.drawImage(bodySprite, -width / 2, -height / 2, width, height);
+      c.restore();
+    } else if (icon?.complete && icon.naturalWidth > 0) {
       c.save();
       c.beginPath();
       if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE * 0.946, -RADIUS_PER_SIZE * 0.946, RADIUS_PER_SIZE * 1.892, RADIUS_PER_SIZE * 1.892);
@@ -869,14 +1037,27 @@ export class Renderer {
       c.fillText(t.stats.icon || t.stats.name?.[0] || '?', 0, 0);
     }
     this.drawTroopEffectVisuals(t);
+    if (t.medhiAmbulanceActive) {
+      const vehicle = WEAPON_IMAGES.medhiAmbulance;
+      if (vehicle?.complete && vehicle.naturalWidth > 0) {
+        const visual = t.stats.visuals || {};
+        const width = (t.medhiAmbulanceWidth || RADIUS_PER_SIZE * (visual.dashVehicleWidthMultiplier || 3.2)) / t.size;
+        const height = (t.medhiAmbulanceHeight || RADIUS_PER_SIZE * (visual.dashVehicleHeightMultiplier || 2.2)) / t.size;
+        c.save();
+        c.translate(0, -RADIUS_PER_SIZE * 0.4);
+        c.rotate(t.facing || 0);
+        c.drawImage(vehicle, -width / 2, -height / 2, width, height);
+        c.restore();
+      }
+    }
     const weaponId = weaponSwing?.weaponSprite || equippedWeaponId;
     const weapon = WEAPON_IMAGES[weaponId];
     if (weapon?.complete && weapon.naturalWidth > 0) {
       c.save();
       const weaponVisual = t.stats.weaponVisuals?.[weaponId];
       const weaponTarget = weaponSwing?.target || t.focus;
-      const weaponFacing = weaponSwing?.style === weaponVisual?.animationStyle
-        ? weaponSwing.facingAngle
+      const weaponFacing = weaponSwing && weaponVisual?.animationStyle && weaponSwing.style === weaponVisual.animationStyle
+        ? (Number.isFinite(weaponSwing.facingAngle) ? weaponSwing.facingAngle : t.facing || 0)
         : weaponTarget && weaponTarget.hp > 0
         ? Math.atan2(weaponTarget.y - t.y, weaponTarget.x - t.x)
         : (t.facing || 0);
@@ -897,7 +1078,7 @@ export class Renderer {
         weaponHeight = side;
         weaponX = -side * gripFraction;
         weaponY = -side * (1 - gripFraction) + RADIUS_PER_SIZE * (weaponVisual.gripOffsetY || 0);
-        if (weaponSwing?.style === weaponVisual.animationStyle) {
+        if (weaponSwing && weaponVisual?.animationStyle && weaponSwing.style === weaponVisual.animationStyle) {
           const progress = Math.max(0, Math.min(1, (weaponSwing.elapsed - (weaponSwing.delaySeconds || 0)) / weaponSwing.duration));
           const thrustProgress = progress < 0.25
             ? 1 - (1 - progress / 0.25) ** 3
@@ -929,7 +1110,7 @@ export class Renderer {
       }
     }
     c.restore();
-    if (!t.stats.isBuilding) {
+    if (!t.stats.isBuilding && !t.isPhysicalObstacle) {
       c.save();
       c.scale(1 / Math.sqrt(t.size), 1 / Math.sqrt(t.size));
       c.rotate(t.facing || 0);
@@ -946,12 +1127,30 @@ export class Renderer {
       c.restore();
     }
     c.shadowBlur = 0;
-    const barWidth = t.stats.isBuilding ? 52 : 44;
+    const limits = GAME_PARAMS.presentation.healthBars;
+    const barWidth = Math.min(limits.maximumLength / t.size, t.stats.isBuilding ? 52 : 44);
     const bodyRadius = RADIUS_PER_SIZE;
-    const barHeight = 5;
-    const gap = 4 * Math.sqrt(t.size);
-    const barY = -bodyRadius - gap / t.size - barHeight;
+    const barHeight = Math.min(limits.maximumThickness / t.size, 5);
+    const gap = Math.min(limits.maximumGap, 4 * Math.sqrt(t.size)) / t.size;
+    const barY = -bodyRadius - gap - barHeight;
     this.drawHealthBar(t, -barWidth / 2, barY, barWidth, barHeight, color);
+    const overheadEffects = t.effects.filter((effect) => effect.visual?.type === 'icon-above');
+    if (overheadEffects.length) {
+      c.save();
+      c.scale(1 / t.size, 1 / t.size);
+      const iconY = barY - 13;
+      const visible = overheadEffects.slice(0, 5);
+      visible.forEach((effect, index) => {
+        const x = (index - (visible.length - 1) / 2) * 17;
+        const image = EFFECT_ICON_IMAGES[effect.visual.iconKey];
+        c.fillStyle = '#111923dd';
+        c.strokeStyle = effect.visual.color || '#f6d77c';
+        c.lineWidth = 1.4;
+        c.beginPath(); c.arc(x, iconY, 7.5, 0, Math.PI * 2); c.fill(); c.stroke();
+        if (image?.complete && image.naturalWidth) c.drawImage(image, x - 6, iconY - 6, 12, 12);
+      });
+      c.restore();
+    }
     if (t.stats.usesEnergy)
       this.drawEnergyBar(t, -barWidth / 2, barY - barHeight - 3, barWidth, 3);
     const jungleBuffs = t.effects.filter((effect) => effect.isJungleBuff);
@@ -986,8 +1185,39 @@ export class Renderer {
     }
     c.restore();
   }
+  drawEffectTethers(c, game) {
+    for (const source of game.board.troops) {
+      if (source.hp <= 0) continue;
+      for (const effect of source.effects || []) {
+        if (effect.visual?.type !== 'tether') continue;
+        const target = effect.linkedUnit;
+        if (!target || target.hp <= 0) continue;
+        const pulse = 0.75 + (Math.sin(performance.now() / 190) + 1) * 0.12;
+        c.save();
+        c.globalAlpha = pulse;
+        c.strokeStyle = effect.visual.color || '#e32f47';
+        c.lineWidth = effect.visual.width || 3;
+        c.lineCap = 'round';
+        c.shadowColor = c.strokeStyle;
+        c.shadowBlur = 9;
+        c.setLineDash([12, 5]);
+        c.lineDashOffset = -performance.now() / 45;
+        c.beginPath();
+        c.moveTo(source.x, source.y);
+        c.lineTo(target.x, target.y);
+        c.stroke();
+        c.restore();
+      }
+    }
+  }
   drawHealthBar(target, x, y, width, height, color) {
     const c = this.ctx;
+    const limits = GAME_PARAMS.presentation.healthBars;
+    const cappedWidth = Math.min(width, limits.maximumLength);
+    const cappedHeight = Math.min(height, limits.maximumThickness);
+    x += (width - cappedWidth) / 2;
+    width = cappedWidth;
+    height = cappedHeight;
     const ratio = Math.max(0, Math.min(1, target.hp / Math.max(1, target.maxHp)));
     const now = Date.now();
     const lagRatio = target.damageBarUntil > now
@@ -1117,11 +1347,11 @@ export class Renderer {
     for (const team of [0, 1]) {
       const bar = dragon.bars[team];
       const color = team === 0 ? '#55e1dd' : '#ff6978';
-      const x = team === 0 ? -61 : 11;
-      const y = -radius - 25;
-      const width = 50;
+      const x = team === 0 ? -42 : 7;
+      const y = -radius - GAME_PARAMS.presentation.healthBars.maximumGap - 5;
+      const width = GAME_PARAMS.presentation.healthBars.maximumLength;
       c.fillStyle = '#10141be8';
-      c.fillRect(x - 2, y - 11, width + 4, 22);
+      c.fillRect(x - 2, y - 13, width + 4, 24);
       c.fillStyle = '#373b40';
       c.strokeStyle = '#eee9df';
       c.lineWidth = 2;
@@ -1300,7 +1530,7 @@ export class Renderer {
         c.translate(impactPoint.x, impactPoint.y);
         c.globalAlpha = Math.min(1, fade * intensity);
         for (let shard = 0; shard < sparkCount; shard++) {
-          const angle = shard * 2.399963 + animation.facingAngle + impactProgress * 0.45;
+          const angle = shard * 2.399963 + (animation.facingAngle || 0) + impactProgress * 0.45;
           const spread = targetRadius * (0.18 + impactProgress * 0.72) + impactProgress * (5 + intensity * 3);
           const startX = Math.cos(angle) * spread * 0.25;
           const startY = Math.sin(angle) * spread * 0.25;
@@ -1317,7 +1547,7 @@ export class Renderer {
           c.stroke();
         }
         for (let drop = 0; drop < bloodCount; drop++) {
-          const angle = drop * 2.399963 + 0.7 + animation.facingAngle;
+          const angle = drop * 2.399963 + 0.7 + (animation.facingAngle || 0);
           const travel = targetRadius * (0.2 + impactProgress * 0.62) + impactProgress * 5;
           const x = Math.cos(angle) * travel;
           const y = Math.sin(angle) * travel + impactProgress * 3;

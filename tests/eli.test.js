@@ -97,6 +97,9 @@ test('Nuée de tourment ticks through the shared damage pipeline and propagates 
   game.board.addTroop(nearby);
   const data = game.abilities.eli_nuee_de_tourment;
   swarmBehavior.castAbility(game, eli, data, { target: carrier, actionId: 'test-swarm' });
+  const carrierSwarm = carrier.effects.find((effect) => effect.type === 'eli-swarm');
+  assert.equal(carrierSwarm.visual.type, 'insect-swarm');
+  assert.equal(carrierSwarm.visual.radius, data.radius);
 
   for (let turn = 1; turn <= 4; turn++) {
     game.turns.turnNumber = turn;
@@ -105,7 +108,10 @@ test('Nuée de tourment ticks through the shared damage pipeline and propagates 
 
   assert.ok(carrier.hp < 200);
   assert.ok(nearby.hp < 200);
-  assert.ok(nearby.effects.some((effect) => effect.type === 'eli-swarm' && effect.sourceUnit === eli));
+  const propagatedSwarm = nearby.effects.find((effect) => effect.type === 'eli-swarm' && effect.sourceUnit === eli);
+  assert.ok(propagatedSwarm);
+  assert.equal(propagatedSwarm.visual.type, 'insect-swarm');
+  assert.equal(propagatedSwarm.visual.radius, data.radius);
 });
 
 test('Chef d’œuvre suprême creates a mobile building and periodically spawns dolls', () => {

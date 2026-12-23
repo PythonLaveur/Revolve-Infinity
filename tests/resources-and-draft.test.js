@@ -23,6 +23,7 @@ test('economy starts and generates configured Ink/AP, both respecting their caps
 
 test('Hunting Strategy clamps and snaps requests, charging per half-step', () => {
   const player = new Player(0);
+  assert.equal(player.huntLevel, 0);
   player.ap = 100;
   assert.deepEqual(player.setHuntLevel(0.74), { success: true, level: 0.5, cost: 25 });
   assert.equal(player.ap, 75);
@@ -30,7 +31,7 @@ test('Hunting Strategy clamps and snaps requests, charging per half-step', () =>
   player.ap = 0;
   assert.deepEqual(player.setHuntLevel(2), { success: false, level: 2, cost: 100 });
   assert.equal(player.huntLevel, 0);
-  assert.deepEqual(RESOURCE_STATS.hunt, { min: 0, max: 2, step: 0.5, startingValue: 1, apPerStep: 25 });
+  assert.deepEqual(RESOURCE_STATS.hunt, { min: 0, max: 2, step: 0.5, startingValue: 0, apPerStep: 25 });
 });
 
 test('the draft timeout always removes the first available hero and completes 7 picks per team', () => {

@@ -68,7 +68,7 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
             const target = troop.dashingTo;
             const enemies = this.targetsFor(troop);
             troop.focus =
-              enemies.includes(target) && troop.attackDistanceTo(target) <= troop.attackRange
+              enemies.includes(target) && troop.attackDistanceTo(target) <= troop.attackRangeAgainst(target)
                 ? target
                 : null;
             troop.dashingTo = null;
@@ -152,9 +152,19 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
         unit.waypoints = [];
         unit.automaticMovement = null;
         this.recordMovementDiagnostic('automatic-movement-hard-block', unit, {
+          frameStartPosition: movementStartPositions.get(unit) || null,
+          resolvedPosition: { x: Number(unit.x.toFixed(2)), y: Number(unit.y.toFixed(2)) },
+          nextWaypoint: unit.waypoints?.[0] || null,
+          waypointsRemaining: unit.waypoints?.length || 0,
+          movementAttempt: {
+            startingBudget: Number(automaticMovement.startingBudget.toFixed(2)),
+            plannedSpend: Number(automaticMovement.plannedSpend.toFixed(2)),
+            actualSpend: Number(automaticMovement.actualSpend.toFixed(2)),
+          },
           refundedMovement: Number(refunded.toFixed(2)),
           physicalMovement: Number(automaticMovement.actualSpend.toFixed(2)),
           causes: unit.movementBlockStatus?.causes || [],
+          blockStatus: unit.movementBlockStatus || null,
         });
       } else if (!unit.isMoving()) {
         unit.automaticMovement = null;

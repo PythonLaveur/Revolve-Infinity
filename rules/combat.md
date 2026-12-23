@@ -4,7 +4,9 @@
 
 Chaque unité qui attaque automatiquement déclare un style d'attaque (`melee`, `ranged`, `none`), des types de cibles admissibles, un coût AC, un profil de dégâts et des coefficients de scaling. Cela comprend les bâtiments qui ont un profil d'attaque, y compris les tourelles et les bases. Le coût d'attaque est payé avant la résolution. Un attaquant ne frappe que si sa cible est vivante, admissible et à portée bord-à-bord. Les unités étourdies, projetées/airborne, enfouies et les drones qui utilisent leur déclencheur spécial ne passent pas par cette attaque générique.
 
-Une attaque de mêlée ne peut jamais cibler une unité aérienne, même si `attackTypes` contient `air`. Une exception doit déclarer explicitement `canTargetAir: true` dans la fiche de stats.
+`attackTypes` est l'unique liste des types de déplacement que l'attaque peut cibler (`ground` et/ou `air`), quel que soit son style. Une attaque de mêlée terrestre standard indique donc `['ground']`; elle peut aussi cibler une unité en hoovering, car celle-ci compte comme terrestre. Pour atteindre une cible aérienne, `attackTypes` doit inclure `air`. Cette vérification s'applique également aux monstres de jungle : leur type de déplacement défini dans leur fiche doit être conservé lors de leur création par un camp.
+
+Une unité aérienne de mêlée qui attaque une cible terrestre passe en hoovering pendant deux tours. Elle devient alors une cible terrestre, ce qui permet aux unités terrestres de lui riposter.
 
 Une fiche d'attaque peut imposer un coût d'énergie en plus de l'AC. La disponibilité est vérifiée avant le paiement de l'AC, puis l'énergie est consommée par le système commun avant les dégâts et les hooks de l'attaque. `targetGroup: 'heroes'` limite la sélection de l'attaque de base aux héros ; ce filtre prévaut aussi sur Hunting Strategy.
 
@@ -47,6 +49,8 @@ Les effets sont catégorisés `buff`, `debuff` ou `other`. Le système commun le
 À identifiant identique, `refreshOnly` renouvelle l'effet sans incrémenter les stacks. Les effets additifs ou les effets avec modificateurs de stats s'empilent selon leurs règles et `maxStacks`; autrement, l'entrée existante est actualisée. Pour un attribut donné, les stacks du même groupe additionnent les écarts à 1, puis les groupes distincts multiplient leurs multiplicateurs. Les icônes, libellés et catégories génériques proviennent du catalogue commun. Le rendu affiche l'icône et la durée restante; l'inspection donne les détails.
 
 Les effets peuvent exposer des propriétés génériques comme `healingReceivedMultiplier` et `shieldReceivedMultiplier`. Les systèmes partagés les appliquent aux soins ou boucliers reçus d'un allié, sans réduire les effets de soi-même ou d'un ennemi.
+
+Les effets de soin peuvent déclarer `healingBypassFraction` sur la cible ou `healingOutputBypassFraction` sur la source. Le résolveur applique la fraction contournée sans la réduction de soins, puis applique la réduction aux soins restants. Les effets peuvent aussi fournir `energyGainMultiplier`; tous les gains d'énergie passent par le résolveur partagé et appliquent ces multiplicateurs.
 
 Les unités peuvent avoir un effet `buff-amplification`. Lorsqu'un bonus temporaire positif est appliqué, le système commun amplifie sa valeur numérique (multiplicateurs, boucliers, défenses et bonus plats pris en charge); il ne prolonge pas sa durée et ne renforce pas les malus. Pour les modificateurs de statistiques déjà actifs, leur multiplicateur effectif tient compte de l'amplification courante de l'unité.
 

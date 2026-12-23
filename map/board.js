@@ -43,6 +43,7 @@ export class Board {
     this.projectiles = [];
     this.attackAnimations = [];
     this.zones = [];
+    this.visualZones = [];
     this.strikes = [];
     this.impacts = [];
     this.areaEffects = [];
@@ -100,12 +101,17 @@ export class Board {
   }
   enemyTargets(team) {
     return [
-      ...this.troops.filter((t) => t.team !== team && !t.stats?.isNeutralMonster && t.hp > 0 && !t.burrowed && !t.isUntargetable),
+      ...this.troops.filter((t) => t.team !== team && !t.stats?.isNeutralMonster &&
+        (t.directTargetable !== false || t.isDestructibleObstacle || t.stats?.isDestructibleObstacle) &&
+        t.hp > 0 && !t.burrowed && !t.isUntargetable),
       ...this.turrets.filter((t) => t.team !== team && t.hp > 0),
       ...this.towers.filter((t) => t.team !== team && t.hp > 0),
     ];
   }
   removeDefeated() {
     this.troops = this.troops.filter((t) => t.hp > 0);
+  }
+  removeExpiredTroops(turnNumber) {
+    this.troops = this.troops.filter((troop) => !Number.isFinite(troop.expiresAtTurn) || troop.expiresAtTurn > turnNumber);
   }
 }

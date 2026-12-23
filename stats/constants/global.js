@@ -66,8 +66,8 @@ export const GLOBAL_PARAMS = {
   },
   "energy": {
     "maximum": 100,
-    "idleGraceTurns": 2,
-    "idleLossPerTurn": 10,
+    "idleGraceTurns": 4,
+    "idleLossPerTurn": 6,
     "apValuePerPoint": 2,
     "inkValuePerPoint": 2,
     "barAnimationSeconds": 0.24
@@ -81,7 +81,15 @@ export const GLOBAL_PARAMS = {
   "combat": {
     "repeatedBasicAttackAnimationSpacingSeconds": 0.25,
     "projectileAnimationSpeedUnitsPerSecond": 140,
-    "damageAreaVisualDurationSeconds": 0.75
+    "damageAreaVisualDurationSeconds": 0.75,
+    "aerialMeleeHooveringTurns": 2
+  },
+  "presentation": {
+    "healthBars": {
+      "maximumLength": 35,
+      "maximumThickness": 7,
+      "maximumGap": 7
+    }
   },
   "floatingNumbers": {
     "durationSeconds": 1.8

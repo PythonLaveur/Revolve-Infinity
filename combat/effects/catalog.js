@@ -4,6 +4,7 @@ export const MOVEMENT_CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 
 
 export const STANDARD_EFFECTS = Object.freeze({
   'move-speed': { label: 'Movement speed', icon: '➤', category: 'other' },
+  hoovering: { label: 'Hoovering', icon: '↕', category: 'other' },
   'buff-amplification': { label: 'Vent arrière', icon: '➤', category: 'buff' },
   'momentum-charge': { label: 'Momentum charge', icon: '➤', category: 'buff' },
   'attack-range': { label: 'Attack range', icon: '⌖', category: 'other' },
@@ -26,6 +27,7 @@ export const STANDARD_EFFECTS = Object.freeze({
   'protective-dome': { label: 'Protective dome', icon: '⬡', category: 'buff' },
   'damage-reflect': { label: 'Damage reflection', icon: '↗', category: 'buff' },
   'hated-enemy': { label: 'H.A.I. · Hated enemy', icon: '⚑', category: 'debuff' },
+  'eli-swarm': { label: 'Nuée de tourment', icon: '✥', category: 'debuff' },
   'alice-gauntlet': { label: 'Gauntlet', icon: '⬟', category: 'buff' },
   'armor-reduction-percent': { label: 'Armor reduction', icon: '⬟', category: 'debuff' },
   'basic-attack-damage-type': { label: 'Basic attack damage conversion', icon: '⚔', category: 'buff' },

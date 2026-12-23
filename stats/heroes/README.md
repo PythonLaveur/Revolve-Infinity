@@ -20,5 +20,6 @@ Each hero folder contains its balance sheet, individual ability sheets, and a pl
 - [Susan](susan/gameplay.md)
 - [Alice](alice/gameplay.md)
 - [Claire](claire/gameplay.md)
-- [Vanguard](vanguard/gameplay.md)
+- [Medhi](medhi/gameplay.md)
+- [Donald Trump](trump/gameplay.md)
 - [Warden](warden/gameplay.md)

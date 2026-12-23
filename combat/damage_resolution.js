@@ -3,11 +3,26 @@ import { applyResistance } from './units/damage.js';
 import { NEUTRAL_DRAGON_STATS } from '../stats/dragons/dragon.js';
 
 export const DamageResolutionSystem = (Base) => class DamageResolutionSystem extends Base {
+  modifyPreMitigationDamage(target, rawAmount, source, flags = {}) {
+    let amount = Math.max(0, Number(rawAmount) || 0);
+    for (const hero of this.activeHeroes()) {
+      const result = this.applyHeroHook(hero, 'modifyPreMitigationDamage', target, amount, source, flags);
+      if (result?.handled) amount = Math.max(0, result.amount);
+    }
+    return amount;
+  }
   applyHealing(target, amount, source = null) {
     if (!target || target.hp <= 0 || target.isNeutralDragonTarget) return 0;
     let requestedHealing = Math.max(0, Number(amount) || 0);
-    if (source && source !== target && source.team === target.team)
-      requestedHealing *= target.effects?.reduce((multiplier, effect) => multiplier * (effect.healingReceivedMultiplier ?? 1), 1) ?? 1;
+    if (source && source !== target && source.team === target.team) {
+      const receivedMultiplier = target.effects?.reduce((multiplier, effect) => multiplier * (effect.healingReceivedMultiplier ?? 1), 1) ?? 1;
+      const bypass = Math.max(0, Math.min(1, Math.max(
+        0,
+        ...(target.effects || []).map((effect) => Number(effect.healingBypassFraction) || 0),
+        ...(source.effects || []).map((effect) => Number(effect.healingOutputBypassFraction) || 0),
+      )));
+      requestedHealing *= receivedMultiplier * (1 - bypass) + bypass;
+    }
     if (source && this.boundaryHealingMultiplier)
       requestedHealing *= this.boundaryHealingMultiplier(source, target);
     if (!requestedHealing) return 0;
@@ -91,6 +106,7 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
         skipDamageAmplifiers: true,
         skipFragile: true,
         skipDamageDelay: true,
+        damageOverTime: true,
       });
     }
   }
@@ -137,7 +153,11 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
       if (target && Number.isFinite(target.hp)) target.jungleLastCombatTurn = combatTurn;
     }
     if (!flags.skipDamageAmplifiers && (source?.team === 0 || source?.team === 1) && target?.team !== source.team) {
-      const stacks = this.players[source.team].dragonStacks.fire;
+      const stacks = (this.players[source.team].dragonStacks.fire || 0) +
+        (source.effects || []).reduce((total, effect) => total +
+          (effect.elementalStackEquivalent?.element === 'fire'
+            ? Math.max(0, Number(effect.elementalStackEquivalent.count) || 0)
+            : 0), 0);
       const perStack = NEUTRAL_DRAGON_STATS.teamBuffs.find((buff) => buff.id === 'fire').damagePerStack;
       amount *= 1 + stacks * perStack;
     }

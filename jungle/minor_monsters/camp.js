@@ -61,6 +61,7 @@ export class JungleCamp {
         force: config.force,
         armor: config.armor,
         magicResist: config.magicResist,
+        movementType: config.movementType || 'ground',
         movement: config.movement,
         range: config.range,
         attackStyle: config.attackStyle,

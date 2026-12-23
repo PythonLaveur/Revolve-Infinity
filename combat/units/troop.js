@@ -1,5 +1,6 @@
 import { CombatUnit } from './combat_unit.js';
-import { edgeDistanceBetween, isBuildingTarget, RADIUS_PER_SIZE } from './stats.js';
+import { collisionRadiusOf, distanceToCollisionCapsule, edgeDistanceBetween, isBuildingTarget, RADIUS_PER_SIZE } from './stats.js';
+import { isDestructibleObstacle } from './obstacle_rules.js';
 import { NEUTRAL_DRAGON_STATS } from '../../stats/dragons/dragon.js';
 import { academyDerivedAttributeModifiers } from '../../academy/academy.js';
 import { MOVEMENT_CONTROL_EFFECT_TYPES } from '../effects/catalog.js';
@@ -9,13 +10,18 @@ import { movementTypeOf } from './movement_mode.js';
 
 let nextUnitId = 1;
 
-export function aggroAdjustedDistance(source, target) {
-  const distance = typeof source.distanceTo === 'function'
-    ? source.distanceTo(target)
-    : Math.hypot(source.x - target.x, source.y - target.y);
+function edgeDistanceFrom(source, target, position = source) {
+  if (target?.collisionShape?.type === 'capsule')
+    return Math.max(0, distanceToCollisionCapsule(position, target) - collisionRadiusOf(source));
+  return Math.max(0,
+    Math.hypot(position.x - target.x, position.y - target.y) - collisionRadiusOf(source) - collisionRadiusOf(target));
+}
+
+export function aggroAdjustedDistance(source, target, position = source) {
+  const distance = Math.hypot(position.x - target.x, position.y - target.y);
   const aggro = Number(target?.aggro ?? target?.stats?.aggro ?? 1);
   const sourcePriority = Number(source?.targetPriorityMultipliers?.get?.(target?.id) ?? 1);
-  const arenaPriority = boundaryZonePriorityMultiplier(source?.game?.board, source, target);
+  const arenaPriority = boundaryZonePriorityMultiplier(source?.game?.board, source, target, position);
   return distance / Math.max(0.01, (Number.isFinite(aggro) ? aggro : 1) * arenaPriority *
     (Number.isFinite(sourcePriority) ? sourcePriority : 1));
 }
@@ -79,6 +85,27 @@ export class Troop extends CombatUnit {
       .filter((effect) => effect.type === 'attack-range')
       .reduce((range, effect) => range * effect.multiplier, this.stats.range);
   }
+  attackRangeAgainst(target, position = this) {
+    const bonus = this.game?.applyHeroHook?.(this, 'basicAttackRangeBonus', target, position);
+    return this.attackRange + (Number.isFinite(bonus) ? bonus : 0);
+  }
+  attackRangeSearchMaximumAgainst(target) {
+    const bonus = this.game?.applyHeroHook?.(this, 'basicAttackRangeSearchBonus', target);
+    return this.attackRange + (Number.isFinite(bonus) ? Math.max(0, bonus) : 0);
+  }
+  attackDistanceFrom(target, position = this) {
+    return edgeDistanceFrom(this, target, position);
+  }
+  shouldSeekPreferredAttackPosition(target) {
+    return Boolean(this.game?.applyHeroHook?.(this, 'shouldSeekPreferredAttackPosition', target));
+  }
+  isPreferredAttackPosition(target, position = this) {
+    return Boolean(this.game?.applyHeroHook?.(this, 'isPreferredAttackPosition', target, position));
+  }
+  attackStyleAgainst(target, position = this) {
+    const style = this.game?.applyHeroHook?.(this, 'basicAttackStyle', target, position);
+    return style === 'ranged' || style === 'melee' ? style : this.stats.attackStyle;
+  }
   get sightRange() {
     const baseSight = this.stats.isNeutralMonster && this.camp
       ? this.camp.radius
@@ -128,8 +155,12 @@ export class Troop extends CombatUnit {
   get effectiveAttributes() {
     const buffs = NEUTRAL_DRAGON_STATS.teamBuffs;
     const teamStacks = this.game?.players?.[this.team]?.dragonStacks || {};
+    const equivalentStacks = (element) => this.effects.reduce((total, effect) =>
+      total + (effect.elementalStackEquivalent?.element === element
+        ? Math.max(0, Number(effect.elementalStackEquivalent.count) || 0)
+        : 0), 0);
     const fire = buffs.find((buff) => buff.id === 'fire');
-    const fireMultiplier = 1 + (teamStacks.fire || 0) * (fire?.damagePerStack || 0);
+    const fireMultiplier = 1 + ((teamStacks.fire || 0) + equivalentStacks('fire')) * (fire?.damagePerStack || 0);
     const damageMultiplier = fireMultiplier * this.skillStatMultiplier('damage');
     const water = buffs.find((buff) => buff.id === 'water');
     const prePassive = this.prePassiveAttributes;
@@ -153,7 +184,10 @@ export class Troop extends CombatUnit {
     };
   }
   get prePassiveAttributes() {
-    const earthStacks = this.game?.players?.[this.team]?.dragonStacks?.earth || 0;
+    const earthStacks = (this.game?.players?.[this.team]?.dragonStacks?.earth || 0) + this.effects.reduce((total, effect) =>
+      total + (effect.elementalStackEquivalent?.element === 'earth'
+        ? Math.max(0, Number(effect.elementalStackEquivalent.count) || 0)
+        : 0), 0);
     const earthBuff = NEUTRAL_DRAGON_STATS.teamBuffs.find((buff) => buff.id === 'earth');
     const defense = this.effects.filter((effect) => effect.type === 'defense');
     const defenseValue = (effect, attribute) => {
@@ -244,13 +278,13 @@ export class Troop extends CombatUnit {
   get collisionRadius() {
     return RADIUS_PER_SIZE * this.size;
   }
-  canTarget(target) {
+  canTarget(target, { allowAreaOnlyTarget = false } = {}) {
+    const forcedObstacle = isDestructibleObstacle(target) && this.movementObstacleTargetId === target.id;
+    if (target?.directTargetable === false && !(allowAreaOnlyTarget && target.areaDamageable) && !forcedObstacle) return false;
     if ((target?.isNeutralDragonTarget || target?.stats?.isNeutralMonster) && this.stats.targetNeutralMonsters === false) return false;
     if (target?.stats && this.stats.targetBridgeUnits === false && this.game?.isOnBridge?.(target.x, target.y)) return false;
     if (!target?.stats) return true;
     const targetType = movementTypeOf(target);
-    if (this.stats.attackStyle === 'melee' && targetType === 'air' && this.stats.canTargetAir !== true)
-      return false;
     return (this.stats.attackTypes || ['ground']).includes(targetType);
   }
   matchesPreferredTarget(target) {
@@ -259,7 +293,7 @@ export class Troop extends CombatUnit {
     if (preferredType === 'units') return !isBuildingTarget(target);
     return true;
   }
-  huntingStrategyTarget(enemies, maxRange = this.sightRange) {
+  huntingStrategyTarget(enemies, maxRange = this.sightRange, position = this) {
     if (this.effects.some((effect) => effect.type === 'blind')) return null;
     if ((this.game?.players?.[this.team]?.huntLevel ?? 0) < 2 || this.stats.targetPreference === 'allies')
       return null;
@@ -268,25 +302,34 @@ export class Troop extends CombatUnit {
         (enemy.isNeutralDragonTarget || enemy.stats?.isNeutralMonster) &&
         enemy.hp > 0 &&
         this.canTarget(enemy) &&
-        this.distanceToEdge(enemy) <= maxRange,
+        edgeDistanceFrom(this, enemy, position) <= maxRange,
       )
-      .sort((a, b) => aggroAdjustedDistance(this, a) - aggroAdjustedDistance(this, b))[0] || null;
+      .sort((a, b) => aggroAdjustedDistance(this, a, position) - aggroAdjustedDistance(this, b, position))[0] || null;
   }
-  eligibleTargets(enemies) {
+  eligibleTargets(enemies, position = this) {
     if (this.effects.some((effect) => effect.type === 'blind')) return [];
     if (this.stats.targetPreference === 'allies') {
       const allies = enemies.filter((unit) => unit.team === this.team && unit !== this && unit.hp > 0 && !unit.stats?.isBuilding);
-      return allies.filter((unit) => unit.hp < unit.maxHp);
+      const targetGroup = this.stats.basicAttack?.targetGroup;
+      const eligibleAllies = targetGroup === 'heroes'
+        ? allies.filter((unit) => unit.stats && !unit.stats.isMinion && !unit.stats.isSummon &&
+          !unit.stats.isNeutralMonster && !unit.isClone && !unit.isDrone && !unit.isSummon)
+        : allies;
+      return eligibleAllies.filter((unit) => unit.hp < unit.maxHp);
     }
-    let attackable = enemies.filter((enemy) => this.canTarget(enemy));
+    let attackable = enemies.filter((enemy) => this.canTarget(enemy) &&
+      (!isDestructibleObstacle(enemy) || this.movementObstacleTargetId === enemy.id));
     if (this.stats.basicAttack?.targetGroup === 'heroes')
-      attackable = attackable.filter((enemy) => enemy.stats && !enemy.stats.isMinion && !enemy.stats.isSummon && !enemy.stats.isBuilding && !enemy.stats.isNeutralMonster && !enemy.isClone && !enemy.isDrone && !enemy.isSummon);
-    const huntingTarget = this.stats.basicAttack?.targetGroup === 'heroes' ? null : this.huntingStrategyTarget(enemies);
+      attackable = attackable.filter((enemy) => isDestructibleObstacle(enemy) ||
+        (enemy.stats && !enemy.stats.isMinion && !enemy.stats.isSummon && !enemy.stats.isBuilding && !enemy.stats.isNeutralMonster && !enemy.isClone && !enemy.isDrone && !enemy.isSummon));
+    const huntingTarget = this.stats.basicAttack?.targetGroup === 'heroes'
+      ? null
+      : this.huntingStrategyTarget(enemies, this.sightRange, position);
     if (huntingTarget) return [huntingTarget];
     const preferredType = this.stats.preferredTargetTag || 'any';
     if (preferredType === 'any') return attackable;
     const preferred = attackable.filter((enemy) => this.matchesPreferredTarget(enemy));
-    return preferred.some((enemy) => this.distanceToEdge(enemy) <= this.sightRange)
+    return preferred.some((enemy) => edgeDistanceFrom(this, enemy, position) <= this.sightRange)
       ? preferred
       : attackable;
   }
@@ -295,18 +338,27 @@ export class Troop extends CombatUnit {
     fallbackTarget = null,
     allowOutOfRangeFallback = false,
     preferredOnly = false,
+    position = this,
+    dynamicAttackRange = false,
   } = {}) {
-    const huntingTarget = this.stats.basicAttack?.targetGroup === 'heroes' ? null : this.huntingStrategyTarget(enemies, maxRange);
+    const huntingTarget = this.stats.basicAttack?.targetGroup === 'heroes'
+      ? null
+      : this.huntingStrategyTarget(enemies, maxRange, position);
     if (huntingTarget) return huntingTarget;
-    let candidates = this.eligibleTargets(enemies).filter((enemy) => enemy.hp > 0);
+    let candidates = this.eligibleTargets(enemies, position).filter((enemy) => enemy.hp > 0);
     if (preferredOnly && (this.stats.preferredTargetTag || 'any') !== 'any')
       candidates = candidates.filter((enemy) => this.matchesPreferredTarget(enemy));
-    const inRange = candidates.filter((enemy) => this.distanceToEdge(enemy) <= maxRange);
+    const attackRangeBound = Math.abs(maxRange - this.attackRange) < 1e-8;
+    const inRange = candidates.filter((enemy) => {
+      const distance = edgeDistanceFrom(this, enemy, position);
+      if (dynamicAttackRange) return distance <= maxRange && distance <= this.attackRangeAgainst(enemy);
+      return distance <= (attackRangeBound ? this.attackRangeAgainst(enemy) : maxRange);
+    });
     if (inRange.length) candidates = inRange;
     else if (fallbackTarget && candidates.includes(fallbackTarget)) return fallbackTarget;
     else if (!allowOutOfRangeFallback) return null;
     return candidates.sort(
-      (a, b) => aggroAdjustedDistance(this, a) - aggroAdjustedDistance(this, b),
+      (a, b) => aggroAdjustedDistance(this, a, position) - aggroAdjustedDistance(this, b, position),
     )[0] || null;
   }
   takeDamage(amount, source = null, flags = {}) {
@@ -437,7 +489,7 @@ export class Troop extends CombatUnit {
       this.focus &&
       (!enemies.includes(this.focus) ||
         this.focus.hp <= 0 ||
-        this.attackDistanceTo(this.focus) > this.attackRange ||
+        this.attackDistanceTo(this.focus) > this.attackRangeAgainst(this.focus) ||
         this.distanceToEdge(this.focus) > this.sightRange ||
         !this.eligibleTargets(enemies).includes(this.focus))
     )

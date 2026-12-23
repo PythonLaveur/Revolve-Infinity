@@ -30,7 +30,7 @@ export class Game extends GameSystems {
     this.players = [new Player(0), new Player(1)];
     for (const player of this.players) player.game = this;
     this.phase = 'menu';
-    this.draft = new Draft(TROOPS.map((hero) => hero.id), {
+    this.draft = new Draft(TROOPS.filter((hero) => hero.isPlayableHero !== false).map((hero) => hero.id), {
       onPick: (team, heroId) => this.addDraftedHero(team, heroId),
       onComplete: () => this.finishHeroSetup('Draft complete. Blue takes the first turn.'),
     });
@@ -68,7 +68,7 @@ export class Game extends GameSystems {
   }
   startRandomMatch(random = Math.random) {
     if (this.phase !== 'menu') return false;
-    const pool = TROOPS.map((hero) => hero.id);
+    const pool = TROOPS.filter((hero) => hero.isPlayableHero !== false).map((hero) => hero.id);
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -230,12 +230,87 @@ export class Game extends GameSystems {
   }
   matchSummary(team = null) { return this.history.summary(team); }
   recordMovementDiagnostic(type, unit = null, details = {}) {
+    const position = unit && Number.isFinite(unit.x) && Number.isFinite(unit.y)
+      ? { x: Number(unit.x.toFixed(2)), y: Number(unit.y.toFixed(2)) }
+      : null;
+    const focus = unit?.focus;
+    const movementState = unit ? {
+      id: unit.id ?? null,
+      name: unit.stats?.name || unit.stats?.id || unit.name || 'unknown',
+      position,
+      hp: Number.isFinite(unit.hp) ? Number(unit.hp.toFixed(2)) : null,
+      maxHp: Number.isFinite(unit.maxHp) ? Number(unit.maxHp.toFixed(2)) : null,
+      collisionRadius: Number.isFinite(unit.collisionRadius) ? Number(unit.collisionRadius.toFixed(2)) : null,
+      movementType: unit.stats?.movementType || unit.stats?.movementMode || 'ground',
+      movementRemaining: Number.isFinite(unit.movementRemaining) ? Number(unit.movementRemaining.toFixed(2)) : null,
+      availableMovement: Number.isFinite(unit.availableMovement) ? Number(unit.availableMovement.toFixed(2)) : null,
+      movementSpeedMultiplier: Number.isFinite(unit.movementSpeedMultiplier) ? Number(unit.movementSpeedMultiplier.toFixed(3)) : null,
+      movementBudget: Number.isFinite(unit.stats?.movement) ? unit.stats.movement : null,
+      attackRange: Number.isFinite(unit.attackRange) ? Number(unit.attackRange.toFixed(2)) : null,
+      sightRange: Number.isFinite(unit.sightRange) ? Number(unit.sightRange.toFixed(2)) : null,
+      force: Number.isFinite(unit.effectiveAttributes?.force) ? Number(unit.effectiveAttributes.force.toFixed(2)) : null,
+      mass: Number.isFinite(unit.stats?.mass) ? unit.stats.mass : null,
+      ac: Number.isFinite(unit.ac) ? Number(unit.ac.toFixed(2)) : null,
+      stunned: Boolean(unit.stunned),
+      isMoving: typeof unit.isMoving === 'function' ? unit.isMoving() : null,
+      focus: focus ? {
+        id: focus.id ?? null,
+        name: focus.stats?.name || focus.stats?.id || focus.name || focus.type || (focus.layer ? `${focus.layer} turret` : 'unknown'),
+        team: focus.team ?? null,
+        position: Number.isFinite(focus.x) && Number.isFinite(focus.y)
+          ? { x: Number(focus.x.toFixed(2)), y: Number(focus.y.toFixed(2)) }
+          : null,
+        hp: Number.isFinite(focus.hp) ? Number(focus.hp.toFixed(2)) : null,
+        distance: Number.isFinite(focus.x) && Number.isFinite(focus.y)
+          ? Number(Math.hypot(unit.x - focus.x, unit.y - focus.y).toFixed(2))
+          : null,
+      } : null,
+      waypoints: (unit.waypoints || []).slice(0, 8).map((point) => ({
+        x: Number(point.x.toFixed(2)), y: Number(point.y.toFixed(2)),
+      })),
+      remainingWaypointCount: Math.max(0, (unit.waypoints || []).length - 8),
+      effects: (unit.effects || []).map((effect) => ({
+        type: effect.type,
+        turnsRemaining: effect.turnsRemaining ?? effect.durationTurns ?? null,
+        secondsRemaining: Number.isFinite(effect.remainingSeconds) ? Number(effect.remainingSeconds.toFixed(2)) : null,
+        stacks: effect.stacks ?? 1,
+      })),
+      collisionFlags: {
+        ignoreUnitCollisions: Boolean(unit.ignoreUnitCollisions),
+        ignoreObstaclesDuringDash: Boolean(unit.ignoreObstaclesDuringDash),
+        canBeDisplaced: unit.canBeDisplaced !== false && unit.stats?.canBeDisplaced !== false,
+        burrowed: Boolean(unit.burrowed),
+      },
+    } : null;
+    const activeBoundaryZones = (this.board?.boundaryZones || [])
+      .filter((zone) => zone.active !== false)
+      .map((zone) => ({
+        id: zone.id || null,
+        shape: zone.shape || 'circle',
+        center: { x: zone.x, y: zone.y },
+        radius: zone.radius,
+        participantIds: zone.participantIds || [],
+        unitIsParticipant: Boolean(unit && zone.participantIds?.includes(unit.id)),
+        unitCenterInside: Boolean(unit && Math.hypot(unit.x - zone.x, unit.y - zone.y) <= zone.radius),
+      }));
     this.movementDiagnostics.push({
+      diagnosticVersion: 2,
       type,
       unit: unit?.stats?.name || unit?.stats?.id || 'unknown',
       team: unit?.team ?? null,
-      turn: this.turns?.number ?? null,
+      turn: this.turns?.turnNumber ?? null,
+      activeTeam: this.turns?.currentTeam ?? null,
       timestamp: new Date().toISOString(),
+      boardState: this.board ? {
+        width: this.board.width,
+        height: this.board.height,
+        troopCount: this.board.troops?.filter((troop) => troop.hp > 0).length ?? null,
+        turretCount: this.board.turrets?.filter((structure) => structure.hp > 0).length ?? null,
+        towerCount: this.board.towers?.filter((structure) => structure.hp > 0).length ?? null,
+        centralHazardPhase: this.board.centralHazard?.phase ?? null,
+        activeBoundaryZones,
+      } : null,
+      movementState,
       ...details,
     });
   }
@@ -384,6 +459,7 @@ export class Game extends GameSystems {
     for (const troop of this.combatants()) this.applyHeroHook(troop, 'onAfterTurnResolution');
     this.tickBuildings();
     this.board.removeDefeated();
+    this.board.removeExpiredTroops(this.turns.turnNumber);
     this.cleanBoundaryZones?.();
     for (const player of this.players) {
       player.units = player.units.filter((u) => u.hp > 0);

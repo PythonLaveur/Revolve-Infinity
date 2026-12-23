@@ -1,19 +1,63 @@
 import gauntletData from '../../../stats/heroes/alice/abilities/alice_gauntlet.js';
 import { ABILITY_ICON_URLS } from '../../../assets/heroes/ability_icons.js';
 import { collisionRadiusOf, edgeDistanceBetween } from '../../../combat/units/stats.js';
-import { GAME_PARAMS } from '../../../stats/constants/index.js';
 
 export const abilityId = gauntletData.id;
 
-export function castAbility(_game, alice) {
-  alice.addEffect({
-    id: `${abilityId}-${alice.id}`,
-    type: 'alice-gauntlet',
-    displayLabel: 'Gantelet',
-    iconUrl: ABILITY_ICON_URLS[abilityId],
-    remainingTurns: gauntletData.duration,
-    sourceUnit: alice,
-    sourceActionType: abilityId,
+export function getCastCosts(_game, _alice, _data, _target, card) {
+  return card?.targetingOverride === 'direction'
+    ? { apCost: 0, acCost: 0 }
+    : { apCost: gauntletData.apCost, acCost: gauntletData.acCost };
+}
+
+export function castAbility(game, alice, _data, context) {
+  if (context.card?.targetingOverride !== 'direction') {
+    alice.addEffect({
+      id: `${abilityId}-${alice.id}`,
+      type: 'alice-gauntlet',
+      category: 'buff',
+      displayLabel: 'Gantelet · Bulle violette',
+      iconUrl: ABILITY_ICON_URLS[abilityId],
+      remainingTurns: gauntletData.duration,
+      sourceUnit: alice,
+      sourceActionType: abilityId,
+      visual: {
+        type: 'energy-bubble',
+        color: '#b341ff',
+        radiusMultiplier: 1.65,
+        opacity: 0.3,
+      },
+    });
+    return { handled: true };
+  }
+
+  const dx = context.x - alice.x;
+  const dy = context.y - alice.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const direction = { x: dx / length, y: dy / length };
+  const waveDistance = gauntletData.waveRange + collisionRadiusOf(alice);
+  const end = {
+    x: alice.x + direction.x * waveDistance,
+    y: alice.y + direction.y * waveDistance,
+  };
+  alice.facing = Math.atan2(direction.y, direction.x);
+  game.board.projectiles.push({
+    abilityId,
+    caster: alice,
+    source: alice,
+    from: { x: alice.x, y: alice.y },
+    targetPoint: end,
+    progress: 0,
+    elapsedSeconds: 0,
+    customResolution: true,
+    isAliceEnergyWave: true,
+    actionInstanceId: context.actionId,
+    visual: {
+      kind: 'directional-energy-wave',
+      spriteKey: 'aliceEnergyBolt',
+      beamWidth: gauntletData.waveVisualWidth,
+      color: '#ce75ff',
+    },
   });
   return { handled: true };
 }
@@ -23,71 +67,95 @@ export function modifyIncomingDamage(_game, alice, target, amount, source, conte
   const active = alice.effects.some((effect) => effect.type === 'alice-gauntlet' && effect.remainingTurns > 0);
   if (!active) return null;
   const sourceIsHated = source?.id === alice.hatedTargetId;
-  const longRangeShot = context?.ranged && source && edgeDistanceBetween(source, alice) > gauntletData.rangedReductionDistance;
-  const reduction = sourceIsHated || longRangeShot
+  const reduction = sourceIsHated || (context?.ranged && source &&
+    edgeDistanceBetween(source, alice) > gauntletData.rangedReductionDistance)
     ? gauntletData.rangedDamageReduction
     : gauntletData.damageReduction;
   return { handled: true, target, amount: amount * (1 - reduction), owner: alice };
 }
 
-function angleDifference(first, second) {
-  return Math.atan2(Math.sin(first - second), Math.cos(first - second));
+export function onEffectExpired(game, alice, target, effect) {
+  if (target !== alice || effect.type !== 'alice-gauntlet' || effect.sourceUnit !== alice || alice.hp <= 0) return;
+  const card = game.players[alice.team]?.abilityHand.addTemporary({
+    kind: 'ability',
+    abilityId,
+    troopId: 'alice',
+    name: 'Gantelet · Onde violette',
+    apCost: 0,
+    acCost: 0,
+    color: '#a08cff',
+    targetingOverride: 'direction',
+    temporaryLabel: 'RECAST',
+    temporaryId: `${abilityId}-recast-${alice.id}-${game.turns.turnNumber}`,
+    expiresAtTurn: game.turns.turnNumber + 2,
+  });
+  if (card) game.addEvent(`${alice.stats.name} peut réactiver Gantelet pendant 2 tours.`, alice.team);
 }
 
-export function onEffectExpired(game, alice, target, effect) {
-  if (target !== alice || effect.type !== 'alice-gauntlet' || effect.sourceUnit !== alice) return;
-  const halfArc = gauntletData.arcAngle * Math.PI / 360;
-  const candidates = [...game.board.troops, ...game.board.turrets, ...game.board.towers]
-    .filter((enemy) => enemy.hp > 0 && enemy.team !== alice.team && game.stats[enemy.stats?.id])
-    .filter((enemy) => enemy.stats && !enemy.stats.isMinion && !enemy.stats.isSummon && !enemy.stats.isBuilding && !enemy.isClone && !enemy.isDrone)
-    .filter((enemy) => {
-      const direction = Math.atan2(enemy.y - alice.y, enemy.x - alice.x);
-      const range = enemy.id === alice.hatedTargetId ? gauntletData.hatedTargetArcRange : gauntletData.arcRange;
-      const radius = collisionRadiusOf(enemy);
-      const anglePadding = Math.asin(Math.min(1, radius / Math.max(1, Math.hypot(enemy.x - alice.x, enemy.y - alice.y))));
-      return edgeDistanceBetween(alice, enemy) <= range &&
-        Math.abs(angleDifference(direction, alice.facing || 0)) <= halfArc + anglePadding;
-    });
-  for (const enemy of candidates) {
-    const shielded = enemy.effects?.some((active) =>
-      (active.type === 'shield' || active.type === 'momentum-shield') && active.remainingAmount > 0);
-    const scaling = Object.fromEntries(Object.entries(gauntletData.arcDamageScaling)
-      .map(([attribute, value]) => [attribute, value * (shielded ? gauntletData.shieldDamageMultiplier : 1)]));
-    game.board.projectiles.push({
-      abilityId, caster: alice, source: alice, targetUnit: enemy,
-      from: { x: alice.x, y: alice.y }, progress: 0, customResolution: true,
-      actionInstanceId: `${abilityId}:expiration:${game.turns.turnNumber}:${alice.id}`,
-      damageScaling: scaling,
-      visual: { kind: 'sprite', spriteKey: 'aliceEnergyBolt', size: 31 },
-    });
-  }
+function removeProjectile(game, projectile) {
+  const index = game.board.projectiles.indexOf(projectile);
+  if (index >= 0) game.board.projectiles.splice(index, 1);
 }
 
 export function onProjectileFrame(game, alice, projectile, dt) {
-  if (projectile.abilityId !== abilityId || !projectile.customResolution) return undefined;
-  const target = projectile.targetUnit;
-  if (!target || target.hp <= 0) {
-    const index = game.board.projectiles.indexOf(projectile);
-    if (index >= 0) game.board.projectiles.splice(index, 1);
+  if (projectile.abilityId !== abilityId || !projectile.isAliceEnergyWave) return undefined;
+  if (alice.hp <= 0) {
+    removeProjectile(game, projectile);
     return true;
   }
-  const distance = Math.hypot(target.x - projectile.from.x, target.y - projectile.from.y) || 1;
-  projectile.progress += GAME_PARAMS.combat.projectileAnimationSpeedUnitsPerSecond * dt / distance;
-  if (projectile.progress < 1) return true;
-  const data = {
+
+  projectile.elapsedSeconds += dt;
+  projectile.progress = Math.max(0, Math.min(1,
+    (projectile.elapsedSeconds - gauntletData.chargeDurationSeconds) /
+    (gauntletData.animationDurationSeconds - gauntletData.chargeDurationSeconds),
+  ));
+  if (projectile.elapsedSeconds < gauntletData.animationDurationSeconds) return true;
+
+  const impactData = {
     ...gauntletData,
+    targeting: 'direction',
+    targetTeam: 'enemy',
+    range: gauntletData.waveRange,
     actionInstanceId: projectile.actionInstanceId,
-    scaling: projectile.damageScaling,
   };
-  game.damageWithAbility(data, alice, target, { ranged: true });
-  if (target.hp > 0)
-    target.addEffect({
-      id: `${abilityId}-silence-${alice.id}`, type: 'silence', remainingTurns: gauntletData.silenceDuration,
-      sourceUnit: alice, sourceActionType: abilityId,
+  const targets = game.directionalAbilityTargets(
+    impactData,
+    alice,
+    projectile.targetPoint.x,
+    projectile.targetPoint.y,
+  ).filter((target) => {
+    const stats = target.stats;
+    if (!stats || !game.stats[stats.id] || stats.isMinion || stats.isSummon || stats.isBuilding || target.isClone || target.isDrone)
+      return false;
+    const range = target.id === alice.hatedTargetId ? gauntletData.hatedTargetArcRange : gauntletData.arcRange;
+    return edgeDistanceBetween(alice, target) <= range;
+  });
+
+  if (targets.length) {
+    const angle = Math.atan2(projectile.targetPoint.y - alice.y, projectile.targetPoint.x - alice.x);
+    game.showDamageArea({
+      kind: 'arc',
+      x: alice.x,
+      y: alice.y,
+      angle,
+      range: alice.hatedTargetId ? gauntletData.hatedTargetArcRange : gauntletData.arcRange,
+      arcAngle: gauntletData.arcAngle,
+      team: alice.team,
     });
-  const index = game.board.projectiles.indexOf(projectile);
-  if (index >= 0) game.board.projectiles.splice(index, 1);
+  }
+
+  for (const target of targets) {
+    const shielded = target.effects?.some((effect) =>
+      (effect.type === 'shield' || effect.type === 'momentum-shield') && effect.remainingAmount > 0);
+    const impact = {
+      ...impactData,
+      scaling: Object.fromEntries(Object.entries(gauntletData.arcDamageScaling)
+        .map(([attribute, value]) => [attribute, value * (shielded ? gauntletData.shieldDamageMultiplier : 1)])),
+    };
+    game.applyAbilityToTarget(impact, alice, target, null, { ranged: true });
+  }
+  removeProjectile(game, projectile);
   return true;
 }
 
-export default { abilityId, castAbility, modifyIncomingDamage, onEffectExpired, onProjectileFrame };
+export default { abilityId, getCastCosts, castAbility, modifyIncomingDamage, onEffectExpired, onProjectileFrame };

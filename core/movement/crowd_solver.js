@@ -1,9 +1,10 @@
 // Simultaneous crowd movement with refreshed nonlinear contact normals.
 // Movement intentions are advanced in short substeps; each contact iteration
 // computes all corrections from the same positions and applies them together.
-import { isImmobileBuilding } from '../../combat/units/stats.js';
+import { collisionContact, isImmobileBuilding } from '../../combat/units/stats.js';
 import { setMovementBlockStatus, clearMovementBlockStatus } from './block_status.js';
 import { isHoovering, movementTypeOf, unitsShareCollisionPlane } from '../../combat/units/movement_mode.js';
+import { obstacleBlocksMovementForUnit } from '../../combat/units/obstacle_rules.js';
 
 const EPSILON = 1e-7;
 const SUBSTEPS = 5;
@@ -47,11 +48,12 @@ function hardBlockCauses(game, unit, start, intent, movable, obstacles, rectangl
   for (const other of movable) {
     if (other === unit || other.hp <= 0 || other.burrowed || other.ignoreUnitCollisions || unit.ignoreUnitCollisions ||
       !unitsShareCollisionPlane(unit, other)) continue;
-    const clearance = Math.hypot(unit.x - other.x, unit.y - other.y) - unit.collisionRadius - other.collisionRadius;
+    const clearance = -collisionContact(unit, other).overlap;
     if (clearance <= CONTACT_SLOP + 1)
       causes.add(`Contact with ${other.stats.name || other.stats.id || 'unit'} (${other.team === 0 ? 'blue' : 'red'} unit).`);
   }
   for (const obstacle of obstacles) {
+    if (!obstacleBlocksMovementForUnit(obstacle, unit)) continue;
     if (!obstacle.blocksAllMovementTypes && movementTypeOf(obstacle) !== movementType) continue;
     const obstacleRadius = obstacle.radius || obstacle.collisionRadius || 0;
     if (pointSegmentDistance(obstacle, start, end) <= unit.collisionRadius + obstacleRadius + CONTACT_SLOP)
@@ -166,7 +168,7 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
   const obstacles = [
     ...game.board.turrets.filter((obstacle) => obstacle.hp > 0),
     ...game.board.towers.filter((obstacle) => obstacle.hp > 0),
-    ...units.filter((obstacle) => (isImmobileBuilding(obstacle) ||
+    ...units.filter((obstacle) => (obstacle.isPhysicalObstacle || isImmobileBuilding(obstacle) ||
       (obstacle.stats?.mobileBuilding && !movingUnits?.has(obstacle))) && obstacle.hp > 0),
     ...(game.neutralDragon?.alive ? [{
       x: game.neutralDragon.x,
@@ -212,13 +214,11 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
           const b = movable[j];
           if (a.ignoreUnitCollisions || b.ignoreUnitCollisions) continue;
           if (!unitsShareCollisionPlane(a, b)) continue;
-          let dx = b.x - a.x;
-          let dy = b.y - a.y;
-          let distance = Math.hypot(dx, dy);
-          const overlap = a.collisionRadius + b.collisionRadius - distance;
+          const contact = collisionContact(a, b);
+          const overlap = contact.overlap;
           if (overlap <= CONTACT_SLOP) continue;
           maximumPenetration = Math.max(maximumPenetration, overlap);
-          const normal = distance > EPSILON ? { x: dx / distance, y: dy / distance } : directionForCoincident(i, j, a.team);
+          const normal = contact.normal;
           const invA = inverseMass.get(a);
           const invB = inverseMass.get(b);
           const sum = invA + invB;
@@ -240,15 +240,15 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
         }
         for (let oi = 0; oi < obstacles.length; oi++) {
           const obstacle = obstacles[oi];
+          if (!obstacleBlocksMovementForUnit(obstacle, unit)) continue;
           if (!obstacle.blocksAllMovementTypes && movementTypeOf(obstacle) !== movementTypeOf(unit)) continue;
-          let dx = unit.x - obstacle.x;
-          let dy = unit.y - obstacle.y;
-          let distance = Math.hypot(dx, dy);
-          const radius = unit.collisionRadius + (obstacle.radius || obstacle.collisionRadius || 0);
-          const overlap = radius - distance;
+          const contact = collisionContact(obstacle, unit);
+          const dx = contact.normal.x;
+          const dy = contact.normal.y;
+          const overlap = contact.overlap;
           if (overlap <= CONTACT_SLOP) continue;
           maximumPenetration = Math.max(maximumPenetration, overlap);
-          const normal = distance > EPSILON ? { x: dx / distance, y: dy / distance } : directionForCoincident(i, oi, unit.team);
+          const normal = { x: dx, y: dy };
           const amount = (overlap - CONTACT_SLOP) * RELAXATION;
           addCorrection(unit, normal.x * amount, normal.y * amount);
         }
@@ -327,21 +327,36 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
   // Report unresolved initial overlaps or an unusually dense jam without
   // reverting the whole frame to its previous position.
   let maximumRemainingOverlap = 0;
+  const remainingContacts = [];
   for (let i = 0; i < movable.length; i++) {
     const a = movable[i];
     for (let j = i + 1; j < movable.length; j++) {
       const b = movable[j];
       if (a.ignoreUnitCollisions || b.ignoreUnitCollisions) continue;
       if (!unitsShareCollisionPlane(a, b)) continue;
-      maximumRemainingOverlap = Math.max(
-        maximumRemainingOverlap,
-        a.collisionRadius + b.collisionRadius - Math.hypot(a.x - b.x, a.y - b.y),
-      );
+      const overlap = collisionContact(a, b).overlap;
+      maximumRemainingOverlap = Math.max(maximumRemainingOverlap, overlap);
+      if (overlap > 1) remainingContacts.push({
+        unitA: a.stats?.name || a.stats?.id || a.id,
+        unitAId: a.id,
+        teamA: a.team,
+        positionA: { x: Number(a.x.toFixed(2)), y: Number(a.y.toFixed(2)) },
+        unitB: b.stats?.name || b.stats?.id || b.id,
+        unitBId: b.id,
+        teamB: b.team,
+        positionB: { x: Number(b.x.toFixed(2)), y: Number(b.y.toFixed(2)) },
+        overlap: Number(overlap.toFixed(2)),
+      });
     }
   }
   if (maximumRemainingOverlap > 1)
     game.recordMovementDiagnostic?.('crowd-contact-iteration-limit', null, {
       maxOverlap: Number(maximumRemainingOverlap.toFixed(2)),
+      unresolvedContacts: remainingContacts.sort((a, b) => b.overlap - a.overlap).slice(0, 12),
+      movableUnitCount: movable.length,
+      fixedObstacleCount: obstacles.length,
+      solverIterations: CONTACT_ITERATIONS,
+      solverSubsteps: SUBSTEPS,
     });
 
   const hardBlockedMovers = new Set();

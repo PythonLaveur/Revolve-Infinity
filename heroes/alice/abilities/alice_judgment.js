@@ -17,11 +17,12 @@ function inZone(target, zone) {
   return Math.hypot(target.x - zone.x, target.y - zone.y) <= zone.radius + collisionRadiusOf(target);
 }
 
-function removeZone(alice) {
+function removeZone(game, alice) {
   const zone = alice.judgmentZone;
   if (!zone) return;
   for (const target of zone.affectedTargets.values())
     EffectSystem.remove(target, (effect) => effect.id === zone.effectId);
+  game.board.visualZones = (game.board.visualZones || []).filter((visualZone) => visualZone.id !== zone.visualZoneId);
   alice.judgmentZone = null;
 }
 
@@ -46,9 +47,11 @@ function applyZoneDefense(alice, zone, target, refresh = false) {
 }
 
 export function castAbility(game, alice, _data, context) {
-  removeZone(alice);
+  removeZone(game, alice);
+  const visualZoneId = `${abilityId}-visual-${alice.id}`;
   alice.judgmentZone = {
     abilityId,
+    visualZoneId,
     x: context.x,
     y: context.y,
     radius: judgmentData.radius,
@@ -59,6 +62,14 @@ export function castAbility(game, alice, _data, context) {
     affectedTargets: new Map(),
     effectId: `${abilityId}-defense-${alice.id}`,
   };
+  game.board.visualZones ||= [];
+  game.board.visualZones.push({
+    id: visualZoneId,
+    x: context.x,
+    y: context.y,
+    radius: judgmentData.radius,
+    visual: { spriteKey: 'aliceJudgmentArena', opacity: 0.94, stroke: '#e8c5ff' },
+  });
   // The chosen H.A.I. target stays fixed for the full zone lifetime.
   game.addEvent(`${alice.stats.name} invoque les chevaliers de l’Aube.`, alice.team);
   return { handled: true };
@@ -153,7 +164,7 @@ export function onTurnEnd(game, alice) {
   if (!zone || game.turns.currentTeam !== alice.team) return;
   strikeZone(game, alice, zone);
   zone.remainingOwnerTurns -= 1;
-  if (zone.remainingOwnerTurns <= 0) removeZone(alice);
+  if (zone.remainingOwnerTurns <= 0) removeZone(game, alice);
 }
 
 export default { abilityId, castAbility, onPostMovementFrame, onTurnEnd };

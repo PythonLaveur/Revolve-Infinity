@@ -2,8 +2,7 @@ import { NEUTRAL_DRAGON_STATS } from '../stats/dragons/dragon.js';
 
 export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem extends Base {
   restoreDragonWaterBuff(player) {
-    const stacks = player.dragonStacks.water;
-    if (!stacks) return 0;
+    const teamStacks = player.dragonStacks.water;
     const perStack = NEUTRAL_DRAGON_STATS.teamBuffs.find((buff) => buff.id === 'water').maxHealthRegenPerStack;
     let totalHealed = 0;
     const units = [
@@ -13,7 +12,11 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
     ];
     for (const unit of units) {
       if (unit.hp <= 0) continue;
-      const healed = this.applyHealing(unit, unit.maxHp * perStack * stacks);
+      const bonusStacks = unit.effects?.reduce((total, effect) => total +
+        (effect.elementalStackEquivalent?.element === 'water'
+          ? Math.max(0, Number(effect.elementalStackEquivalent.count) || 0)
+          : 0), 0) || 0;
+      const healed = this.applyHealing(unit, unit.maxHp * perStack * (teamStacks + bonusStacks));
       if (healed > 0) {
         totalHealed += healed;
       }
@@ -51,13 +54,20 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
       if (attacker.stats.isNeutralMonster)
         return attacker.camp?.attackTargetForTeam(attacker, player.team) || null;
 
+      if (attacker.movementObstacleTargetId) {
+        const obstacleTarget = this.board.troops.find((unit) => unit.id === attacker.movementObstacleTargetId && unit.hp > 0);
+        if (obstacleTarget && attacker.canTarget(obstacleTarget) && attacker.attackDistanceTo(obstacleTarget) <= attacker.attackRangeAgainst(obstacleTarget))
+          return obstacleTarget;
+        if (!obstacleTarget || obstacleTarget.hp <= 0) attacker.movementObstacleTargetId = null;
+      }
+
       const enemies = this.targetsFor(attacker);
       attacker.validateFocus(enemies);
-      if (!attacker.focus || attacker.attackDistanceTo(attacker.focus) > attacker.attackRange)
+      if (!attacker.focus || attacker.attackDistanceTo(attacker.focus) > attacker.attackRangeAgainst(attacker.focus))
         attacker.updateFocus(enemies);
       const eligible = attacker.eligibleTargets(enemies);
       return attacker.focus && eligible.includes(attacker.focus) &&
-        attacker.attackDistanceTo(attacker.focus) <= attacker.attackRange
+        attacker.attackDistanceTo(attacker.focus) <= attacker.attackRangeAgainst(attacker.focus)
         ? attacker.focus
         : null;
     };
@@ -118,7 +128,7 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
         } else {
           attacks.push(targetless
             ? `${this.teamName(player.team)} ${troop.stats.name} used ${troop.stats.basicAttack.name || 'its basic action'}`
-            : troop.stats.attackStyle === 'ranged'
+            : troop.attackStyleAgainst(target) === 'ranged'
               ? `${this.teamName(player.team)} ${troop.stats.name} launched a projectile toward ${targetName}`
               : `${this.teamName(player.team)} ${troop.stats.name} dealt ${result} ${troop.stats.basicAttack.damageType} damage to ${targetName}`);
         }

@@ -6,6 +6,7 @@ export class AbilityCard {
     this.name = data.name;
     this.apCost = data.apCost;
     this.acCost = data.acCost;
+    this.costDisplayText = data.costDisplayText || null;
     this.color = '#a08cff';
   }
 }

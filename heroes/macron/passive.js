@@ -1,5 +1,6 @@
 import { HERO_STATS } from '../../stats/heroes/macron/index.js';
 import { effectWeightOf } from '../../combat/units/effect_weight.js';
+import { EFFECT_ICON_URLS } from '../../assets/heroes/effect_icons.js';
 
 export { HERO_STATS };
 export const heroId = 'macron';
@@ -11,8 +12,9 @@ function stealStat(game, macron, victim, attribute, fraction, duration, attackId
   const amount = Math.max(0, (victim.effectiveAttributes?.[attribute] ?? victim.stats?.[attribute] ?? 0) * fraction);
   if (!amount) return;
   const effectId = `macron-steal-${attribute}-${attackId}`;
-  victim.addEffect({ id: effectId, type: 'stat-steal', category: 'debuff', displayLabel: `-${attribute.toUpperCase()} stolen`, flatStatModifiers: { [attribute]: -amount }, remainingTurns: duration, sourceUnit: macron });
-  macron.addEffect({ id: effectId, type: 'stat-steal', category: 'buff', displayLabel: `+${attribute.toUpperCase()} stolen`, flatStatModifiers: { [attribute]: amount }, remainingTurns: duration, sourceUnit: macron });
+  const iconUrl = EFFECT_ICON_URLS[attribute === 'apt' ? 'macronAptSteal' : 'macronAtkSteal'];
+  victim.addEffect({ id: effectId, type: 'stat-steal', category: 'debuff', displayLabel: `${attribute.toUpperCase()} stolen`, iconUrl, flatStatModifiers: { [attribute]: -amount }, remainingTurns: duration, sourceUnit: macron });
+  macron.addEffect({ id: effectId, type: 'stat-steal', category: 'buff', displayLabel: `${attribute.toUpperCase()} stolen`, iconUrl, flatStatModifiers: { [attribute]: amount }, remainingTurns: duration, sourceUnit: macron });
 }
 
 function chooseChampionTarget(game, macron, attribute, arena) {

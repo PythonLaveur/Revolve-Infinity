@@ -7,9 +7,9 @@ export function castAbility(game, macron, data, context) {
   if (data.id !== abilityId) return;
   const end = { x: context.x, y: context.y };
   const length = Math.hypot(end.x - macron.x, end.y - macron.y);
-  if (length > data.dashDistance) {
-    end.x = macron.x + (end.x - macron.x) / length * data.dashDistance;
-    end.y = macron.y + (end.y - macron.y) / length * data.dashDistance;
+  if (length > data.range) {
+    end.x = macron.x + (end.x - macron.x) / length * data.range;
+    end.y = macron.y + (end.y - macron.y) / length * data.range;
   }
   const radius = macron.collisionRadius;
   end.x = Math.max(radius, Math.min(game.board.width - radius, end.x));

@@ -1,6 +1,7 @@
 import { applyResistance, scaleDamage } from '../units/damage.js';
 import { collisionRadiusOf, edgeDistanceBetween, edgeDistanceToPoint, isBuildingTarget } from '../units/stats.js';
 import { movementTypeOf } from '../units/movement_mode.js';
+import { GAME_PARAMS } from '../../stats/constants/index.js';
 
 const hasDirectAbilityDamage = (data) => Boolean(data.damage || data.damageFraction || data.targetMaxHpFraction || (data.scaling && data.damageType));
 
@@ -30,7 +31,8 @@ export function cast(game, card, caster, x, y, target = null) {
       game.message = 'Only your own troops can cast abilities';
       return false;
     }
-    if (data.troop !== caster.stats.id) {
+    const temporaryTeamAction = card.allowAnyAlliedCaster && card.temporaryAction && card.ownerTeam === caster.team;
+    if (data.troop !== caster.stats.id && !temporaryTeamAction) {
       game.message = `${caster.stats.name} can only cast its own abilities`;
       return false;
     }
@@ -40,9 +42,9 @@ export function cast(game, card, caster, x, y, target = null) {
       return false;
     }
     const castCosts = game.applyHeroHook(caster, 'getCastCosts', data, target, card, x, y) || {};
-    const apCost = castCosts.apCost ?? data.apCost;
+    const apCost = castCosts.apCost ?? card.apCostOverride ?? card.apCost ?? data.apCost;
     const acCost = castCosts.acCost ?? data.acCost;
-    const targeting = data.targeting || (data.heal ? 'self' : 'area');
+    const targeting = card.targetingOverride || data.targeting || (data.heal ? 'self' : 'area');
     if (targeting === 'unit') {
       const isAlly = target?.team === caster.team && target !== caster;
       const isEnemy = target?.team !== caster.team;
@@ -59,6 +61,7 @@ export function cast(game, card, caster, x, y, target = null) {
         : (isArenaStructure || isNeutralDragon) && (hasDirectAbilityDamage(data) || data.targetArenaStructures) && data.targetTeam !== 'ally';
       const valid =
         target &&
+        target.directTargetable !== false &&
         !target.isUntargetable &&
         targetAllowed &&
         target.hp > 0 &&
@@ -146,7 +149,7 @@ export function cast(game, card, caster, x, y, target = null) {
       x, y, target, card, actionId: actionData.actionInstanceId, teleportDestination, dashPath, summonPlacement,
     });
     if (customCast?.continueTargeting) {
-      game.targetingContinuation = { caster, card, abilityId: data.id };
+      game.targetingContinuation = { caster, card, abilityId: data.id, previewData: customCast.previewData || null };
       game.message = customCast.message || 'Choose the next targeting point';
       return true;
     }
@@ -344,7 +347,7 @@ export function applyAbilityToTarget(game, data, caster, target, teleportDestina
         rangeEffect &&
         target.focus &&
         typeof target.attackDistanceTo === 'function' &&
-        target.attackDistanceTo(target.focus) > target.attackRange
+        target.attackDistanceTo(target.focus) > target.attackRangeAgainst(target.focus)
       ) target.focus = null;
     }
     if (data.defenseArmor || data.defenseMagicResist) {
@@ -441,9 +444,10 @@ export function damageWithAbility(game, data, caster, target, damageFlags = {}) 
     const hpFractionDamage = Math.round(
       (target.maxHp || 0) * ((data.damageFraction || 0) + (data.targetMaxHpFraction || 0)),
     );
-    const raw = Math.round(
+    const rawBase = Math.round(
       (data.damage || 0) + scaleDamage(caster.effectiveScalingStats, data.scaling || {}) + hpFractionDamage,
     );
+    const raw = game.modifyPreMitigationDamage(target, rawBase, caster, { damageType: type, ...damageFlags });
     const resistance =
       type === 'magic'
         ? (target.magicResist ?? target.stats?.magicResist ?? 0)

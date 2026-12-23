@@ -76,6 +76,7 @@ export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem e
         const healthDamage = this.applyDamage(target, damage, zone.caster, {
           ranged: true,
           damageType: 'magic',
+          damageOverTime: true,
           alsoHitsAir,
           mitigationRatio: raw > 0 ? Math.max(0, Math.min(1, applyResistance(raw, target.magicResist, 'magic', 0, zone.caster.magicPenPercent) / raw)) : 1,
         });

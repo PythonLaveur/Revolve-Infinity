@@ -112,5 +112,5 @@ Pour l'ordre précis des appels, des effets différés et des callbacks d'unité
 
 - [Draft](draft.md) · [Combat et effets](combat.md) · [Mouvement et carte](movement.md)
 - [Ressources et Académie](resources-and-academy.md) · [Jungle](jungle.md) · [Dragon neutre](dragons.md)
-- [Claire](heroes/claire.md)
+- [Règles techniques spécifiques aux héros](heroes/README.md)
 - Constantes globales : `stats/constants/global.js`; constantes de carte : `stats/maps/arena_1.js`.

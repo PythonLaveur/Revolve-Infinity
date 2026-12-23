@@ -20,6 +20,14 @@ const iconFiles = {
   alice_charge: 'alice-charge.png',
   alice_gauntlet: 'alice-gauntlet.png',
   alice_judgment: 'alice-judgment.png',
+  medhi_tranquillisant: 'medhi-tranquillisant.png',
+  medhi_vanne: 'medhi-vanne.png',
+  medhi_tout_feu_tout_flamme: 'medhi-tout-feu.png',
+  medhi_transfusion: 'medhi-tout-feu.png',
+  trump_customs_border: 'trump-customs-border.png',
+  trump_build_the_wall: 'trump-build-the-wall.png',
+  trump_everyone_has_a_price: 'trump-everyone-has-a-price.png',
+  trump_hostile_takeover: 'trump-hostile-takeover.png',
 };
 
 export const ABILITY_ICON_URLS = Object.fromEntries(
@@ -36,4 +44,6 @@ export const HERO_PASSIVE_ICON_URLS = {
   eli: new URL('./ability-icons/eli-affinite-mecanique.png', import.meta.url).href,
   claire: new URL('./ability-icons/claire-passive.png', import.meta.url).href,
   alice: new URL('./ability-icons/alice-passive.png', import.meta.url).href,
+  medhi: new URL('./ability-icons/medhi-passive.png', import.meta.url).href,
+  trump: new URL('./ability-icons/trump-passive.png', import.meta.url).href,
 };

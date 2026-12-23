@@ -62,10 +62,10 @@ test('attack preference does not change sight and aggro only changes target prio
   assert.equal(attacker.stats.aggro, 1);
 });
 
-test('melee units cannot target air units unless their stat sheet explicitly allows it', () => {
+test('attackTypes alone controls whether a melee unit can target air', () => {
   const melee = new Troop({
     id: 'melee-test', name: 'Melee', attackStyle: 'melee', movementType: 'ground',
-    attackTypes: ['ground', 'air'], hp: 100, atk: 10, apt: 0, force: 0,
+    attackTypes: ['ground'], hp: 100, atk: 10, apt: 0, force: 0,
     armor: 0, magicResist: 0, movement: 0, range: 20, attackCost: 10,
     initialAC: 10, basicAttack: { damageType: 'physical', scaling: { atk: 1 } },
   }, 0, 0, 0);
@@ -73,6 +73,14 @@ test('melee units cannot target air units unless their stat sheet explicitly all
   const ground = { stats: { movementType: 'ground' } };
   assert.equal(melee.canTarget(ground), true);
   assert.equal(melee.canTarget(aerial), false);
-  melee.stats.canTargetAir = true;
+  melee.stats.attackTypes = ['ground', 'air'];
   assert.equal(melee.canTarget(aerial), true);
+});
+
+test('ground melee cannot target an aerial melee unit unless it is currently hoovering', () => {
+  const melee = new Troop(troopStats({ attackTypes: ['ground'] }), 0, 0, 0);
+  const aerialMelee = new Troop(troopStats({ movementType: 'air', attackTypes: ['ground', 'air'] }), 1, 40, 0);
+  assert.equal(melee.canTarget(aerialMelee), false);
+  aerialMelee.addEffect({ id: 'hoovering-test', type: 'hoovering', remainingTurns: 2 });
+  assert.equal(melee.canTarget(aerialMelee), true);
 });

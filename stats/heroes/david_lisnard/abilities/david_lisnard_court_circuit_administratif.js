@@ -4,7 +4,7 @@ export const ABILITY = {
   name: 'Court-circuit administratif',
   troop: 'david_lisnard',
   apCost: 200,
-  acCost: 0,
+  acCost: 5,
   targeting: 'direction',
   precision: 1,
   targetTeam: 'enemy',
@@ -19,6 +19,7 @@ export const ABILITY = {
   empoweredRecast: true,
   recastRangePerEnergy: 0.5,
   recastDamageMultiplierPerEnergy: 0.01,
-  description: 'Fonce dans la direction visée, traverse les unités, blesse les ennemis croisés et gagne de l’énergie pour chaque cible touchée. À partir de 50 énergie, consomme toute son énergie et peut relancer la compétence; la portée et les dégâts de cette seconde charge augmentent avec l’énergie consommée.',
+  description:
+    'Fonce dans la direction visée, traverse les unités, blesse les ennemis croisés et gagne de l’énergie pour chaque cible touchée. À partir de 50 énergie, consomme toute son énergie et peut relancer la compétence; la portée et les dégâts de cette seconde charge augmentent avec l’énergie consommée.',
 };
 export default ABILITY;

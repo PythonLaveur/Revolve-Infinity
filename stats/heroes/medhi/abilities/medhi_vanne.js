@@ -1,0 +1,23 @@
+export const ABILITY = {
+  id: 'medhi_vanne',
+  name: 'Vanne',
+  troop: 'medhi',
+  apCost: 150,
+  acCost: 0,
+  targeting: 'self',
+  radius: 98,
+  castVisualOpacity: 0.62,
+  duration: 4,
+  referenceHealFraction: 0.1,
+  auraMinimumConsumedEffects: 3,
+  auraRadius: 98,
+  auraDuration: 4,
+  auraDamageReductionAptMultiplier: 0.6,
+  auraDamageOverTimeMultiplier: 2,
+  laughterEnergyGainMultiplier: 1.4,
+  laughterHealingBypassFraction: 0.4,
+  sourceHealingBypassFraction: 0.8,
+  referenceDuration: 4,
+  description: 'Applique Rire aux héros alliés proches, consomme leurs T’as la réf ? et soigne Medhi de 10 % de ses PV maximum par effet. À partir de 3 effets consommés, une aura réduit les dégâts reçus par les héros affectés par Rire de 60 % de l’APT de Medhi, le double contre les dégâts sur la durée.',
+};
+export default ABILITY;

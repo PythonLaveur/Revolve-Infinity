@@ -4,8 +4,17 @@ import { unitsShareCollisionPlane } from '../../combat/units/movement_mode.js';
 import { Troop } from '../../combat/units/troop.js';
 import { applyAcademyUpgrades } from '../../academy/academy.js';
 import { planDeploymentPushes, resolveDeploymentPushes, resolveMovementCollisions, canMoveSegment } from '../movement/pathfinding.js';
+import { deploymentCompanionPositions } from './deployment_formation.js';
 
 export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
+  applyDeploymentStun(troop) {
+    troop.addEffect({
+      id: `deployment-stun-${troop.id}`,
+      type: 'stun',
+      displayLabel: 'Deployment stun',
+      remainingTurns: GAME_PARAMS.deployment.stunDurationTurns,
+    });
+  }
   academyStatsForDeployment(baseStats, team) {
     if (!baseStats) return baseStats;
     const player = this.players[team];
@@ -13,7 +22,8 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     if (!progress?.upgradeIds.length) return baseStats;
     return applyAcademyUpgrades(baseStats, progress.upgradeIds);
   }
-  addTroop(troop, { resolve = true, registerWithPlayer = true } = {}) {
+  addTroop(troop, { resolve = true, registerWithPlayer = true, deploymentStun = false } = {}) {
+    if (deploymentStun) this.applyDeploymentStun(troop);
     if (resolve) {
       const resolution = this.resolveDeploymentPushes([troop], {
         timeLimitMs: GAME_PARAMS.deployment.summonPushBudgetMs,
@@ -68,13 +78,10 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     const squadId = squadSize > 1 ? `${player.team}-${this.squadCounter}` : null;
     const troops = positions.map((position) => {
       const troop = new Troop(stats, player.team, position.x, position.y);
+      troop.directCardDeployment = true;
+      troop.deploymentCardId = card.troopId;
       if (squadId) troop.squadId = squadId;
-      troop.addEffect({
-        id: `deployment-stun-${troop.id}`,
-        type: 'stun',
-        displayLabel: 'Deployment stun',
-        remainingTurns: GAME_PARAMS.deployment.stunDurationTurns,
-      });
+      this.applyDeploymentStun(troop);
       return troop;
     });
     const displacementPlan = this.planDeploymentPushes(troops, {
@@ -170,7 +177,11 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
       }
       positions.push(placement);
     }
-    return { valid: true, positions, message: '' };
+    const previewPositions = [
+      ...positions.map((position) => ({ ...position, troopId: card.troopId })),
+      ...deploymentCompanionPositions(stats, x, y, team),
+    ];
+    return { valid: true, positions, previewPositions, message: '' };
   }
   findFreeSpawnPosition(team, x, y, stats, occupied = []) {
     return this.findPlacementPosition(team, x, y, stats, occupied, false);

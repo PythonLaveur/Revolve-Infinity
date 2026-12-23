@@ -18,15 +18,17 @@ Coût : **100 AP**, **0 AC**.
 
 ## Compétence 2 — Gantelet
 
-Pendant **2 tours**, Alice réduit les dégâts reçus de **35 %**. La réduction passe à **70 %** contre une attaque à distance dont la source est à plus de **112 unités bord-à-bord**, ainsi que contre toute attaque de son ennemi marqué **H.A.I.**
+Alice se couvre d’une bulle d’énergie violette pendant **2 tours**. Elle réduit les dégâts reçus de **35 %**, ou de **70 %** contre les attaques à distance dont la source est à plus de **112 unités bord-à-bord** et contre toute attaque de son ennemi marqué **H.A.I.** La bulle est visible autour de son icône et l’effet apparaît dans sa liste d’effets.
 
-À expiration, le gantelet tire un projectile sur chaque héros ennemi dans un arc de **10°** devant Alice. La portée est de **112 unités**, portée à **168 unités** contre H.A.I. Chaque projectile inflige **150 % de l’APT en dégâts magiques**; les dégâts sont triplés si la cible possède un bouclier. Les héros touchés sont réduits au silence pendant **2 tours**.
+À l’expiration de la bulle, Alice reçoit une carte de réactivation gratuite qui reste jouable pendant **2 tours**. En la sélectionnant, le joueur vise un cône de **45°** devant Alice. L’aperçu montre ce cône avant le lancement. Alice concentre la bulle vers un point devant elle, puis libère la vague après une animation de **1 seconde** : des éclairs violets en dessinent d’abord la concentration, puis l’illustration de la vague d’énergie apparaît.
 
-Coût : **250 AP**, **6 AC**.
+La vague frappe les héros ennemis dans le cône à **112 unités**; H.A.I. peut être atteint jusqu’à **168 unités**. Elle inflige **150 % de l’APT en dégâts magiques**, triplés contre les boucliers, et réduit les héros touchés au silence pendant **2 tours**. Les dégâts et le silence sont appliqués à la fin de l’animation. La réactivation ne coûte ni AP ni AC et ne pioche ni ne remplace de carte.
+
+Coût initial : **250 AP**, **6 AC**.
 
 ## Compétence 3 — Jugement de l’Aube
 
-Alice place une zone de rayon **84 unités**, à portée **140 unités**. Elle dure **8 tours propres à Alice**. Tant que la zone existe, H.A.I. ne change pas de cible.
+Alice place une zone de rayon **84 unités**, à portée **140 unités**. Elle dure **8 tours propres à Alice**. Tant que la zone existe, H.A.I. ne change pas de cible. L’illustration d’arène fournie est centrée sur la zone et mise à l’échelle selon son rayon; elle ne modifie ni les collisions ni la géométrie de gameplay.
 
 Les ennemis présents dans la zone perdent de l’armure et de la résistance magique : chaque réduction vaut **100 % de l’APT + 50 % de la pénétration fixe correspondante** pour l’armure, et **100 % de l’APT + 30 % de la pénétration magique fixe** pour la résistance magique.
 

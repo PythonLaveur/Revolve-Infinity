@@ -1,0 +1,26 @@
+export const ABILITY = {
+  id: 'trump_everyone_has_a_price',
+  name: 'Everyone Has a Price',
+  troop: 'trump',
+  apCost: 0,
+  costDisplayText: '25% Ink',
+  acCost: 0,
+  targeting: 'unit',
+  targetTeam: 'enemy',
+  targetRange: 168,
+  targetArenaStructures: true,
+  duration: 20,
+  firstActivationInkFraction: 0.25,
+  secondActivationInkFraction: 0.4,
+  secondActivationLifetimeTurns: 6,
+  statTheftFraction: 0.1,
+  dragonFictionalInkCost: 800,
+  takeoverStatMultiplier: 0.75,
+  takeoverChoicePoolSize: 3,
+  takeoverAbilityCount: 2,
+  takeoverAbilityApMultiplier: 0.75,
+  dragonAbilityIds: ['trump_dragon_shield', 'trump_dragon_breath', 'trump_dragon_blessing'],
+  description:
+    'Pay 25% of a target’s deployment Ink cost to steal 10% of its combat attributes, movement, AC regeneration, size, mass and current/max HP; these bonuses are added to Trump and his living eagles. If the marked target or its complete squad is eliminated, Hostile Takeover becomes available for six turns and costs 40% of the target card’s Ink cost. It can be played after Trump dies. Redeploy the full target squad, then choose two of its three active skills. The neutral dragon is also a valid target at a fictional 800 Ink cost; it returns without a shield and offers three dragon skills. Other jungle monsters are invalid targets.',
+};
+export default ABILITY;

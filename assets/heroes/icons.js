@@ -17,6 +17,9 @@ const iconFiles = {
   macron: 'macron.png',
   claire: 'claire.png',
   alice: 'alice.png',
+  medhi: 'medhi.png',
+  trump: 'trump.png',
+  trump_eagle: '../summons/trump-eagle.png',
 };
 
 export const UNIT_ICON_URLS = Object.fromEntries(
@@ -38,4 +41,6 @@ export const HERO_SPLASH_URLS = {
   macron: new URL('./splash/macron.png', import.meta.url).href,
   claire: new URL('./splash/claire.png', import.meta.url).href,
   alice: new URL('./splash/alice.png', import.meta.url).href,
+  medhi: new URL('./icons/medhi.png', import.meta.url).href,
+  trump: new URL('./splash/trump.png', import.meta.url).href,
 };

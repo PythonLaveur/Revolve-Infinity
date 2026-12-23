@@ -1,4 +1,4 @@
-import { RADIUS_PER_SIZE } from '../../combat/units/stats.js';
+import { collisionRadiusOf } from '../../combat/units/stats.js';
 import { clearMovementBlockStatus } from '../movement/block_status.js';
 
 export const ManualMovementSystem = (Base) => class ManualMovementSystem extends Base {
@@ -13,6 +13,9 @@ export const ManualMovementSystem = (Base) => class ManualMovementSystem extends
       return false;
     }
     unit.validateFocus(this.targetsFor(unit));
+    const focusToPreserve = unit.focus && unit.attackDistanceTo(unit.focus) <= unit.attackRangeAgainst(unit.focus)
+      ? unit.focus
+      : null;
     const wasEvacuating = unit.isVortexEvacuating;
     const isEvacuatingFromCentral = !this.isAirUnit(unit) && this.board.centralHazard.phase === 'warning' &&
       this.isOnCentralPassage(unit.x, unit.y);
@@ -52,29 +55,33 @@ export const ManualMovementSystem = (Base) => class ManualMovementSystem extends
         furthest = candidate;
       } else high = test;
     }
-    if (
-      unit.focus &&
-      !isEvacuatingFromCentral &&
-      Math.max(
-        0,
-        Math.hypot(furthest.x - unit.focus.x, furthest.y - unit.focus.y) -
-          (unit.focus.type === 'base' || unit.focus.layer
-            ? unit.focus.radius
-              : unit.focus.collisionRadius || RADIUS_PER_SIZE),
-      ) > unit.attackRange
-    ) {
-      unit.isVortexEvacuating = wasEvacuating;
-      this.message = 'Movement would move the focus outside attack range';
-      return false;
-    }
     if (low < 1) {
       unit.isVortexEvacuating = wasEvacuating;
       this.message = 'Movement blocked';
       return false;
     }
+    let replacementFocus = null;
+    if (focusToPreserve && !isEvacuatingFromCentral) {
+      const focusDistanceAtDestination = Math.max(0,
+        Math.hypot(furthest.x - focusToPreserve.x, furthest.y - focusToPreserve.y) -
+          collisionRadiusOf(unit) - collisionRadiusOf(focusToPreserve));
+      if (focusDistanceAtDestination > unit.attackRangeAgainst(focusToPreserve)) {
+        replacementFocus = unit.selectTarget(this.targetsFor(unit), {
+          maxRange: unit.sightRange,
+          dynamicAttackRange: true,
+          position: furthest,
+        });
+        if (!replacementFocus || replacementFocus === focusToPreserve) {
+          unit.isVortexEvacuating = wasEvacuating;
+          this.message = 'Movement would leave attack range without another target in range';
+          return false;
+        }
+      }
+    }
     const movementCost = this.movementCostForSegment(unit, unit, furthest);
     unit.movementRemaining -= movementCost / unit.movementSpeedMultiplier;
     unit.waypoints = [{ x: furthest.x, y: furthest.y }];
+    if (replacementFocus) unit.focus = replacementFocus;
     clearMovementBlockStatus(unit);
     this.message = `Moved ${Math.round(low)}; ${Math.round(unit.movementRemaining)} movement left`;
     return true;

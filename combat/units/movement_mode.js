@@ -1,9 +1,11 @@
 export function movementTypeOf(unit) {
+  if (unit?.effects?.some((effect) => effect.type === 'hoovering')) return 'ground';
   return unit?.airborne || unit?.stats?.movementType === 'air' ? 'air' : 'ground';
 }
 
 export function isHoovering(unit) {
-  return Boolean(unit?.hoovering && movementTypeOf(unit) !== 'air');
+  return Boolean(unit?.effects?.some((effect) => effect.type === 'hoovering') ||
+    (unit?.hoovering && movementTypeOf(unit) !== 'air'));
 }
 
 export function unitSizeOf(unit) {

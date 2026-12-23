@@ -5,7 +5,7 @@ import { Hand } from './cards/hand.js';
 import { ACADEMY_LEVEL_COSTS, ACADEMY_MAX_LEVEL, academyUpgradeById } from '../academy/academy.js';
 
 export const RESOURCE_STATS = {
-  hunt: { min: 0, max: 2, step: 0.5, startingValue: 1, apPerStep: 25 },
+  hunt: { min: 0, max: 2, step: 0.5, startingValue: 0, apPerStep: 25 },
   teamXpBarMaximum: 2000,
 };
 
@@ -40,6 +40,12 @@ export class Player {
   generate() {
     this.ink = Math.min(GAME_PARAMS.economy.maxInk, this.ink + GAME_PARAMS.economy.inkPerTurn);
     this.ap = Math.min(GAME_PARAMS.economy.maxAP, this.ap + GAME_PARAMS.economy.APPerTurn);
+  }
+
+  loseInk(amount) {
+    const lost = Math.min(Math.max(0, Number(this.ink) || 0), Math.max(0, Number(amount) || 0));
+    this.ink -= lost;
+    return lost;
   }
 
   setHuntLevel(requestedLevel) {

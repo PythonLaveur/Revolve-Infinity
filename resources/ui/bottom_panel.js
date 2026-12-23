@@ -28,16 +28,21 @@ function makeCard(card, {
   if (!preview && redrawMode && card.kind === 'ability' && !isTemporaryAction) el.classList.add('redraw-candidate');
   if (!preview && selectedRedraw.includes(card) && !isTemporaryAction) el.classList.add('selected-redraw');
   const cost = card.kind === 'troop' ? card.inkCost : card.apCost;
-  const heroMissing = !preview && card.kind === 'ability' && !heroesInPlay.has(card.troopId);
+  const payerEnergy = card.resourcePayerUnitId
+    ? abilityOwners.find((unit) => unit.id === card.resourcePayerUnitId)?.energy || 0
+    : 0;
+  const availableResourceValue = resourceAmount + payerEnergy * (card.energyApValue || 0);
+  const heroMissing = !preview && card.kind === 'ability' && !card.allowAnyAlliedCaster && !heroesInPlay.has(card.troopId);
   const matchingReadyHero = card.kind === 'ability' && activeTroop?.team === playerTeam &&
-    activeTroop.stats.id === card.troopId && activeTroop.hp > 0 && !activeTroop.stunned && !activeTroop.burrowed &&
+    (card.allowAnyAlliedCaster ? card.ownerTeam === playerTeam : activeTroop.stats.id === card.troopId) &&
+    activeTroop.hp > 0 && !activeTroop.stunned && !activeTroop.burrowed &&
     activeTroop.ac >= (card.acCost || 0) && !activeTroop.effects.some((effect) => effect.type === 'silence');
   const playable = card.kind === 'troop'
     ? resourceAmount >= cost
-    : !heroMissing && matchingReadyHero && resourceAmount >= cost;
+    : !heroMissing && matchingReadyHero && availableResourceValue >= cost;
   if (!preview && playable && (card.kind !== 'ability' || matchingReadyHero)) el.classList.add('playable-card');
   if (!preview) {
-    const ratio = cost > 0 ? Math.max(0, Math.min(1, resourceAmount / cost)) : 1;
+    const ratio = cost > 0 ? Math.max(0, Math.min(1, availableResourceValue / cost)) : 1;
     if (ratio < 1) el.classList.add('resource-locked');
     el.style.setProperty('--blocked-portion', `${(1 - ratio) * 100}%`);
   }
@@ -46,7 +51,7 @@ function makeCard(card, {
     ? UNIT_ICON_URLS[card.troopId]
     : ABILITY_ICON_URLS[card.abilityId];
   const typeLabel = card.temporaryLabel || (card.kind === 'troop' ? 'HERO' : 'SKILL');
-  el.innerHTML = `<div class="card-cost">${cost}</div><div class="card-art" style="--card:${card.color}">${!cardIconUrl ? (card.kind === 'troop' ? card.icon || 'V' : '✦') : ''}</div><div class="card-name">${card.name}</div><div class="card-type">${typeLabel}</div>`;
+  el.innerHTML = `<div class="card-cost">${card.costDisplayText || cost}</div><div class="card-art" style="--card:${card.color}">${!cardIconUrl ? (card.kind === 'troop' ? card.icon || 'V' : '✦') : ''}</div><div class="card-name">${card.name}</div><div class="card-type">${typeLabel}</div>`;
   if (heroMissing) {
     const cross = document.createElement('span');
     cross.className = 'card-no-hero';
@@ -91,7 +96,9 @@ export class BottomPanel {
   render(game, onSelect, activeTroop = null, onInfo = null, selectedRedraw = [], selectedCard = null, redrawMode = false) {
     const player = game.activePlayer();
     const abilityOwners = game.board.troops
-      .filter((troop) => troop.hp > 0 && troop.team === player.team && !troop.isClone && !troop.isMinion && !troop.isSummon && !troop.stats.isBuilding);
+      .filter((troop) => troop.hp > 0 && troop.team === player.team && !troop.isClone && !troop.isSummon &&
+        !troop.stats.isBuilding && (troop.isControllableMinion && troop.borrowedAbilityIds?.length ||
+          (!troop.isMinion && !troop.stats.isMinion && !troop.stats.isSummon)));
     const heroesInPlay = new Set(abilityOwners
       .map((troop) => troop.stats.id));
     const rows = [

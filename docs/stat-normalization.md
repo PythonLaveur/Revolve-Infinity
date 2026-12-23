@@ -31,7 +31,7 @@ The selected role baselines are design estimates for this roster, not claims tha
 | Susan | 292 | 0% | 0% | 0% | 0% | **292** |
 | Sentinel | 250 | 0% | 8% | 7% | 8% | 308 |
 | Claire | 145 | 8% | 0% | 3% | 0% | **161** |
-| Vanguard | 310 | 0% | 10% | 8% | 12% | 403 |
+| Medhi | 310 | 0% | 10% | 8% | 12% | 403 |
 | Warden | 235 | 0% | 8% | 6% | 2% | 272 |
 
 Resistance profiles are role-based. The average remains 50 / 50; fragile skirmishers sit lower, while tanks and specialists trade one resistance type against the other. Resistance bonuses compensate for percent penetration; specialist bonuses compensate for opponents choosing whichever damage type is more effective. The bonuses are balance allowances folded into HP, not extra runtime effects.
@@ -75,7 +75,7 @@ Minion and jungle-monster basic attacks use that ratio directly as their primary
 | Scout | 14 | ATK 18 | 8 |
 | Sentinel | 14 | ATK 18 | 8 |
 | Claire | 41 | ATK 31.5 | 13 |
-| Vanguard | 40 | ATK 22 | 18 |
+| Medhi | 40 | ATK 22 | 18 |
 | Warden | 14 | ATK 18 | 8 |
 
 ## Turrets

@@ -3,6 +3,7 @@ export const NEUTRAL_DRAGON_STATS = {
   id: 'neutral_dragon',
   name: 'Island Dragon',
   size: 2.5,
+  mass: 4,
   criticalChance: 0,
   criticalDamage: 0,
   tenacity: 0,
@@ -21,6 +22,7 @@ export const NEUTRAL_DRAGON_STATS = {
   splashFixedDamageFraction: 0.4,
   aerialAttackVulnerability: 1.25,
   teamXpPerKill: 400,
+  mass: 4,
   teamBuffs: [
     {
       id: 'fire',

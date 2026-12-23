@@ -1524,7 +1524,10 @@ canvas {
 .summary-table-wrap th:first-child, .summary-table-wrap td:first-child { text-align: left; }
 .summary-table-wrap .team-0 { color: #55e1dd; }
 .summary-table-wrap .team-1 { color: #ff6978; }
-.match-report-actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.match-report-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.download-match-report { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; color: #10151b; background: #54dce2; border: 1px solid #7af2f0; border-radius: 6px; font: 800 12px/1 Segoe UI, sans-serif; text-decoration: none; cursor: pointer; }
+.download-match-report:hover { filter: brightness(1.12); }
+.download-diagnostics { color: #eef4fa; background: #252f3c; border-color: #58677b; }
 .download-report-status { color: #aab6c6; font-size: 12px; }
 .movement-diagnostics { margin-top: 14px; border: 1px solid #394558; border-radius: 8px; background: #0e131b; }
 .movement-diagnostics summary { padding: 10px 12px; cursor: pointer; color: #c5d0e0; }

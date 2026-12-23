@@ -3,6 +3,8 @@ import { NEUTRAL_DRAGON_STATS } from '../stats/dragons/dragon.js';
 import { RADIUS_PER_SIZE } from '../combat/units/stats.js';
 import { boundaryZoneBlocksMovement } from './boundary_zones.js';
 import { isHoovering, movementTypeOf, unitsShareCollisionPlane } from '../combat/units/movement_mode.js';
+import { distanceToCollisionCapsule } from '../combat/units/stats.js';
+import { obstacleBlocksMovementForUnit } from '../combat/units/obstacle_rules.js';
 
 export const ArenaSystem = (Base) => class ArenaSystem extends Base {
   cleanBoundaryZones() {
@@ -48,7 +50,11 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
     );
   }
   teamMovementSpeedMultiplier(unit) {
-    const stacks = this.players[unit.team]?.dragonStacks?.air || 0;
+    const stacks = (this.players[unit.team]?.dragonStacks?.air || 0) +
+      (unit.effects || []).reduce((total, effect) => total +
+        (effect.elementalStackEquivalent?.element === 'air'
+          ? Math.max(0, Number(effect.elementalStackEquivalent.count) || 0)
+          : 0), 0);
     if (!stacks) return 1;
     const perStack = NEUTRAL_DRAGON_STATS.teamBuffs.find((buff) => buff.id === 'air').movementSpeedPerStack;
     const inEnemyRange = this.isInsideEnemyTurretAttackRange(unit.team, unit.x, unit.y, unit.collisionRadius);
@@ -149,7 +155,7 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
     for (const patch of this.board.grassPatches) patch.remainingTurns -= 1;
     this.board.grassPatches = this.board.grassPatches.filter((patch) => patch.remainingTurns > 0);
   }
-  isBlockedByTerrain(x, y, radius = 20, movementType = 'ground', unit = null) {
+  isBlockedByTerrain(x, y, radius = 20, movementType = 'ground', unit = null, pathOptions = {}) {
     if (unit?.ignoreObstaclesDuringDash)
       return x < radius || x > this.board.width - radius || y < radius || y > this.board.height - radius;
     if (unit && boundaryZoneBlocksMovement(this.board, unit, x, y, radius)) return true;
@@ -196,7 +202,14 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
     // Summoned buildings are fixed terrain for path planning and movement.
     // Ordinary troops remain pushable and are deliberately excluded here.
     for (const building of this.board.troops) {
-      if (!building.stats?.isBuilding || building.stats?.mobileBuilding || building === unit || building.hp <= 0) continue;
+      if (building === unit || building.hp <= 0) continue;
+      if (pathOptions.ignoreObstacleIds?.includes(building.id)) continue;
+      if (!obstacleBlocksMovementForUnit(building, unit || { team: -1, stats: { movementType } })) continue;
+      if (building.isPhysicalObstacle) {
+        if (distanceToCollisionCapsule({ x, y }, building) < radius + 0.5) return true;
+        continue;
+      }
+      if (!building.stats?.isBuilding || building.stats?.mobileBuilding) continue;
       const buildingRadius = building.collisionRadius || RADIUS_PER_SIZE;
       if (Math.hypot(building.x - x, building.y - y) < buildingRadius + radius + 0.5)
         return true;

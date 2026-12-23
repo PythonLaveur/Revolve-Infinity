@@ -43,7 +43,10 @@ export const EnergyResolutionSystem = (Base) => class EnergyResolutionSystem ext
   }
 
   gainEnergy(unit, amount, _source = null) {
-    const gained = Math.max(0, Number(amount) || 0);
+    const baseGain = Math.max(0, Number(amount) || 0);
+    const gainMultiplier = unit?.effects?.reduce((multiplier, effect) =>
+      multiplier * (Number(effect.energyGainMultiplier) || 1), 1) ?? 1;
+    const gained = baseGain * gainMultiplier;
     if (!unit?.stats?.usesEnergy || gained <= 0) return 0;
     unit.energyGeneratedThisTurn = true;
     unit.energyIdleTurns = 0;

@@ -35,6 +35,7 @@ export function castAbility(game, eli, data, context) {
     swarmInstanceId: context.actionId,
     areaHits: {},
     spreadTargets: {},
+    visual: { ...data.visual, radius: data.radius },
   };
   context.target.addEffect(effect);
   return { handled: true };
