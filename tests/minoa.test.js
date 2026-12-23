@@ -71,6 +71,32 @@ test('Coeur volage resets Minoa focus on her turn and selects the farthest visib
   assert.equal(minoa.focus, near);
 });
 
+test('Minoa keeps her farthest visible focus while approaching it and does not attack a closer target instead', async () => {
+  const game = new Game();
+  game.phase = 'battle';
+  game.heroBehaviors.set('minoa', await loadHeroBehavior('minoa'));
+  const minoa = new Troop(game.stats.minoa, 0, 500, 300);
+  const near = new Troop({ ...TROOPS.find((unit) => unit.id === 'rookie'), hp: 100 }, 1, 620, 300);
+  const far = new Troop({ ...TROOPS.find((unit) => unit.id === 'rookie'), hp: 100 }, 1, 730, 300);
+  game.board.addTroop(minoa);
+  game.board.addTroop(near);
+  game.board.addTroop(far);
+  minoa.focus = near;
+  game.applyHeroHook(minoa, 'onTurnStart');
+  assert.equal(minoa.focus, far);
+
+  minoa.stunned = false;
+  minoa.ac = minoa.stats.attackCost;
+  game.players[0].units.push(minoa);
+  game.autoAttack(game.players[0]);
+
+  assert.equal(minoa.focus, far);
+  assert.equal(game.board.attackAnimations.some((animation) => animation.attacker === minoa), false);
+  game.executeBeginningMovement(game.players[0], { units: [minoa], applyMomentum: false });
+  assert.equal(minoa.focus, far);
+  assert.equal(minoa.isMoving(), true);
+});
+
 test('Minoa retains an in-range target acquired during a no-movement turn plan', () => {
   const game = new Game();
   game.phase = 'battle';

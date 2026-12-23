@@ -33,6 +33,7 @@ export const HERO_STATS = {
   inkCost: 600,
   preferredTargetTag: 'any',
   targetSelection: 'farthest-in-range',
+  retainFocusWhileOutOfAttackRange: true,
   psychologicalDamageOnMagicFraction: 0.5,
   basicAttack: {
     damageType: 'magic',

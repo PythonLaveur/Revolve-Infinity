@@ -1,0 +1,21 @@
+export const ABILITY = {
+  id: 'amelie_vous_etes_filmes',
+  name: 'Vous êtes filmés !',
+  troop: 'amelie',
+  apCost: 400,
+  acCost: 8,
+  targeting: 'direction',
+  targetTeam: 'enemy',
+  allowEmptyTarget: true,
+  range: 140,
+  arcAngle: 60,
+  duration: 12,
+  rotateDegreesPerAmelieTurn: 60,
+  snapshotDamageScaling: { apt: 0.5 },
+  proofRequired: 3,
+  proofStunDurationTurns: 2,
+  penetrationEffectivenessMultiplier: 0.5,
+  impenetrableDurationTurns: 2,
+  description: 'Amélie tourne sa caméra sur un secteur de 60°. Chaque prise inflige des dégâts bruts et ajoute une preuve; trois preuves étourdissent. Amélie ne peut plus attaquer ni se déplacer automatiquement, mais garde son contrôle manuel.',
+};
+export default ABILITY;

@@ -6,6 +6,7 @@ const effectSpriteFiles = {
   medhiAmbulanceExplosion: 'medhi-ambulance-explosion.png',
   medhiGoodMoodAura: 'medhi-good-mood-aura.png',
   minoaArrow: 'minoa/base-attack-arrow.png',
+  amelieBaffeHit: 'amelie-baffe-hit.png',
 };
 
 export const EFFECT_SPRITE_IMAGES = Object.fromEntries(

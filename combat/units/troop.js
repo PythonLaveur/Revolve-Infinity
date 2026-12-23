@@ -118,20 +118,23 @@ export class Troop extends CombatUnit {
     const bonus = this.effects
       .filter((effect) => effect.type === 'magic-penetration' || effect.type === 'jungle-penetration')
       .reduce((total, effect) => total + (effect.amount || effect.magicPenPercent || 0), 0);
-    return Math.max(0, Math.min(100, (this.stats.magicPenPercent || 0) + bonus));
+    return Math.max(0, Math.min(100, (this.stats.magicPenPercent || 0) + bonus)) * this.penetrationEffectivenessMultiplier;
   }
   get armorPenPercent() {
     return Math.max(0, Math.min(100, (this.stats.percentPen || 0) + this.effects
       .filter((effect) => effect.type === 'jungle-penetration')
-      .reduce((total, effect) => total + (effect.armorPenPercent || 0), 0)));
+      .reduce((total, effect) => total + (effect.armorPenPercent || 0), 0))) * this.penetrationEffectivenessMultiplier;
+  }
+  get penetrationEffectivenessMultiplier() {
+    return this.effects.reduce((multiplier, effect) => multiplier * (effect.penetrationEffectivenessMultiplier ?? 1), 1);
   }
   get flatArmorPen() {
     const bonus = this.effects.reduce((sum, effect) => sum + (effect.flatArmorPenetrationBonus || 0), 0);
-    return (this.stats.flatArmorPen || 0) + (this.stats.energyPenPerPoint || 0) * this.energy + bonus - (this.game?.junglePenetrationPenaltyFor?.(this, 'flatArmorPenetrationReduction') || 0);
+    return ((this.stats.flatArmorPen || 0) + (this.stats.energyPenPerPoint || 0) * this.energy + bonus - (this.game?.junglePenetrationPenaltyFor?.(this, 'flatArmorPenetrationReduction') || 0)) * this.penetrationEffectivenessMultiplier;
   }
   get flatMagicPen() {
     const bonus = this.effects.reduce((sum, effect) => sum + (effect.flatMagicPenetrationBonus || 0), 0);
-    return (this.stats.flatMagicPen || 0) + (this.stats.energyPenPerPoint || 0) * this.energy + bonus - (this.game?.junglePenetrationPenaltyFor?.(this, 'flatMagicPenetrationReduction') || 0);
+    return ((this.stats.flatMagicPen || 0) + (this.stats.energyPenPerPoint || 0) * this.energy + bonus - (this.game?.junglePenetrationPenaltyFor?.(this, 'flatMagicPenetrationReduction') || 0)) * this.penetrationEffectivenessMultiplier;
   }
   get armor() {
     return this.effectiveAttributes.armor;
@@ -179,8 +182,9 @@ export class Troop extends CombatUnit {
     return {
       ...this.stats,
       ...attributes,
-      atk: attributes.atk * damageMultiplier + flat('atk'),
-      apt: attributes.apt * damageMultiplier + flat('apt'),
+      atk: attributes.atk * damageMultiplier * (this.game?.psychologicalStatMultiplierFor?.(this, 'atk') || 1) + flat('atk'),
+      apt: attributes.apt * damageMultiplier * (this.game?.psychologicalStatMultiplierFor?.(this, 'apt') || 1) + flat('apt'),
+      force: attributes.force * (this.game?.psychologicalStatMultiplierFor?.(this, 'force') || 1),
       damageMultiplier,
       healthRegenPerTurn: (teamStacks.water || 0) * (water?.maxHealthRegenPerStack || 0),
       airStacks: teamStacks.air || 0,
@@ -505,7 +509,8 @@ export class Troop extends CombatUnit {
       this.focus &&
       (!enemies.includes(this.focus) ||
         this.focus.hp <= 0 ||
-        this.attackDistanceTo(this.focus) > this.attackRangeAgainst(this.focus) ||
+        (!this.stats.retainFocusWhileOutOfAttackRange &&
+          this.attackDistanceTo(this.focus) > this.attackRangeAgainst(this.focus)) ||
         this.distanceToEdge(this.focus) > this.sightRange ||
         !this.eligibleTargets(enemies).includes(this.focus))
     )

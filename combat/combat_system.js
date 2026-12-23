@@ -118,7 +118,14 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       const resistance = attackDamageType === 'magic'
         ? victim.magicResist ?? victim.stats?.magicResist ?? 0
         : victim.armor ?? victim.stats?.armor ?? 0;
-      const flatPen = attackDamageType === 'physical' ? troop.flatArmorPen : troop.flatMagicPen;
+      const targetFlatPenetration = attackDamageType === 'physical'
+        ? (victim.flatArmorPen ?? victim.stats?.flatArmorPen ?? 0)
+        : (victim.flatMagicPen ?? victim.stats?.flatMagicPen ?? 0);
+      const targetPenetrationFraction = attackDamageType === 'physical'
+        ? Number(profile.flatArmorPenetrationFromTargetFraction) || 0
+        : 0;
+      const flatPen = (attackDamageType === 'physical' ? troop.flatArmorPen : troop.flatMagicPen) +
+        targetFlatPenetration * targetPenetrationFraction;
       const percentPen = attackDamageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent;
       return Math.round(applyResistance(preMitigationRaw, resistance, attackDamageType, flatPen, percentPen));
     };
@@ -143,7 +150,8 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
         critical: isCritical,
         criticalMultiplier,
         actionId: troop.currentCombatActionId,
-        armorPenetration: troop.flatArmorPen,
+        armorPenetration: troop.flatArmorPen +
+          (resolvedTarget.flatArmorPen ?? resolvedTarget.stats?.flatArmorPen ?? 0) * (Number(profile.flatArmorPenetrationFromTargetFraction) || 0),
         magicPenetration: troop.flatMagicPen,
         armorPenPercent: troop.armorPenPercent,
         magicPenPercent: troop.magicPenPercent,

@@ -10,6 +10,11 @@ const effectIconFiles = {
   charm: 'charm.png',
   minoaPassionRebelAc: 'minoa-passion-rebelle-ac.png',
   minoaToxicAttractionAlly: 'minoa-attraction-toxique-ally.png',
+  amelieBaffe: 'amelie-baffe.png',
+  amelieHumiliation: 'amelie-humiliation.png',
+  amelieImpenetrable: 'amelie-impenetrable.png',
+  amelieOpprobrium: 'amelie-opprobre.png',
+  ameliePreuve: 'amelie-preuve.png',
 };
 
 export const EFFECT_ICON_URLS = Object.fromEntries(

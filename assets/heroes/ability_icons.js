@@ -31,6 +31,9 @@ const iconFiles = {
   minoa_larme_de_solitude: 'minoa-larme-solitude.png',
   minoa_passion_rebelle: 'minoa-passion-rebelle.png',
   minoa_attraction_toxique: 'minoa-attraction-toxique.png',
+  amelie_selfie_solidaire: 'amelie-selfie-solidaire.png',
+  amelie_taille: 'amelie-taille.png',
+  amelie_vous_etes_filmes: 'amelie-vous-etes-filmes.png',
 };
 
 export const ABILITY_ICON_URLS = Object.fromEntries(
@@ -50,4 +53,5 @@ export const HERO_PASSIVE_ICON_URLS = {
   medhi: new URL('./ability-icons/medhi-passive.png', import.meta.url).href,
   trump: new URL('./ability-icons/trump-passive.png', import.meta.url).href,
   minoa: new URL('./ability-icons/minoa-passive.png', import.meta.url).href,
+  amelie: new URL('./ability-icons/amelie-passive.png', import.meta.url).href,
 };

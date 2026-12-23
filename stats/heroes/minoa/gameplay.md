@@ -37,7 +37,7 @@ Les dégâts magiques directs de Minöa alimentent aussi la jauge générique de
 
 ## Passif — Cœur volage
 
-Au début de chacun de ses tours, Minöa abandonne son focus actuel et choisit l’ennemi visible le plus éloigné. Elle recommence ce choix à chaque tour, même si sa cible actuelle reste valide.
+Au début de chacun de ses tours, Minöa abandonne son focus actuel et choisit l’ennemi visible le plus éloigné. Elle garde ce focus pendant qu’elle s’en approche, même si une autre cible est déjà à portée, puis l’attaque automatiquement dès qu’elle peut l’atteindre. Elle recommence ce choix à chaque tour, même si sa cible actuelle reste valide.
 
 ## Compétence 1 — Larme de solitude
 

@@ -16,7 +16,7 @@ Each hero folder contains its balance sheet, individual ability sheets, and a pl
 - [Rayka](rayka/gameplay.md)
 - [Reby](reby/gameplay.md)
 - [Rookie](rookie/gameplay.md)
-- [Scout](scout/gameplay.md)
+- [Amélie](amelie/gameplay.md)
 - [Susan](susan/gameplay.md)
 - [Alice](alice/gameplay.md)
 - [Claire](claire/gameplay.md)

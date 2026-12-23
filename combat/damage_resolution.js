@@ -3,6 +3,7 @@ import { applyResistance } from './units/damage.js';
 import { NEUTRAL_DRAGON_STATS } from '../stats/dragons/dragon.js';
 import { PSYCHOLOGICAL_DAMAGE_TYPES } from '../stats/psychological_damage/index.js';
 import { EFFECT_ICON_URLS } from '../assets/heroes/effect_icons.js';
+import { weightedUnitCount, effectWeightOf } from './units/effect_weight.js';
 
 export const DamageResolutionSystem = (Base) => class DamageResolutionSystem extends Base {
   applyPsychologicalDamage(target, type, rawAmount, source = null, flags = {}) {
@@ -31,25 +32,51 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
       meter.burstCount = (meter.burstCount || 0) + 1;
       const threshold = config.maximumFractionOfMaxHp * target.maxHp;
       this.syncPsychologicalMeterEffect(target, type, meter);
-      const burstRaw = threshold * config.burstDamageFractionOfThreshold;
-      const burstDamage = applyResistance(burstRaw, target.magicResist ?? target.stats?.magicResist ?? 0, 'magic',
-        source?.flatMagicPen || 0, source?.magicPenPercent || 0);
-      this.applyDamage(target, burstDamage, source, {
-        damageType: 'magic', skipPsychologicalConversion: true, sourceActionType: flags.sourceActionType || 'psychological-burst',
-      });
-      target.addEffect({
-        id: `psychological-burst-${type}`, type: 'psychological-burst',
-        displayLabel: `${config.name} burst`, category: 'debuff',
-        iconKey: config.burstEffectIconKey,
-        iconUrl: EFFECT_ICON_URLS[config.burstEffectIconKey],
-        remainingTurns: config.charmDurationTurns, sourceUnit: source,
-        sourceActionType: flags.sourceActionType || 'psychological-burst',
-      });
-      target.addEffect({
-        id: `psychological-charm-${type}`, type: 'charm', displayLabel: `${config.name} overflow`,
-        movementMultiplier: config.charmMovementMultiplier, remainingTurns: config.charmDurationTurns,
-        sourceUnit: source, sourceActionType: flags.sourceActionType || 'psychological-burst',
-      });
+      const burstRaw = Number.isFinite(config.burstDamageFractionOfMaxHp)
+        ? target.maxHp * config.burstDamageFractionOfMaxHp
+        : threshold * (config.burstDamageFractionOfThreshold || 0);
+      if (burstRaw > 0) {
+        const damageType = config.burstDamageType || 'magic';
+        const resistance = damageType === 'physical'
+          ? target.armor ?? target.stats?.armor ?? 0
+          : target.magicResist ?? target.stats?.magicResist ?? 0;
+        const penetration = damageType === 'physical' ? source?.flatArmorPen : source?.flatMagicPen;
+        const percentPenetration = damageType === 'physical' ? source?.armorPenPercent : source?.magicPenPercent;
+        const burstDamage = damageType === 'true'
+          ? burstRaw
+          : applyResistance(burstRaw, resistance, damageType, penetration || 0, percentPenetration || 0);
+        this.applyDamage(target, burstDamage, source, {
+          damageType, skipPsychologicalConversion: true,
+          sourceActionType: flags.sourceActionType || `${type}-burst`,
+        });
+      }
+      if (config.burstEffect) {
+        const effect = config.burstEffect;
+        target.addEffect({
+          ...effect,
+          id: `psychological-${type}-${effect.id || effect.type}`,
+          iconUrl: effect.iconUrl || EFFECT_ICON_URLS[effect.iconKey],
+          sourceUnit: source,
+          sourceActionType: flags.sourceActionType || `${type}-burst`,
+        });
+      }
+      if (config.burstEffectIconKey) {
+        target.addEffect({
+          id: `psychological-burst-${type}`, type: 'psychological-burst',
+          displayLabel: `${config.name} burst`, category: 'debuff',
+          iconKey: config.burstEffectIconKey,
+          iconUrl: EFFECT_ICON_URLS[config.burstEffectIconKey],
+          remainingTurns: config.charmDurationTurns, sourceUnit: source,
+          sourceActionType: flags.sourceActionType || `${type}-burst`,
+        });
+      }
+      if (Number.isFinite(config.charmDurationTurns)) {
+        target.addEffect({
+          id: `psychological-charm-${type}`, type: 'charm', displayLabel: `${config.name} overflow`,
+          movementMultiplier: config.charmMovementMultiplier, remainingTurns: config.charmDurationTurns,
+          sourceUnit: source, sourceActionType: flags.sourceActionType || `${type}-burst`,
+        });
+      }
     }
     return amount;
   }
@@ -65,7 +92,7 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
       id, type: 'psychological-damage-meter', displayLabel: config.name, category: 'debuff',
       amount: meter.amount, maximum: config.maximumFractionOfMaxHp * target.maxHp,
       color: config.color, iconKey: config.iconKey, iconUrl: config.iconUrl,
-      magicResistReduction: meter.amount * config.magicResistanceReductionPerMeter,
+      magicResistReduction: meter.amount * (config.magicResistanceReductionPerMeter || 0),
       activeUntilRemoved: true, sourceUnit: meter.sourceUnit,
       iconUrl: EFFECT_ICON_URLS[config.iconKey],
     };
@@ -107,6 +134,30 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
       const amount = charmed ? config.maximumFractionOfMaxHp * target.maxHp : meter.amount;
       return total + amount * (config.magicResistanceReductionPerMeter || 0);
     }, 0);
+  }
+  psychologicalStatMultiplierFor(target, attribute) {
+    let multiplier = 1;
+    for (const [type, meter] of Object.entries(target?.psychologicalMeters || {})) {
+      const config = PSYCHOLOGICAL_DAMAGE_TYPES[type];
+      const penalty = config?.progressiveDebuff;
+      const perFullGauge = penalty?.[`${attribute}ReductionPerFullGaugePerOpponent`];
+      if (!Number.isFinite(perFullGauge)) continue;
+      const maximum = config.maximumFractionOfMaxHp * target.maxHp;
+      const fullGauge = maximum > 0 ? Math.max(0, Math.min(1, meter.amount / maximum)) : 0;
+      const humiliated = target.effects?.some((effect) => effect.id === `psychological-${type}-${config.burstEffect?.id || ''}`);
+      let attributeMultiplier;
+      if (humiliated) attributeMultiplier = penalty.minimumAttributeMultiplier;
+      else {
+        const opponents = [...this.board.troops, ...this.board.turrets, ...this.board.towers].filter((unit) =>
+          unit !== target && unit.hp > 0 && unit.team !== target.team &&
+          edgeDistanceBetween(target, unit) <= penalty.radius,
+        );
+        const count = weightedUnitCount(opponents) * effectWeightOf(target);
+        attributeMultiplier = 1 - fullGauge * perFullGauge * count;
+      }
+      multiplier *= Math.max(penalty.minimumAttributeMultiplier, attributeMultiplier);
+    }
+    return multiplier;
   }
   modifyPreMitigationDamage(target, rawAmount, source, flags = {}) {
     let amount = Math.max(0, Number(rawAmount) || 0);
@@ -345,10 +396,19 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
     if (healthDamage > 0) this.applyHeroHook(target, 'onDamaged', healthDamage);
     if (healthDamage > 0)
       this.notifyHeroHooks('onHealthDamage', target, source, healthDamage, flags);
-    if (healthDamage > 0 && !flags.skipPsychologicalConversion && flags.damageType === 'magic') {
-      const fraction = Math.max(0, Number(source?.stats?.psychologicalDamageOnMagicFraction) || 0) +
-        (source?.effects || []).reduce((total, effect) => total + (Number(effect.psychologicalDamageOnMagicFraction) || 0), 0);
-      if (fraction > 0) this.applyPsychologicalDamage(target, 'passion', healthDamage * fraction, source, flags);
+    if (healthDamage > 0 && !flags.skipPsychologicalConversion) {
+      const conversions = [...(source?.stats?.psychologicalDamageConversions || [])];
+      const legacyPassionFraction = Number(source?.stats?.psychologicalDamageOnMagicFraction) || 0;
+      if (legacyPassionFraction > 0)
+        conversions.push({ type: 'passion', damageTypes: ['magic'], fraction: legacyPassionFraction });
+      for (const effect of source?.effects || []) {
+        const fraction = Number(effect.psychologicalDamageOnMagicFraction) || 0;
+        if (fraction > 0) conversions.push({ type: 'passion', damageTypes: ['magic'], fraction });
+      }
+      for (const conversion of conversions) {
+        if (conversion.damageTypes?.includes(flags.damageType) && conversion.fraction > 0)
+          this.applyPsychologicalDamage(target, conversion.type, healthDamage * conversion.fraction, source, flags);
+      }
     }
     const minionAttack = Boolean(
       source?.isMinion ||
