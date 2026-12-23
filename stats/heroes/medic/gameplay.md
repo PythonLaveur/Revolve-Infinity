@@ -10,22 +10,22 @@ Cette fiche remplace le kit placeholder de Medic par celui de La grande Fleur. L
 
 ## Références de stats
 
-| Statistique | Valeur transposée |
-| --- | ---: |
-| Coût en Ink | 1000 |
-| Vie | 194 |
-| Force | 10 |
-| ATK | 10 |
-| APT | 30 |
-| Mouvement | 0 |
-| Vitesse d’action | 15 |
-| Stockage d’action | 5 |
-| Armure | 50 |
-| Résistance magique | 50 |
+| Statistique               |                   Valeur transposée |
+| ------------------------- | ----------------------------------: |
+| Coût en Ink               |                                1000 |
+| Vie                       |                                 194 |
+| Force                     |                                  10 |
+| ATK                       |                                  10 |
+| APT                       |                                  30 |
+| Mouvement                 |                                   0 |
+| Vitesse d’action          |                                  15 |
+| Stockage d’action         |                                   5 |
+| Armure                    |                                  50 |
+| Résistance magique        |                                  50 |
 | Portée d’attaque de mêlée | 0 (pas d’attaque de mêlée indiquée) |
-| Taux critique | 0 |
-| Dégâts critiques | 0 |
-| Taille | 6 × 6 (unité de mesure source non précisée) |
+| Taux critique             |                                   0 |
+| Dégâts critiques          |                                   0 |
+| Taille                    |                             56 x 56 |
 
 La fiche indique une réaction « Base + objets », sans valeur de base distincte. La composante liée aux objets n’est pas transposée. Le bâtiment est immobile et dure **40 tours**.
 

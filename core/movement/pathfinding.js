@@ -377,8 +377,15 @@ export function findPath(game, unit, target, stopWithinAttackRange = false, dead
         if (segmentIsClear && shortcutCost <= originalCost + 0.01) break;
         next -= 1;
       }
-      if (next === anchor)
-        return step > fineStep ? findPath(game, unit, target, stopWithinAttackRange, deadline, fineStep, pathOptions) : [];
+      if (next === anchor) {
+        if (step > fineStep)
+          return findPath(game, unit, target, stopWithinAttackRange, deadline, fineStep, pathOptions);
+        // A* already validated every edge in gridPath. If smoothing cannot
+        // accept even the next validated edge, keep that route instead of
+        // turning a successful search into a false no-path result.
+        recordStage('smoothing-fallback-original-path');
+        return gridPath;
+      }
       smoothed.push(gridPath[next]);
       anchor = next;
     }
