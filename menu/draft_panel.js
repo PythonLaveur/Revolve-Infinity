@@ -73,7 +73,7 @@ export class DraftPanel {
         event.preventDefault();
         const id = button.dataset.info;
         const hero = game.stats[id];
-        const abilities = Object.values(game.abilities).filter((ability) => ability.troop === id);
+        const abilities = Object.values(game.abilities).filter((ability) => ability.troop === id && !ability.basicAttackOnly);
         const modal = this.root.querySelector('.draft-hero-modal');
         const splash = HERO_SPLASH_URLS[id]
           ? `<img class="draft-hero-splash" src="${HERO_SPLASH_URLS[id]}" alt="${hero.name}">`

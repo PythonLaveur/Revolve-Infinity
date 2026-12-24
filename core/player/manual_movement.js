@@ -4,7 +4,10 @@ import { clearMovementBlockStatus } from '../movement/block_status.js';
 export const ManualMovementSystem = (Base) => class ManualMovementSystem extends Base {
   move(unit, x, y) {
     if (this.winner !== null || this.phase !== 'battle') return false;
-    if (unit.burrowed || unit.charmed || unit.effects.some((effect) => effect.manualControlDisabled) || unit.isClone || unit.isDrone || unit.stats.isBuilding) return false;
+    if (unit.burrowed || unit.rooted || unit.charmed || unit.effects.some((effect) => effect.manualControlDisabled) || unit.isClone || unit.isDrone || unit.stats.isBuilding) {
+      if (unit.rooted) this.message = 'Rooted: this unit cannot move';
+      return false;
+    }
     if (unit.team !== this.turns.currentTeam) return false;
     if (unit.isMoving()) return false;
     if (unit.effects.some((effect) => effect.type === 'confused')) {
@@ -13,6 +16,14 @@ export const ManualMovementSystem = (Base) => class ManualMovementSystem extends
       return false;
     }
     unit.validateFocus(this.targetsFor(unit));
+    if (unit.effects.some((effect) => effect.movementConstraint)) {
+      const constrained = this.applyHeroHook(unit, 'constrainForcedDisplacement',
+        { x: unit.x, y: unit.y }, { x, y }, { kind: 'manual-movement' });
+      if (constrained?.handled && Number.isFinite(constrained.x) && Number.isFinite(constrained.y)) {
+        x = constrained.x;
+        y = constrained.y;
+      }
+    }
     const focusToPreserve = unit.focus && unit.attackDistanceTo(unit.focus) <= unit.attackRangeAgainst(unit.focus)
       ? unit.focus
       : null;

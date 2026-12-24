@@ -23,6 +23,9 @@ export function onBasicAttack(game, amelie, target) {
       sourceActionType: 'amelie-basic-attack',
     });
   }
+  // Effect application can be rejected for immune targets (notably the neutral
+  // dragon). Do not treat the rejection sentinel as a live stackable effect.
+  if (!mark) return;
   mark.stacks = (mark.stacks || 0) + 1;
   if (mark.stacks < HERO_STATS.passive.baffeStacksForBurst) return;
   target.effects = target.effects.filter((effect) => effect !== mark);

@@ -7,6 +7,7 @@ export const ABILITY = {
   acCost: 0,
   targeting: 'area',
   castRange: 154,
+  preview: { kind: 'orbit-radius' },
   maxOrbitRadius: 154,
   orbitBandWidth: 42,
   orbitRotationDegreesPerTurn: 90,

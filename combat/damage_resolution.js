@@ -11,6 +11,9 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
     if (!config || !target || target.hp <= 0 || target.isNeutralDragonTarget) return 0;
     let amount = Math.max(0, Number(rawAmount) || 0);
     if (!amount) return 0;
+    const effectResistance = (target.effects || []).reduce((total, effect) => total + (Number(effect.psychologicalResistanceBonus) || 0), 0);
+    const psychologicalResistance = Math.max(-99, (Number(target.effectiveAttributes?.psychologicalResistance ?? target.stats?.psychologicalResistance ?? 0) || 0) + effectResistance);
+    amount = (amount * 100) / (100 + psychologicalResistance);
     for (const shield of target.effects.filter((effect) => effect.type === 'shield' &&
       effect.remainingAmount > 0 && effect.shieldDamageTypes?.includes('psychological'))) {
       const absorbed = Math.min(amount, shield.remainingAmount);
@@ -90,7 +93,8 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
       return;
     }
     const data = {
-      id, type: 'psychological-damage-meter', displayLabel: config.name, category: 'debuff',
+      id, type: 'psychological-damage-meter', psychologicalDamageType: type,
+      displayLabel: config.name, category: 'debuff',
       amount: meter.amount, maximum: config.maximumFractionOfMaxHp * target.maxHp,
       color: config.color, iconKey: config.iconKey, iconUrl: config.iconUrl,
       magicResistReduction: meter.amount * (config.magicResistanceReductionPerMeter || 0),

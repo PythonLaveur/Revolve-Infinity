@@ -9,6 +9,7 @@ import { GAME_PARAMS } from '../../stats/constants/index.js';
 import { JUNGLE_MONSTER_TYPES, JUNGLE_WANDERER_TYPES } from '../../stats/monsters/index.js';
 import { isHoovering, movementTypeOf } from '../../combat/units/movement_mode.js';
 import { drawTariffLine } from './tariff_line.js';
+import { traceUnitCircle } from './unit_shape.js';
 
 const spriteAlphaBounds = new WeakMap();
 
@@ -204,6 +205,47 @@ export class Renderer {
     }
     for (const zone of game.board.visualZones || []) {
       const visual = zone.visual || {};
+      if (visual.type === 'prismatic-beam' && zone.start && zone.end) {
+        c.save();
+        c.globalAlpha = 0.9;
+        c.strokeStyle = visual.color || '#f6a8ff';
+        c.shadowColor = c.strokeStyle;
+        c.shadowBlur = visual.secondary ? 12 : 20;
+        c.lineWidth = visual.secondary ? 4 : 7;
+        c.beginPath(); c.moveTo(zone.start.x, zone.start.y); c.lineTo(zone.end.x, zone.end.y); c.stroke();
+        c.restore();
+        continue;
+      }
+      if (visual.type === 'prism-lens') {
+        const sprite = EFFECT_SPRITE_IMAGES[visual.spriteKey];
+        c.save();
+        c.translate(zone.x, zone.y);
+        c.rotate(zone.angle || 0);
+        c.shadowColor = '#f6a8ff';
+        c.shadowBlur = 18;
+        c.globalAlpha = 0.92;
+        if (sprite?.complete && sprite.naturalWidth > 0)
+          c.drawImage(sprite, -visual.width / 2, -visual.thickness / 2, visual.width, visual.thickness);
+        else {
+          c.strokeStyle = '#ffe3ff'; c.lineWidth = visual.thickness;
+          c.beginPath(); c.moveTo(-visual.width / 2, 0); c.lineTo(visual.width / 2, 0); c.stroke();
+        }
+        c.restore();
+        continue;
+      }
+      if (visual.type === 'grande-fleur-pollen') {
+        c.save();
+        c.fillStyle = visual.color || '#ed8df399';
+        c.strokeStyle = '#ffd8ffcc';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(zone.x, zone.y);
+        c.arc(zone.x, zone.y, zone.length, zone.angle - zone.halfAngle, zone.angle + zone.halfAngle);
+        c.closePath();
+        c.fill(); c.stroke();
+        c.restore();
+        continue;
+      }
       if (visual.type === 'tariff-gate' && zone.start && zone.end) {
         drawTariffLine(c, zone.start, zone.end, visual);
         continue;
@@ -229,6 +271,55 @@ export class Renderer {
         c.lineTo(zone.end.x, zone.end.y);
         c.stroke();
         c.restore();
+        continue;
+      }
+      if (visual.type === 'xinyu-regression-line' && zone.start && zone.end) {
+        c.save();
+        c.lineCap = 'round';
+        c.strokeStyle = visual.glow || '#5d75ff';
+        c.globalAlpha = visual.opacity ?? 0.9;
+        c.lineWidth = visual.lineWidth || 4;
+        c.shadowColor = visual.glow || '#5d75ff';
+        c.shadowBlur = visual.glowBlur || 12;
+        c.setLineDash(visual.dashed ? [8, 8] : []);
+        c.beginPath(); c.moveTo(zone.start.x, zone.start.y); c.lineTo(zone.end.x, zone.end.y); c.stroke();
+        c.shadowBlur = 0;
+        c.strokeStyle = visual.stroke || '#89baff';
+        c.lineWidth = Math.max(2, (visual.lineWidth || 4) * 0.55);
+        c.beginPath(); c.moveTo(zone.start.x, zone.start.y); c.lineTo(zone.end.x, zone.end.y); c.stroke();
+        c.setLineDash([]);
+        c.restore();
+        continue;
+      }
+      if (visual.type === 'oriented-rectangle') {
+        const image = visual.spriteKey ? EFFECT_SPRITE_IMAGES[visual.spriteKey] : null;
+        c.save();
+        c.translate(zone.x, zone.y);
+        c.rotate(zone.angle || 0);
+        c.globalAlpha = visual.opacity ?? 1;
+        if (visual.fill) {
+          c.fillStyle = visual.fill;
+          c.fillRect(-zone.length / 2, -zone.width / 2, zone.length, zone.width);
+        }
+        if (image?.complete && image.naturalWidth > 0)
+          c.drawImage(image, -zone.length / 2, -zone.width / 2, zone.length, zone.width);
+        if (visual.stroke) {
+          c.strokeStyle = visual.stroke;
+          c.lineWidth = visual.lineWidth || 2;
+          c.strokeRect(-zone.length / 2, -zone.width / 2, zone.length, zone.width);
+        }
+        c.restore();
+        continue;
+      }
+      if (visual.type === 'sprite') {
+        const sprite = EFFECT_SPRITE_IMAGES[visual.spriteKey];
+        if (sprite?.complete && sprite.naturalWidth > 0) {
+          c.save();
+          c.globalAlpha = visual.opacity ?? 1;
+          c.translate(zone.x, zone.y);
+          c.drawImage(sprite, -(visual.width || 20) / 2, -(visual.height || 20) / 2, visual.width || 20, visual.height || 20);
+          c.restore();
+        }
         continue;
       }
       const image = visual.spriteKey ? EFFECT_SPRITE_IMAGES[visual.spriteKey] : null;
@@ -1024,14 +1115,10 @@ export class Renderer {
       c.fillStyle = color;
       c.shadowColor = color;
       c.shadowBlur = t === window.activeTroop ? 10 : (t.isMoving && t.isMoving() ? 8 : 3.5);
-      c.beginPath();
-      if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE, -RADIUS_PER_SIZE, RADIUS_PER_SIZE * 2, RADIUS_PER_SIZE * 2);
-      else c.arc(0, 0, RADIUS_PER_SIZE, 0, Math.PI * 2);
+      traceUnitCircle(c, RADIUS_PER_SIZE);
       c.fill();
       c.fillStyle = '#171b24';
-      c.beginPath();
-      if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE * 0.946, -RADIUS_PER_SIZE * 0.946, RADIUS_PER_SIZE * 1.892, RADIUS_PER_SIZE * 1.892);
-      else c.arc(0, 0, RADIUS_PER_SIZE * 0.946, 0, Math.PI * 2);
+      traceUnitCircle(c, RADIUS_PER_SIZE * 0.946);
       c.fill();
     }
     const icon = UNIT_ICON_IMAGES[t.visualIconId || t.stats.id];
@@ -1045,21 +1132,21 @@ export class Renderer {
       } else c.rotate(t.facing || 0);
       const width = (t.stats.visuals.bodySpriteWidth || RADIUS_PER_SIZE * 2) / t.size;
       const height = (t.stats.visuals.bodySpriteHeight || RADIUS_PER_SIZE * 2) / t.size;
+      if (!t.collisionShape && !t.stats.collisionShape) {
+        traceUnitCircle(c, RADIUS_PER_SIZE * 0.946);
+        c.clip();
+      }
       c.drawImage(bodySprite, -width / 2, -height / 2, width, height);
       c.restore();
     } else if (icon?.complete && icon.naturalWidth > 0) {
       c.save();
-      c.beginPath();
-      if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE * 0.946, -RADIUS_PER_SIZE * 0.946, RADIUS_PER_SIZE * 1.892, RADIUS_PER_SIZE * 1.892);
-      else c.arc(0, 0, RADIUS_PER_SIZE * 0.946, 0, Math.PI * 2);
+      traceUnitCircle(c, RADIUS_PER_SIZE * 0.946);
       c.clip();
       c.drawImage(icon, -RADIUS_PER_SIZE * 0.96, -RADIUS_PER_SIZE * 0.96, RADIUS_PER_SIZE * 1.92, RADIUS_PER_SIZE * 1.92);
       c.restore();
       c.strokeStyle = color;
       c.lineWidth = 0.55;
-      c.beginPath();
-      if (t.stats.isBuilding) c.rect(-RADIUS_PER_SIZE * 0.946, -RADIUS_PER_SIZE * 0.946, RADIUS_PER_SIZE * 1.892, RADIUS_PER_SIZE * 1.892);
-      else c.arc(0, 0, RADIUS_PER_SIZE * 0.946, 0, Math.PI * 2);
+      traceUnitCircle(c, RADIUS_PER_SIZE * 0.946);
       c.stroke();
     } else {
       c.fillStyle = color;
@@ -1491,6 +1578,43 @@ export class Renderer {
     }
     c.restore();
   }
+  drawBoardProjectiles(game) {
+    const c = this.ctx;
+    for (const projectile of game.board.projectiles) {
+      if (projectile.minatoLetter) {
+        const sprite = EFFECT_SPRITE_IMAGES.minatoLetter;
+        c.save();
+        c.translate(projectile.x, projectile.y);
+        c.rotate(Math.atan2(projectile.vy, projectile.vx));
+        if (sprite?.complete && sprite.naturalWidth > 0)
+          c.drawImage(sprite, -12, -9, 24, 18);
+        else { c.fillStyle = '#fff2d6'; c.fillRect(-10, -6, 20, 12); }
+        c.restore();
+        continue;
+      }
+      if (!projectile.isBrownianMathMissile || !projectile.visual) continue;
+      const sprite = EFFECT_SPRITE_IMAGES[projectile.visual.spriteKey];
+      const length = projectile.visual.length || 24;
+      const width = projectile.visual.width || 20;
+      c.save();
+      c.translate(
+        Number.isFinite(projectile.renderX) ? projectile.renderX : projectile.x,
+        Number.isFinite(projectile.renderY) ? projectile.renderY : projectile.y,
+      );
+      c.rotate(projectile.heading || 0);
+      c.shadowColor = '#a8ddff';
+      c.shadowBlur = 10;
+      if (sprite?.complete && sprite.naturalWidth > 0) {
+        c.drawImage(sprite, -length / 2, -width / 2, length, width);
+      } else {
+        c.fillStyle = '#b7e5ff';
+        c.beginPath();
+        c.arc(0, 0, width * 0.3, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    }
+  }
   drawAttackAnimations(game) {
     const c = this.ctx;
     for (const animation of game.board.attackAnimations) {
@@ -1557,12 +1681,46 @@ export class Renderer {
         c.restore();
         continue;
       }
+      if (animation.kind === 'converging-hook-projectile') {
+        const distance = animation.pathLength * progress;
+        let segmentIndex = 1;
+        while (segmentIndex < animation.pathDistances.length - 1 && animation.pathDistances[segmentIndex] < distance)
+          segmentIndex += 1;
+        const segmentStartDistance = animation.pathDistances[segmentIndex - 1] || 0;
+        const segmentEndDistance = animation.pathDistances[segmentIndex] || segmentStartDistance;
+        const segmentLength = Math.max(1e-6, segmentEndDistance - segmentStartDistance);
+        const segmentProgress = Math.max(0, Math.min(1, (distance - segmentStartDistance) / segmentLength));
+        const start = animation.pathPoints[segmentIndex - 1];
+        const end = animation.pathPoints[segmentIndex];
+        const x = start.x + (end.x - start.x) * segmentProgress;
+        const y = start.y + (end.y - start.y) * segmentProgress;
+        const sprite = EFFECT_SPRITE_IMAGES[animation.projectileSpriteKey];
+        c.save();
+        c.translate(x, y);
+        c.rotate(Math.atan2(end.y - start.y, end.x - start.x) + animation.projectileSpriteAxisOffsetRadians);
+        c.globalAlpha = 1 - progress * 0.18;
+        c.shadowColor = animation.projectileColor || '#62b8ff';
+        c.shadowBlur = 10;
+        if (sprite?.complete && sprite.naturalWidth > 0) {
+          const bounds = getSpriteAlphaBounds(sprite);
+          c.drawImage(sprite, bounds.x, bounds.y, bounds.width, bounds.height,
+            -animation.projectileVisualWidth / 2, -animation.projectileVisualHeight / 2,
+            animation.projectileVisualWidth, animation.projectileVisualHeight);
+        } else {
+          c.fillStyle = animation.projectileColor || '#62b8ff';
+          c.beginPath();
+          c.arc(0, 0, animation.projectileVisualHeight * 0.25, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+        continue;
+      }
       if (animation.kind === 'projectile') {
         const start = animation.from;
         const dx = target.x - start.x;
         const dy = target.y - start.y;
         const distance = Math.hypot(dx, dy) || 1;
-        const sourceRadius = attacker.collisionRadius || attacker.radius || 0;
+        const sourceRadius = animation.sourceRadius ?? attacker.collisionRadius ?? attacker.radius ?? 0;
         const targetRadius = target.collisionRadius || target.radius || 0;
         const normalX = -dy / distance;
         const normalY = dx / distance;

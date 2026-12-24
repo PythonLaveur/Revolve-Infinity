@@ -28,14 +28,15 @@ const DEVELOPER_DOCS = [
   ['Adding a jungle monster', 'docs/adding-a-jungle-monster.md'],
 ];
 const HEROES = TROOPS.filter((hero) => hero.isPlayableHero !== false).sort((a, b) => a.name.localeCompare(b.name));
-const ABILITIES_BY_HERO = ABILITIES.filter((ability) => !ability.temporaryActionOnly).reduce((groups, ability) => {
+const PLAYABLE_ABILITIES = ABILITIES.filter((ability) => !ability.temporaryActionOnly && !ability.basicAttackOnly);
+const ABILITIES_BY_HERO = PLAYABLE_ABILITIES.reduce((groups, ability) => {
   (groups[ability.troop] ||= []).push(ability);
   return groups;
 }, Object.create(null));
 const MONSTERS = [...JUNGLE_MONSTER_TYPES, ...JUNGLE_WANDERER_TYPES];
 export const WIKI_CATALOG = Object.freeze({
   heroes: HEROES,
-  abilities: ABILITIES,
+  abilities: PLAYABLE_ABILITIES,
   upgrades: ACADEMY_UPGRADES,
   monsters: MONSTERS,
   dragon: NEUTRAL_DRAGON_STATS,
@@ -43,7 +44,7 @@ export const WIKI_CATALOG = Object.freeze({
 const CORE_HERO_STATS = [
   'inkCost', 'hp', 'force', 'atk', 'apt', 'armor', 'magicResist', 'movement', 'range', 'sight',
   'attackCost', 'initialAC', 'acPerTurn', 'size', 'mass', 'criticalChance', 'criticalDamage',
-  'tenacity', 'precision', 'aggro', 'preferredTargetTag', 'movementType', 'attackStyle', 'attackTypes',
+  'tenacity', 'precision', 'aggro', 'preferredTargetTag', 'movementType', 'attackStyle', 'attackTypes', 'psychologicalResistance',
 ];
 const TECHNICAL_KEYS = new Set([
   'id', 'name', 'troop', 'description', 'icon', 'color', 'sprite', 'spriteFile', 'visual', 'visuals',

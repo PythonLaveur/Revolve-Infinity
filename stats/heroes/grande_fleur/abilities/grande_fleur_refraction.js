@@ -1,0 +1,21 @@
+export const ABILITY = {
+  id: 'grande_fleur_refraction',
+  name: 'Réfraction',
+  troop: 'grande_fleur',
+  apCost: 200,
+  acCost: 0,
+  targeting: 'area',
+  targetTeam: 'any',
+  range: 210,
+  castRange: 210,
+  preview: { kind: 'two-point-lens', rangeColor: '#f5b7ff' },
+  lensSecondaryDamageFraction: 0.2,
+  lensSecondaryTargets: 2,
+  lensSectorDegrees: 45,
+  lensDurationTurns: 10,
+  lensWidth: 84,
+  lensThickness: 14,
+  lensPlacementRange: 210,
+  description: 'Déploie une lentille prismatique qui réfracte les projectiles alliés en copies mineures.',
+};
+export default ABILITY;

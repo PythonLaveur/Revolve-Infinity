@@ -13,7 +13,6 @@ export const ABILITY = {
   projectileVisualWidth: 82,
   projectileVisualHeight: 28,
   initialDamageScaling: { apt: 1.5 },
-  enemyLinkDurationTurns: 4,
   enemyPullDistancePerTurn: 28,
   enemyDamageScaling: { minoaApt: 1, selfApt: 0.5, selfForce: 0.5, selfAtk: 0.5 },
   allyLinkDurationTurns: 8,

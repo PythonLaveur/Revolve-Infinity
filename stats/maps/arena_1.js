@@ -8,12 +8,15 @@ export const ARENA_1_PARAMS = {
     "manualPushBudgetMs": 3000,
     "summonPushBudgetMs": 1000,
     "summonFallbackBudgetMs": 1000,
-    "summonFallbackInitialFailures": 3
+    "summonFallbackInitialFailures": 3,
+    "buildingBridgeClearance": 56
   },
   "aiming": {
     "amplitude": 0.15,
     "decayHalfLifeSeconds": 2,
     "deploymentDistance": 140,
+    "aimPointIndicatorRadius": 8,
+    "aimPointCrosshairRadius": 3,
     "frequencyProcess": {
       "type": "vasicek",
       "meanHz": 0.9,

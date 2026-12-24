@@ -120,9 +120,14 @@ export function cast(game, card, caster, x, y, target = null) {
       // Validate with the summoned building's real footprint. A generic
       // isBuilding placeholder can be much smaller than the actual summon.
       const placementStats = caster.stats.foundryBuildings?.[data.summonBuilding] || { isBuilding: true };
-      summonPlacement = game.findPlacementPosition(caster.team, x, y, placementStats);
+      const placementPlan = game.planDirectBuildingPlacement?.(caster.team, x, y, placementStats);
+      summonPlacement = placementPlan
+        ? (placementPlan.valid ? placementPlan.position : null)
+        : game.findPlacementPosition(caster.team, x, y, placementStats);
       if (!summonPlacement || (data.castRange && edgeDistanceBetween(caster, summonPlacement) > data.castRange)) {
-        game.message = 'Invalid building placement: arena edge, obstacle, or enemy deployment zone';
+        game.message = placementPlan?.reason
+          ? `Invalid building placement: ${placementPlan.reason}`
+          : 'Invalid building placement: arena edge, obstacle, or enemy deployment zone';
         return false;
       }
       x = summonPlacement.x;
@@ -628,6 +633,19 @@ export function knockbackTarget(game, caster, target, distance) {
       length === 1 && dx === 0 && dy === 0
         ? { x: Math.cos(caster.facing), y: Math.sin(caster.facing) }
         : { x: dx / length, y: dy / length };
+    const start = { x: target.x, y: target.y };
+    let requested = { x: target.x + direction.x * distance, y: target.y + direction.y * distance };
+    const constrained = game.applyHeroHook?.(target, 'constrainForcedDisplacement', start, requested, {
+      kind: 'knockback', source: caster,
+    });
+    if (constrained?.handled && Number.isFinite(constrained.x) && Number.isFinite(constrained.y))
+      requested = { x: constrained.x, y: constrained.y };
+    const constrainedDx = requested.x - target.x;
+    const constrainedDy = requested.y - target.y;
+    distance = Math.hypot(constrainedDx, constrainedDy);
+    if (distance <= 1) return false;
+    direction.x = constrainedDx / distance;
+    direction.y = constrainedDy / distance;
     let low = 0;
     let high = distance;
     let destination = { x: target.x, y: target.y };

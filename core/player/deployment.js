@@ -7,6 +7,9 @@ import { planDeploymentPushes, resolveDeploymentPushes, resolveMovementCollision
 import { deploymentCompanionPositions } from './deployment_formation.js';
 
 export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
+  requiresBuildingBridgeClearance(stats) {
+    return Boolean(stats?.isBuilding && (stats.isPlayableHero || stats.countsAsHero || stats.bridgeClearanceRequired));
+  }
   applyDeploymentStun(troop) {
     troop.addEffect({
       id: `deployment-stun-${troop.id}`,
@@ -22,13 +25,28 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     if (!progress?.upgradeIds.length) return baseStats;
     return applyAcademyUpgrades(baseStats, progress.upgradeIds);
   }
-  addTroop(troop, { resolve = true, registerWithPlayer = true, deploymentStun = false } = {}) {
+  addTroop(troop, { resolve = true, registerWithPlayer = true, deploymentStun = false, directBuildingPlacement = false } = {}) {
     if (deploymentStun) this.applyDeploymentStun(troop);
+    if (this.requiresBuildingBridgeClearance(troop.stats) && this.isBuildingPlacementNearBridge(troop.x, troop.y, troop.collisionRadius)) {
+      if (directBuildingPlacement || !resolve || !this.ensureBuildingBridgeClearance(troop)) return null;
+    }
     if (resolve) {
-      const resolution = this.resolveDeploymentPushes([troop], {
+      let resolution = planDeploymentPushes(this, [troop], {
         timeLimitMs: GAME_PARAMS.deployment.summonPushBudgetMs,
       });
+      if (resolution.success && this.requiresBuildingBridgeClearance(troop.stats)) {
+        const plannedPosition = resolution.positions.get(troop) || troop;
+        if (this.isBuildingPlacementNearBridge(plannedPosition.x, plannedPosition.y, troop.collisionRadius))
+          resolution = { ...resolution, success: false, reason: 'bridge-clearance' };
+      }
+      if (resolution.success) {
+        for (const [unit, position] of resolution.positions) {
+          unit.x = position.x;
+          unit.y = position.y;
+        }
+      }
       if (!resolution.success) {
+        if (directBuildingPlacement) return null;
         const requestedPosition = { x: troop.x, y: troop.y };
         const fallback = this.findNearbyFreeSpawnPosition(
           troop,
@@ -45,6 +63,8 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
             fallbackY: Math.round(fallback.y),
           });
         } else {
+          if (this.requiresBuildingBridgeClearance(troop.stats) && this.isBuildingPlacementNearBridge(troop.x, troop.y, troop.collisionRadius))
+            return null;
           this.recordMovementDiagnostic('summon-fallback-no-free-position', troop, {
             reason: resolution.reason,
             x: Math.round(troop.x),
@@ -97,6 +117,13 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
         : 'Deployment cancelled: no valid displacement solution';
       return false;
     }
+    if (this.requiresBuildingBridgeClearance(stats) && troops.some((troop) => {
+      const position = displacementPlan.positions.get(troop) || troop;
+      return this.isBuildingPlacementNearBridge(position.x, position.y, troop.collisionRadius);
+    })) {
+      this.message = 'Invalid deployment: building is on or too close to a bridge';
+      return false;
+    }
     // A card deployment is one event even when it creates a multi-unit squad.
     if (squadId) this.squadCounter += 1;
     this.history.deployment(troops[0]);
@@ -123,12 +150,59 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     const size = stats.size ?? (stats.isDrone || stats.isMinion || stats.isSummon ? 0.5 : 1);
     return RADIUS_PER_SIZE * size;
   }
+  isBuildingPlacementNearBridge(x, y, radius = 0) {
+    const clearance = GAME_PARAMS.deployment.buildingBridgeClearance;
+    if (!(clearance > 0)) return false;
+    const centralBridges = this.board.centralHazard?.phase === 'vortex'
+      ? []
+      : (this.board.centralHazard?.smallBridges || []);
+    return [...this.board.bridges, ...centralBridges].some((bridge) => {
+      const dx = Math.max(bridge.x - x, 0, x - (bridge.x + bridge.w));
+      const dy = Math.max(bridge.y - y, 0, y - (bridge.y + bridge.h));
+      return Math.hypot(dx, dy) < clearance + radius;
+    });
+  }
+  ensureBuildingBridgeClearance(troop, timeLimitMs = GAME_PARAMS.deployment.summonFallbackBudgetMs) {
+    if (!this.requiresBuildingBridgeClearance(troop.stats) || !this.isBuildingPlacementNearBridge(troop.x, troop.y, troop.collisionRadius)) return true;
+    const requestedPosition = { x: troop.x, y: troop.y };
+    const fallback = this.findNearbyFreeSpawnPosition(troop, timeLimitMs);
+    if (!fallback) {
+      this.recordMovementDiagnostic('summoned-building-bridge-placement-rejected', troop, {
+        requestedX: Math.round(requestedPosition.x),
+        requestedY: Math.round(requestedPosition.y),
+        bridgeClearance: GAME_PARAMS.deployment.buildingBridgeClearance,
+      });
+      return false;
+    }
+    troop.x = fallback.x;
+    troop.y = fallback.y;
+    this.recordMovementDiagnostic('summoned-building-moved-from-bridge-clearance', troop, {
+      requestedX: Math.round(requestedPosition.x),
+      requestedY: Math.round(requestedPosition.y),
+      fallbackX: Math.round(fallback.x),
+      fallbackY: Math.round(fallback.y),
+      bridgeClearance: GAME_PARAMS.deployment.buildingBridgeClearance,
+    });
+    return true;
+  }
   findPlacementPosition(team, x, y, stats, occupied = [], respectInhibition = true) {
     const radius = this.collisionRadiusForStats(stats);
     if (this.getPlacementFailureReasons(team, x, y, stats, occupied, respectInhibition).length) return null;
     return { x, y, radius };
   }
-  getPlacementFailureReasons(team, x, y, stats, occupied = [], respectInhibition = true) {
+  planDirectBuildingPlacement(team, x, y, stats, { respectInhibition = true } = {}) {
+    const position = this.findPlacementPosition(team, x, y, stats, [], respectInhibition);
+    if (!position) return { valid: false, position: null, reason: 'invalid terrain or bridge clearance' };
+    const probe = new Troop(stats, team, position.x, position.y);
+    const plan = planDeploymentPushes(this, [probe], { timeLimitMs: GAME_PARAMS.deployment.manualPushBudgetMs });
+    if (!plan.success) return { valid: false, position: null, reason: plan.reason || 'no displacement solution' };
+    const resolved = plan.positions.get(probe) || probe;
+    if (this.requiresBuildingBridgeClearance(stats) &&
+      this.isBuildingPlacementNearBridge(resolved.x, resolved.y, probe.collisionRadius))
+      return { valid: false, position: null, reason: 'bridge clearance' };
+    return { valid: true, position: { x: position.x, y: position.y, radius: position.radius }, reason: null };
+  }
+  getPlacementFailureReasons(team, x, y, stats, occupied = [], respectInhibition = true, ignoreUnit = null) {
     const radius = this.collisionRadiusForStats(stats);
     const movementType = stats.movementType || 'ground';
     const reasons = [];
@@ -140,12 +214,14 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
       Math.hypot(this.neutralDragon.x - x, this.neutralDragon.y - y) < this.neutralDragon.collisionRadius + radius;
     if (overlapsDragon) reasons.push('overlaps the neutral dragon');
     else if (this.isBlockedByTerrain(x, y, radius, movementType)) reasons.push('blocked by a fixed obstacle');
+    if (this.requiresBuildingBridgeClearance(stats) && this.isBuildingPlacementNearBridge(x, y, radius))
+      reasons.push('building is on or too close to a bridge');
     if (respectInhibition && this.isInsideEnemyInhibitionRange(team, x, y, radius))
       reasons.push('inside an enemy structure inhibition range');
 
     const placementMovementUnit = { stats };
     const fixedTroops = this.board.troops
-      .filter((troop) => troop.hp > 0 && !troop.burrowed && troop.stats.isBuilding &&
+      .filter((troop) => troop !== ignoreUnit && troop.hp > 0 && !troop.burrowed && troop.stats.isBuilding &&
         unitsShareCollisionPlane(placementMovementUnit, troop))
       .map((troop) => ({ x: troop.x, y: troop.y, radius: troop.collisionRadius }));
     const blockers = [...occupied, ...fixedTroops];
@@ -191,12 +267,12 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     const radius = troop.collisionRadius;
     const movementType = troop.stats.movementType || 'ground';
     const occupied = this.board.troops
-      .filter((other) => other.hp > 0 && !other.burrowed &&
+      .filter((other) => other !== troop && other.hp > 0 && !other.burrowed &&
         (other.stats.movementType || 'ground') === movementType)
       .map((other) => ({ x: other.x, y: other.y, radius: other.collisionRadius }));
     const isFree = (x, y) => {
       if ((globalThis.performance?.now?.() ?? Date.now()) >= deadline) return false;
-      return this.getPlacementFailureReasons(troop.team, x, y, troop.stats, occupied, false).length === 0;
+      return this.getPlacementFailureReasons(troop.team, x, y, troop.stats, occupied, false, troop).length === 0;
     };
     if (isFree(troop.x, troop.y)) return { x: troop.x, y: troop.y };
 

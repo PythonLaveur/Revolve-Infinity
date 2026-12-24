@@ -1,7 +1,7 @@
 import { EFFECT_ICON_URLS } from '../../assets/heroes/effect_icons.js';
 
 export const EFFECT_CATEGORIES = Object.freeze({ BUFF: 'buff', DEBUFF: 'debuff', OTHER: 'other' });
-export const CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'blind', 'disarm', 'charm']);
+export const CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup', 'root', 'silence', 'confused', 'blind', 'disarm', 'charm']);
 export const MOVEMENT_CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup']);
 
 export const STANDARD_EFFECTS = Object.freeze({
@@ -18,7 +18,10 @@ export const STANDARD_EFFECTS = Object.freeze({
   defense: { label: 'Defense', icon: '⬟', category: 'other' },
   shield: { label: 'Shield', icon: '⛨', category: 'buff' },
   stun: { label: 'Stun', icon: '✹', category: 'debuff' },
+  root: { label: 'Root', icon: '⊣', category: 'debuff' },
   confused: { label: 'Confusion', icon: '?', category: 'debuff' },
+  'grande-fleur-poison': { label: 'Poison prismatique', icon: '✦', iconKey: 'grandeFleurPoison', iconUrl: EFFECT_ICON_URLS.grandeFleurPoison, category: 'debuff' },
+  'grande-fleur-radiance': { label: 'Radiance aveuglante', icon: '✧', iconKey: 'grandeFleurPassive', iconUrl: EFFECT_ICON_URLS.grandeFleurPassive, category: 'buff' },
   silence: { label: 'Silence', icon: '⊘', category: 'debuff' },
   blind: { label: 'Blind', icon: '◉', category: 'debuff' },
   bleed: { label: 'Bleed', icon: '🩸', category: 'debuff' },

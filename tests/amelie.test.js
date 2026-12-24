@@ -3,6 +3,19 @@ import assert from 'node:assert/strict';
 import { Game } from '../core/game.js';
 import { Troop } from '../combat/units/troop.js';
 import { loadHeroBehavior } from '../heroes/registry.js';
+import { onBasicAttack as applyAmeliePassiveAttack } from '../heroes/amelie/passive.js';
+
+test('Amélie passive safely ignores an effect-immune neutral target', () => {
+  const amelie = { id: 'amelie-test', team: 0, stats: { id: 'amelie' } };
+  const neutralDragon = {
+    isNeutralDragonTarget: true,
+    hp: 100,
+    effects: [],
+    addEffect: () => false,
+  };
+
+  assert.doesNotThrow(() => applyAmeliePassiveAttack({}, amelie, neutralDragon));
+});
 
 test('Amélie baffe stacks burst through shared damage and deal Opprobre', async () => {
   const game = new Game();

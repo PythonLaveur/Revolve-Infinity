@@ -4,6 +4,9 @@ import { movementTypeOf } from '../units/movement_mode.js';
 
 export const AbilityResolutionSystem = (Base) => class AbilityResolutionSystem extends Base {
   tickZones() {
+    this.board.visualZones = (this.board.visualZones || []).map((zone) => Number.isFinite(zone.remainingTurns)
+      ? { ...zone, remainingTurns: zone.remainingTurns - 1 }
+      : zone).filter((zone) => !Number.isFinite(zone.remainingTurns) || zone.remainingTurns > 0);
     // Iterate the live list: zone hooks may create chained zones while this
     // pass is resolving. Those zones must resolve their first tick now too.
     for (let zoneIndex = 0; zoneIndex < this.board.zones.length; zoneIndex++) {

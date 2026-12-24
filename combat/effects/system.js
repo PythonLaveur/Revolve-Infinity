@@ -15,6 +15,10 @@ export function isNegativeEffect(effect) {
   return false;
 }
 
+export function isPurgeableNegativeEffect(effect) {
+  return effect?.purgeable !== false && isNegativeEffect(effect);
+}
+
 function applyTenacityDuration(unit, effect) {
   if (!Number.isFinite(effect.remainingTurns) || !isNegativeEffect(effect)) return effect;
   const tenacity = Math.max(0, Number(unit.effectiveAttributes?.tenacity ?? unit.stats?.tenacity) || 0);
@@ -68,6 +72,7 @@ function applyTemporaryBuffAmplification(unit, effect) {
 
 function syncMovementControl(unit) {
   unit.stunned = unit.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type));
+  unit.rooted = unit.effects.some((effect) => effect.type === 'root');
   const charm = unit.effects.find((effect) => effect.type === 'charm');
   unit.charmed = Boolean(charm);
   unit.charmTarget = charm?.sourceUnit || null;
@@ -107,7 +112,7 @@ export class EffectSystem {
     syncMovementControl(unit);
     return removed.length;
   }
-  static cleanse(unit, predicate = isNegativeEffect, onRemoved = null) {
+  static cleanse(unit, predicate = isPurgeableNegativeEffect, onRemoved = null) {
     if (!unit) return 0;
     const removed = unit.effects.filter(predicate);
     unit.effects = unit.effects.filter((effect) => !predicate(effect));
@@ -139,9 +144,23 @@ export class EffectSystem {
     const tenacityAdjusted = applyTenacityDuration(unit, normalizedData);
     let adjustedData = tenacityAdjusted && applyOptimismDuration(unit, tenacityAdjusted);
     if (!adjustedData) return false;
+    if (adjustedData.type === 'confused') adjustedData = {
+      ...adjustedData,
+      confusionOrigin: adjustedData.confusionOrigin || { x: unit.x, y: unit.y },
+      confusionAngle: Number.isFinite(adjustedData.confusionAngle) ? adjustedData.confusionAngle : (unit.facing || 0),
+      confusionPhase: Number.isFinite(adjustedData.confusionPhase) ? adjustedData.confusionPhase : 0,
+    };
+    if (CONTROL_EFFECTS.has(adjustedData.type) && unit.effects.some((effect) =>
+      effect.controlImmunity && (effect.remainingAmount > 0 || effect.activeUntilRemoved),
+    )) return false;
     if (['shield', 'momentum-shield'].includes(adjustedData.type) && adjustedData.sourceUnit && adjustedData.sourceUnit !== unit && adjustedData.sourceUnit.team === unit.team) {
       const receivedMultiplier = unit.effects.reduce((multiplier, effect) => multiplier * (effect.shieldReceivedMultiplier ?? 1), 1);
       if (receivedMultiplier < 1) adjustedData = { ...adjustedData, remainingAmount: (adjustedData.remainingAmount ?? adjustedData.amount ?? 0) * receivedMultiplier };
+    }
+    if (adjustedData.type === 'root') {
+      unit.rooted = true;
+      unit.waypoints = [];
+      unit.dashingTo = null;
     }
     if (MOVEMENT_CONTROL_EFFECT_TYPES.includes(adjustedData.type)) {
       unit.stunned = true;

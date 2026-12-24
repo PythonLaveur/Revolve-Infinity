@@ -1,6 +1,6 @@
 # Minöa
 
-**Type :** héroïne terrestre
+**Type :** héroïne aérienne
 
 **Rôle :** artilleur magique, anti-isolation et manipulation psychologique.
 
@@ -53,7 +53,7 @@ Minöa lance une chaîne qui touche les deux premiers héros sur sa trajectoire.
 
 ### Deux héros ennemis
 
-Deux héros ennemis sont reliés par une foudre rouge, attirés l’un vers l’autre et s’infligent des dégâts magiques. Cette paire compte comme un groupe pour Larme de solitude.
+Deux héros ennemis sont reliés par une foudre rouge, attirés l’un vers l’autre et s’infligent des dégâts magiques. Le lien et ses effets durent jusqu’à la mort de l’un des deux héros. Cette paire compte comme un groupe pour Larme de solitude.
 
 ### Un héros allié et un héros ennemi
 
@@ -61,7 +61,7 @@ Le lien dure temporairement. Le héros allié perd le contrôle manuel et attaqu
 
 Si l’ennemi lié meurt, l’allié récupère une partie de ses PV manquants, met fin à la perte de PV et garde les bonus jusqu’à leur expiration normale.
 
-Le lien de contrôle disparaît à la mort de l’un des héros; après la mort de l’ennemi, les bonus déjà reçus par l’allié restent actifs jusqu’à leur expiration.
+Le lien de contrôle disparaît à la mort de l’un des héros; après la mort de l’ennemi, les bonus déjà reçus par l’allié restent actifs jusqu’à leur expiration. Ce lien ne peut pas être purgé, mais peut être transféré par la compétence Un pour tous de Milo.
 
 ### Si une seule cible est touchée
 

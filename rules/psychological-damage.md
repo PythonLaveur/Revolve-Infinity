@@ -10,4 +10,6 @@ Le type **Opprobre** alimente une jauge jusqu’à un seuil défini dans `stats/
 
 Les boucliers peuvent déclarer `shieldDamageTypes: ['psychological']` afin d'absorber une jauge psychologique avant son application. Les conversions de dégâts magiques en dégâts psychologiques utilisent `applyPsychologicalDamage` dans le système de résolution partagé; les dégâts causés par un effet psychologique doivent passer `skipPsychologicalConversion` pour éviter une récursion.
 
+La résistance psychologique réduit l'augmentation de la jauge avec la même formule que les résistances ordinaires (`100 × montant / (100 + résistance effective)`). La valeur de base est `psychologicalResistance`; les effets peuvent ajouter un bonus temporaire via `psychologicalResistanceBonus`. Les valeurs négatives augmentent l'effet reçu. Cette réduction s'applique avant le seuil et le débordement, sans modifier les dégâts de santé déjà résolus.
+
 Le charme psychologique ralentit le déplacement, fait avancer la victime vers la source et bloque ses dépenses/gains d'AC, attaques et capacités. La victime n'est pas étourdie : elle peut se déplacer selon son budget et les contraintes normales du terrain.

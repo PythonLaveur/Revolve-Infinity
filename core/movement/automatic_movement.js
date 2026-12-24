@@ -86,7 +86,24 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
       }
       unit.isVortexEvacuating = false;
       let customMovement;
-      try {
+      const confusion = unit.effects.find((effect) => effect.type === 'confused');
+      if (confusion && !unit.charmed) {
+        confusion.confusionPhase = (confusion.confusionPhase || 0) + GAME_PARAMS.status.confusionPhaseStepRadians;
+        const phase = confusion.confusionPhase;
+        const denominator = 1 + Math.sin(phase) ** 2;
+        const radius = unit.collisionRadius * GAME_PARAMS.status.confusionRadiusUnitMultiplier;
+        const localX = radius * Math.cos(phase) / denominator;
+        const localY = radius * Math.sin(phase) * Math.cos(phase) / denominator;
+        const angle = confusion.confusionAngle || 0;
+        unit.focus = null;
+        customMovement = {
+          handled: true,
+          waypoints: unit.stunned || unit.rooted ? [] : [{
+            x: confusion.confusionOrigin.x + localX * Math.cos(angle) - localY * Math.sin(angle),
+            y: confusion.confusionOrigin.y + localX * Math.sin(angle) + localY * Math.cos(angle),
+          }],
+        };
+      } else try {
         customMovement = unit.charmed ? null : this.applyHeroHook(unit, 'planTurnMovement', deadline);
       } catch (error) {
         this.recordMovementDiagnostic('movement-planning-exception', unit, { error: String(error?.stack || error) });
@@ -156,6 +173,14 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
       unit.x = startX;
       unit.y = startY;
       if (waypoints.length) {
+        // Focus selected by path simulation is only real once the unit reaches
+        // that point. Let frame movement reacquire it so AC gain can use the
+        // voluntary budget actually spent before that moment.
+        if (!startFocus && unit.focus) {
+          if (unit.attackDistanceTo(unit.focus) <= unit.attackRangeAgainst(unit.focus))
+            unit.turnACFocusSpendBefore = 0;
+          unit.focus = null;
+        }
         unit.waypoints = waypoints;
         unit.automaticMovement = {
           startingBudget: startMovementRemaining,
@@ -173,6 +198,7 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
       unit.automaticMovement = null;
       unit.movementRemaining = startMovementRemaining;
       unit.focus = automaticMovementDisabled ? null : acquiredInRangeFocus || startFocus;
+      if (unit.focus && unit.turnACFocusSpendBefore === null) unit.turnACFocusSpendBefore = 0;
       unit.facing = startFacing;
       unit.detonateOnArrival = startDetonateOnArrival;
     }

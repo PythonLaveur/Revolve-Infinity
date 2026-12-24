@@ -181,7 +181,7 @@ export const ArenaSystem = (Base) => class ArenaSystem extends Base {
       x - radius < river.x + river.w &&
       y + radius > river.y &&
       y - radius < river.y + river.h;
-    if (inRiver && !isHoovering(unit)) {
+    if (inRiver && !isHoovering(unit) && !unit?.stats?.riverTraversal) {
       // A troop may use the bridge as soon as its center is on it. Requiring
       // the full collision circle to fit blocked the approach from either bank.
       const onBridge = this.isOnBridge(x, y) || onIsland || onSmallBridge;

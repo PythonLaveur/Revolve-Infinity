@@ -3,7 +3,7 @@ export const ABILITY = {
   name: 'Prends-t’en à quelqu’un de ta taille !',
   troop: 'amelie',
   apCost: 300,
-  acCost: 7,
+  acCost: 5,
   targeting: 'unit',
   targetTeam: 'enemy',
   targetRange: 210,
@@ -15,6 +15,7 @@ export const ABILITY = {
   baseKnockbackForceMultiplier: 1,
   aggravationRadius: 56,
   aggravationMaxBonus: 2,
-  description: 'Amélie charge un héros ennemi, lui assène un coup et le repousse. La portée, les dégâts et le repoussement augmentent si ses alliés ont récemment agressé l’équipe d’Amélie.',
+  description:
+    'Amélie charge un héros ennemi, lui assène un coup et le repousse. La portée, les dégâts et le repoussement augmentent si ses alliés ont récemment agressé l’équipe d’Amélie.',
 };
 export default ABILITY;

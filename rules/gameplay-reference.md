@@ -12,7 +12,7 @@ Chaque équipe reçoit sept héros uniques. Un pick ajoute la carte du héros à
 
 Blue est l'équipe 0, Red l'équipe 1. Les joueurs alternent leurs tours. Les deux équipes partagent l'orientation de l'arène. Détruire la base adverse termine la partie et donne la victoire; détruire une tourelle adverse ajoute un point au score.
 
-La taille de l'arène, les rives, les ponts, les tours, les camps, les dimensions du danger central et leurs positions viennent de `stats/maps/arena_1.js`. La grille de référence fait 28 unités par case. Une taille d'unité de 1 représente un rayon de collision de 14 unités. La rivière est infranchissable au sol sauf sur les ponts; le centre de l'unité doit être sur un pont pour le traverser. Les unités aériennes ignorent la rivière et les terrains lents/bloquants, mais pas les limites de l'arène ni les collisions avec les cibles aériennes pertinentes.
+La taille de l'arène, les rives, les ponts, les tours, les camps, les dimensions du danger central et leurs positions viennent de `stats/maps/arena_1.js`. La grille de référence fait 28 unités par case. Une taille d'unité de 1 représente un rayon de collision de 14 unités. La rivière est infranchissable au sol sauf sur les ponts; le centre de l'unité doit être sur un pont pour le traverser. Une fiche peut déclarer `riverTraversal` pour autoriser une unité terrestre à traverser l'eau sans modifier son type de ciblage. Les unités aériennes ignorent la rivière et les terrains lents/bloquants, mais pas les limites de l'arène ni les collisions avec les cibles aériennes pertinentes.
 
 Unité et bâtiment peuvent être sélectionnés pour consulter leurs statistiques et leur focus. Seuls les héros contrôlables ont les commandes manuelles de déplacement et d'attaque; les bâtiments n'ont pas de commande Move.
 
@@ -87,6 +87,8 @@ Certaines compétences déclenchées par unité ou par source utilisent un poids
 Les capacités spécifient leur coût en Ink/AP, leur coût AC, leur portée, leur type de ciblage et leurs coefficients dans les données de capacité. Les cibles peuvent être soi, une unité, une zone, une direction, une ligne ou un arc selon la capacité. Les attaques de zone peuvent viser une zone sans unité valide. Les capacités directes peuvent viser les structures si la cible les accepte; les dégâts aux structures utilisent le multiplicateur de la capacité (valeur par défaut de 50% lorsqu'aucun autre multiplicateur n'est configuré).
 
 La précision des capacités dirigées/zonées perturbe la position perçue de la souris. L'écart est sinusoïdal sur X et Y, sa fréquence suit le processus aléatoire mean-reverting configuré, et son amplitude est proportionnelle à la distance, inversement proportionnelle à la précision, puis décroît dans le temps. Le placement utilise une distance virtuelle fixe de 140 unités. Les constantes se trouvent dans `stats/maps/arena_1.js`.
+
+Pendant la visée, un petit réticule circulaire marque le point bruité réellement utilisé au lancement, et non le pointeur brut. Pour une capacité en deux clics, le premier point bruité reste visible comme repère fixe tandis que le réticule du second point continue d'osciller. Les prévisualisations de rayon dont la taille dépend du point visé (par exemple Danse tornade de Claire) suivent aussi ce point bruité avant validation.
 
 ## Effets, durée et empilement
 

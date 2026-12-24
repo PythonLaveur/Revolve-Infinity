@@ -16,13 +16,15 @@ import { NEUTRAL_DRAGON_STATS } from './stats/dragons/dragon.js';
 import { RESOURCE_STATS } from './resources/player.js';
 import { AcademyPanel } from './academy/panel.js';
 import { AimNoise } from './core/player/aim_noise.js';
-import { cancelTargetingContinuation } from './core/player/targeting.js';
+import { getOrbitRadiusPreview } from './core/player/targeting_preview.js';
+import { abilityCanSelectArenaTargets, cancelTargetingContinuation } from './core/player/targeting.js';
 import { UNIT_ICON_IMAGES } from './assets/heroes/icons.js';
 import { ABILITY_ICON_URLS } from './assets/heroes/ability_icons.js';
 import { WEAPON_IMAGES } from './assets/heroes/weapons.js';
 import { EFFECT_SPRITE_IMAGES } from './assets/heroes/effect_sprites.js';
 import { effectMetadata } from './combat/effects/catalog.js';
 import { drawTariffLine } from './map/rendering/tariff_line.js';
+import { traceUnitCircle } from './map/rendering/unit_shape.js';
 
 const canvas = document.getElementById('battlefield');
 canvas.width = GAME_PARAMS.arena.width;
@@ -342,7 +344,13 @@ function updateTargetingPreview(now = performance.now()) {
     const ability = game.abilities[selectedCard.abilityId];
     const targeting = selectedCard.targetingOverride || ability?.targeting;
     if (ability && ['area', 'direction'].includes(targeting)) {
-      aimPoint = aimNoise.sample(hover, activeTroop, ability.precision ?? 1, null, now);
+      let precision = Math.max(0.1, Number(ability.precision) || 1);
+      for (const observer of game.board.troops) {
+        if (observer.hp <= 0 || observer.team === activeTroop.team) continue;
+        const modifier = game.applyHeroHook(observer, 'aimPrecisionMultiplier', ability, activeTroop, hover);
+        if (Number.isFinite(modifier)) precision *= Math.max(0.01, modifier);
+      }
+      aimPoint = aimNoise.sample(hover, activeTroop, precision, null, now);
       deploymentPreview = null;
       return;
     }
@@ -377,8 +385,7 @@ function jungleCampAt(p) {
 
 function abilityTargetAt(p, ability, caster = activeTroop) {
   let target = troopAt(p) || game.jungleMonsterAt(p);
-  if (!target && ability.targetTeam === 'enemy' &&
-    (ability.damage || ability.damageFraction || ability.targetMaxHpFraction || (ability.scaling && ability.damageType))) {
+  if (!target && ability.targetTeam === 'enemy' && abilityCanSelectArenaTargets(ability)) {
     target = turretAt(p) || baseAt(p) || game.neutralDragonAt(p, caster.team);
   }
   if (!target || target.hp <= 0 || (target.burrowed && game.board.troops.includes(target))) return null;
@@ -1111,16 +1118,12 @@ function drawExtras() {
       c.strokeStyle = color;
       c.lineWidth = 2.5 / size;
       c.setLineDash(deploymentPreview.valid ? [] : [5 / size, 3 / size]);
-      c.beginPath();
-      if (previewStats?.isBuilding) c.rect(-unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
-      else c.arc(0, 0, unitRadius, 0, Math.PI * 2);
+      traceUnitCircle(c, unitRadius);
       c.fill();
       c.shadowBlur = 0;
       if (icon?.complete && icon.naturalWidth > 0) {
         c.save();
-        c.beginPath();
-        if (previewStats?.isBuilding) c.rect(-unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
-        else c.arc(0, 0, unitRadius, 0, Math.PI * 2);
+        traceUnitCircle(c, unitRadius);
         c.clip();
         c.drawImage(icon, -unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
         c.restore();
@@ -1132,11 +1135,36 @@ function drawExtras() {
         c.fillText(stats?.icon || stats?.name?.[0] || '?', 0, 0);
       }
       c.strokeStyle = color;
-      c.beginPath();
-      if (stats?.isBuilding) c.rect(-unitRadius, -unitRadius, unitRadius * 2, unitRadius * 2);
-      else c.arc(0, 0, unitRadius, 0, Math.PI * 2);
+      traceUnitCircle(c, unitRadius);
       c.stroke();
       c.setLineDash([]);
+      c.restore();
+    }
+  }
+  for (const source of game.board.troops) {
+    if (source.hp <= 0 || !source.channelledTargetId) continue;
+    const target = [...game.board.troops, ...game.board.turrets, ...game.board.towers]
+      .find((unit) => unit.id === source.channelledTargetId && unit.hp > 0);
+    if (!target) continue;
+    const color = source.stats.visuals?.attackBeamColor || '#f6a8ff';
+    c.save();
+    c.strokeStyle = `${color}dd`;
+    c.shadowColor = color;
+    c.shadowBlur = 12;
+    c.lineWidth = 5;
+    c.beginPath(); c.moveTo(source.x, source.y); c.lineTo(target.x, target.y); c.stroke();
+    c.restore();
+    for (const path of source.prismSecondaryRayPaths || []) {
+      const secondary = [...game.board.troops, ...game.board.turrets, ...game.board.towers]
+        .find((unit) => unit.id === path.targetId && unit.hp > 0);
+      if (!secondary) continue;
+      c.save();
+      c.strokeStyle = `${color}bb`;
+      c.shadowColor = color;
+      c.shadowBlur = 8;
+      c.lineWidth = 3;
+      c.setLineDash([6, 4]);
+      c.beginPath(); c.moveTo(path.start.x, path.start.y); c.lineTo(secondary.x, secondary.y); c.stroke();
       c.restore();
     }
   }
@@ -1381,6 +1409,51 @@ function drawExtras() {
     const color = effect.team === 0 ? '#55e1dd' : '#ff6978';
     c.save();
     const effectSprite = effect.visualKey ? EFFECT_SPRITE_IMAGES[effect.visualKey] : null;
+    if (effect.kind === 'milo-hydroplane-flight') {
+      const progress = Math.max(0, Math.min(1, 1 - effect.remainingSeconds / effect.duration));
+      const dx = effect.end.x - effect.start.x;
+      const dy = effect.end.y - effect.start.y;
+      const traveled = Math.hypot(dx, dy) * progress;
+      const angle = effect.angle;
+      const planeX = effect.start.x + dx * progress;
+      const planeY = effect.start.y + dy * progress;
+      if (traveled > 0) {
+        const trailX = effect.start.x + dx * progress / 2;
+        const trailY = effect.start.y + dy * progress / 2;
+        c.translate(trailX, trailY);
+        c.rotate(angle);
+        const spray = c.createLinearGradient(0, -effect.width / 2, 0, effect.width / 2);
+        spray.addColorStop(0, '#4bd8ff05');
+        spray.addColorStop(0.5, '#a7f5ff66');
+        spray.addColorStop(1, '#4bd8ff05');
+        c.fillStyle = spray;
+        c.fillRect(-traveled / 2, -effect.width / 2, traveled, effect.width);
+        c.strokeStyle = '#b7f5ff88';
+        c.lineWidth = 2;
+        c.setLineDash([12, 9]);
+        for (const edge of [-effect.width / 2, effect.width / 2]) {
+          c.beginPath();
+          c.moveTo(-traveled / 2, edge);
+          c.lineTo(traveled / 2, edge);
+          c.stroke();
+        }
+        c.setLineDash([]);
+      }
+      c.restore();
+      if (effectSprite?.complete && effectSprite.naturalWidth > 0) {
+        c.save();
+        c.translate(planeX, planeY);
+        c.rotate(angle + Math.PI / 2);
+        const span = effect.width;
+        const length = span * effectSprite.naturalHeight / effectSprite.naturalWidth;
+        c.globalAlpha = Math.min(1, fade * 1.4);
+        c.shadowColor = '#82eaff';
+        c.shadowBlur = 16;
+        c.drawImage(effectSprite, -span / 2, -length / 2, span, length);
+        c.restore();
+      }
+      continue;
+    }
     if (effect.kind === 'alice-lightning' && effectSprite?.complete && effectSprite.naturalWidth > 0) {
       c.globalAlpha = Math.min(1, fade * 1.15);
       c.globalCompositeOperation = 'screen';
@@ -1492,6 +1565,31 @@ function drawExtras() {
     if (strike.team !== game.turns.currentTeam) continue;
     const data = game.abilities[strike.abilityId];
     c.save();
+    if (data.targeting === 'direction' && Number.isFinite(strike.angle)) {
+      const direction = { x: Math.cos(strike.angle), y: Math.sin(strike.angle) };
+      const distances = [];
+      if (direction.x > 0) distances.push((game.board.width - strike.x) / direction.x);
+      else if (direction.x < 0) distances.push(-strike.x / direction.x);
+      if (direction.y > 0) distances.push((game.board.height - strike.y) / direction.y);
+      else if (direction.y < 0) distances.push(-strike.y / direction.y);
+      const length = Math.max(0, Math.min(...distances.filter((value) => Number.isFinite(value) && value >= 0)));
+      const width = data.width || data.lineWidth || 24;
+      c.translate(strike.x, strike.y);
+      c.rotate(strike.angle);
+      c.fillStyle = '#65dfff22';
+      c.strokeStyle = '#93eaffbb';
+      c.lineWidth = 2;
+      c.setLineDash([9, 6]);
+      c.fillRect(0, -width / 2, length, width);
+      c.strokeRect(0, -width / 2, length, width);
+      c.setLineDash([]);
+      c.fillStyle = '#e5faff';
+      c.font = 'bold 13px Segoe UI';
+      c.textAlign = 'left';
+      c.fillText(`${data.name} · ${strike.remainingTurns} turn ends`, 8, -width / 2 - 8);
+      c.restore();
+      continue;
+    }
     c.strokeStyle = '#d2a8ffcc';
     c.fillStyle = '#b985ff14';
     c.lineWidth = 3;
@@ -1575,6 +1673,29 @@ function drawExtras() {
         c.lineTo(impact.x, bombY - 44);
         c.stroke();
       }
+      c.restore();
+      continue;
+    }
+    if (impact.kind === 'grande-fleur-prismatic-overload') {
+      const progress = Math.max(0, Math.min(1, 1 - impact.remainingSeconds / impact.duration));
+      const radius = impact.radius * (0.25 + 1.1 * progress);
+      c.globalAlpha = 1 - progress * 0.75;
+      c.strokeStyle = '#fff6ff';
+      c.shadowColor = '#ff8bff';
+      c.shadowBlur = 22;
+      c.lineWidth = 7 * (1 - progress * 0.6);
+      c.beginPath(); c.arc(impact.x, impact.y, radius, 0, Math.PI * 2); c.stroke();
+      c.restore();
+      continue;
+    }
+    if (impact.kind === 'grande-fleur-pollen') {
+      const progress = Math.max(0, Math.min(1, 1 - impact.remainingSeconds / impact.duration));
+      c.globalAlpha = 0.7 * (1 - progress);
+      c.fillStyle = '#f5a6ed';
+      c.beginPath();
+      c.moveTo(impact.x, impact.y);
+      c.arc(impact.x, impact.y, impact.radius * (0.3 + progress), impact.angle - Math.PI / 8, impact.angle + Math.PI / 8);
+      c.closePath(); c.fill();
       c.restore();
       continue;
     }
@@ -1913,8 +2034,31 @@ function drawExtras() {
     const maxRangeRadius = abilityMaxRangeRadius(ability, targeting, activeTroop);
     if (maxRangeRadius !== null)
       drawAbilityRangeLimit(c, activeTroop, maxRangeRadius, ability.preview?.rangeColor || ABILITY_MAX_RANGE_COLOR);
-    if (['two-point-segment', 'two-point-line'].includes(ability.preview?.kind)) {
+    const drawAimMarker = (point, color = ability.preview?.aimPointColor || '#e6f4ff') => {
+      if (!point) return;
+      c.save();
+      c.fillStyle = `${color}22`;
+      c.strokeStyle = color;
+      c.lineWidth = 2;
+      c.setLineDash([4, 3]);
+      c.beginPath();
+      c.arc(point.x, point.y, ability.preview?.aimPointRadius || GAME_PARAMS.aiming.aimPointIndicatorRadius, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.setLineDash([]);
+      c.beginPath();
+      const crosshairRadius = GAME_PARAMS.aiming.aimPointCrosshairRadius;
+      c.moveTo(point.x - crosshairRadius, point.y);
+      c.lineTo(point.x + crosshairRadius, point.y);
+      c.moveTo(point.x, point.y - crosshairRadius);
+      c.lineTo(point.x, point.y + crosshairRadius);
+      c.stroke();
+      c.restore();
+    };
+    if (['two-point-segment', 'two-point-line', 'two-point-lens', 'two-point-infinite-line'].includes(ability.preview?.kind)) {
       const start = game.targetingContinuation?.previewData?.start;
+      drawAimMarker(aimPoint);
+      if (start) drawAimMarker(start, ability.preview?.startPointColor || '#ffd875');
       if (start) {
         const dx = aimPoint.x - start.x, dy = aimPoint.y - start.y;
         const length = Math.hypot(dx, dy);
@@ -1937,6 +2081,45 @@ function drawExtras() {
           c.fillStyle = '#fff2bf'; c.font = 'bold 13px Segoe UI'; c.textAlign = 'center';
           c.fillText(`${snapped} · ${Math.round(angle * 180 / Math.PI)}°`, (start.x + aimPoint.x) / 2, (start.y + aimPoint.y) / 2 - 12);
           c.restore();
+        } else if (ability.preview.kind === 'two-point-infinite-line') {
+          const points = [];
+          const add = (x, y) => {
+            if (x < 0 || x > c.canvas.width || y < 0 || y > c.canvas.height) return;
+            if (!points.some((point) => Math.hypot(point.x - x, point.y - y) < 0.1)) points.push({ x, y });
+          };
+          const dx = aimPoint.x - start.x, dy = aimPoint.y - start.y;
+          if (Math.abs(dx) > 1e-8) {
+            for (const x of [0, c.canvas.width]) add(x, start.y + (x - start.x) * dy / dx);
+          }
+          if (Math.abs(dy) > 1e-8) {
+            for (const y of [0, c.canvas.height]) add(start.x + (y - start.y) * dx / dy, y);
+          }
+          if (points.length >= 2) {
+            const first = points[0], last = points.at(-1);
+            c.save();
+            c.strokeStyle = valid ? (ability.preview.stroke || '#88baffcc') : '#ff6477dd';
+            c.shadowColor = ability.preview.glow || '#5d75ff';
+            c.shadowBlur = 12;
+            c.lineWidth = ability.preview.lineWidth || 7;
+            c.setLineDash([8, 7]);
+            c.beginPath(); c.moveTo(first.x, first.y); c.lineTo(last.x, last.y); c.stroke();
+            c.setLineDash([]);
+            c.restore();
+          }
+        } else if (ability.preview.kind === 'two-point-lens') {
+          const lensSprite = EFFECT_SPRITE_IMAGES.grandeFleurLens;
+          c.save();
+          c.translate(start.x, start.y);
+          c.rotate(angle);
+          c.globalAlpha = 0.6;
+          if (lensSprite?.complete && lensSprite.naturalWidth > 0)
+            c.drawImage(lensSprite, -ability.lensWidth / 2, -ability.lensThickness / 2, ability.lensWidth, ability.lensThickness);
+          else {
+            c.strokeStyle = '#ffe3ff';
+            c.lineWidth = ability.lensThickness;
+            c.beginPath(); c.moveTo(-ability.lensWidth / 2, 0); c.lineTo(ability.lensWidth / 2, 0); c.stroke();
+          }
+          c.restore();
         } else {
           drawTariffLine(c, start, aimPoint, ability.borderVisual || ability.preview, { invalid: !valid });
           c.save();
@@ -1945,13 +2128,18 @@ function drawExtras() {
           c.restore();
         }
       }
-    } else if (ability.preview?.kind === 'orbit-radius' && activeTroop.orbitingField) {
+    } else if (ability.preview?.kind === 'orbit-radius') {
       const field = activeTroop.orbitingField;
-      const requestedRadius = Math.hypot(aimPoint.x - activeTroop.x, aimPoint.y - activeTroop.y);
-      const minimumRadius = Math.max(0, field.radius - ability.maxRadiusChange);
-      const maximumRadius = Math.min(ability.maxOrbitRadius, field.radius + ability.maxRadiusChange);
-      const previewRadius = Math.max(minimumRadius, Math.min(maximumRadius, requestedRadius));
-      const halfBand = (field.visual?.bandWidth || 0) / 2;
+      const pending = activeTroop.pendingTornadoAim;
+      const previewRadius = getOrbitRadiusPreview({
+        aimPoint,
+        origin: activeTroop,
+        fixedRadius: pending?.radius,
+        currentRadius: field?.radius,
+        maxRadius: ability.maxOrbitRadius,
+        maxChange: ability.maxRadiusChange || 0,
+      });
+      const halfBand = (field?.visual?.bandWidth || ability.orbitBandWidth || 0) / 2;
       c.save();
       c.fillStyle = '#d8b85b22';
       c.strokeStyle = '#f5dc82ee';
@@ -1968,6 +2156,8 @@ function drawExtras() {
       c.textAlign = 'center';
       c.fillText(`${Math.round(previewRadius)}`, activeTroop.x, activeTroop.y - previewRadius - halfBand - 8);
       c.restore();
+      drawAimMarker(pending ? aimPoint : { x: activeTroop.x + Math.cos(Math.atan2(aimPoint.y - activeTroop.y, aimPoint.x - activeTroop.x)) * previewRadius,
+        y: activeTroop.y + Math.sin(Math.atan2(aimPoint.y - activeTroop.y, aimPoint.x - activeTroop.x)) * previewRadius });
     } else if (targeting === 'area') {
       const bondValidation = ability.id === 'susan_bond'
         ? game.applyHeroHook(activeTroop, 'validateAbility', ability, null, selectedCard, aimPoint.x, aimPoint.y)
@@ -1986,6 +2176,7 @@ function drawExtras() {
       c.arc(aimPoint.x, aimPoint.y, ability.radius || (ability.burrowTurns ? 22 : ability.summonBuilding ? 26 : 0), 0, Math.PI * 2);
       c.fill();
       c.stroke();
+      drawAimMarker(aimPoint);
       if (ability.id === 'susan_bond') {
         c.strokeStyle = '#d8d0ff99';
         c.setLineDash([4, 7]);
@@ -2023,6 +2214,25 @@ function drawExtras() {
         c.closePath();
         c.fill();
         c.stroke();
+      } else if (ability.preview?.extendToArenaEdge && ability.width) {
+        const angle = Math.atan2(aimPoint.y - activeTroop.y, aimPoint.x - activeTroop.x);
+        const direction = { x: Math.cos(angle), y: Math.sin(angle) };
+        const distances = [];
+        if (direction.x > 0) distances.push((game.board.width - activeTroop.x) / direction.x);
+        else if (direction.x < 0) distances.push(-activeTroop.x / direction.x);
+        if (direction.y > 0) distances.push((game.board.height - activeTroop.y) / direction.y);
+        else if (direction.y < 0) distances.push(-activeTroop.y / direction.y);
+        const length = Math.max(0, Math.min(...distances.filter((value) => Number.isFinite(value) && value >= 0)));
+        c.save();
+        c.translate(activeTroop.x, activeTroop.y);
+        c.rotate(angle);
+        c.fillStyle = '#76e5ff22';
+        c.strokeStyle = '#9cf0ffbb';
+        c.lineWidth = 2;
+        c.setLineDash([9, 6]);
+        c.fillRect(0, -ability.width / 2, length, ability.width);
+        c.strokeRect(0, -ability.width / 2, length, ability.width);
+        c.restore();
       } else {
         c.lineWidth = (ability.lineWidth || 24) * 2;
         c.lineCap = 'round';
@@ -2038,6 +2248,7 @@ function drawExtras() {
         c.stroke();
       }
       c.restore();
+      drawAimMarker(aimPoint);
       const targets = ability.preview?.showTargets === false
         ? []
         : game.directionalAbilityTargets(ability, activeTroop, aimPoint.x, aimPoint.y);
@@ -2053,19 +2264,31 @@ function drawExtras() {
         c.restore();
       }
     } else if (targeting === 'self') {
-      c.save();
-      c.strokeStyle = '#70f0a8cc';
-      c.lineWidth = 2;
-      c.beginPath();
-      c.arc(activeTroop.x, activeTroop.y, 22, 0, Math.PI * 2);
-      c.stroke();
-      c.restore();
+      const cardCenterFields = ability.preview?.cardCenterFields || [];
+      if (cardCenterFields.length) {
+        const radius = Number(ability[ability.preview.radiusField]) || ability.preview.radius;
+        const centers = cardCenterFields.map((field) => selectedCard[field])
+          .filter(Boolean)
+          .map((id) => game.board.troops.find((unit) => unit.id === id))
+          .filter((unit) => unit && unit.hp > 0);
+        for (const center of centers)
+          drawAbilityRangeLimit(c, center, radius + collisionRadiusOf(center), ability.preview.rangeColor || ABILITY_MAX_RANGE_COLOR);
+      } else {
+        c.save();
+        c.strokeStyle = '#70f0a8cc';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(activeTroop.x, activeTroop.y, 22, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      }
     }
   }
   c.restore();
 
   c.save();
   applyArenaTransform(c, game.board.width, game.board.height);
+  renderer.drawBoardProjectiles(game);
   renderer.drawAttackAnimations(game);
   renderer.drawDamageNumbers(game);
   c.restore();

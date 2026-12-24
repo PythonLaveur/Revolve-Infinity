@@ -87,6 +87,7 @@ export const HERO_STATS = {
       "acPerTurn": 15,
       "movement": 0,
       "isBuilding": true,
+      "bridgeClearanceRequired": true,
       "minionSize": "large",
       "mass": 3
     },
@@ -122,6 +123,7 @@ export const HERO_STATS = {
       "acPerTurn": 15,
       "movement": 0,
       "isBuilding": true,
+      "bridgeClearanceRequired": true,
       "minionSize": "large",
       "mass": 3
     }

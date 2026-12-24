@@ -112,6 +112,7 @@ export const HERO_STATS = {
     isBuilding: true,
     countsAsBuilding: true,
     mobileBuilding: true,
+    bridgeClearanceRequired: true,
     buildingLifetimeTurns: 30,
     tetherRange: 70,
     anchorOffset: 36,

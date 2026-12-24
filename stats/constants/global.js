@@ -78,6 +78,10 @@ export const GLOBAL_PARAMS = {
     "defaultMaximum": 5,
     "maximumVisualLength": 30
   },
+  "status": {
+    "confusionRadiusUnitMultiplier": 4,
+    "confusionPhaseStepRadians": 1.5707963267948966
+  },
   "combat": {
     "repeatedBasicAttackAnimationSpacingSeconds": 0.25,
     "projectileAnimationSpeedUnitsPerSecond": 140,

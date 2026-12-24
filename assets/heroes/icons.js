@@ -20,6 +20,12 @@ const iconFiles = {
   medhi: './medhi/icon-medhi.png',
   trump: './trump/icon-trump.png',
   minoa: './minoa/icon-minoa.png',
+  xinyu_tang: './xinyu_tang/icon-xinyu-tang.png',
+  minato: './minato/icon-minato.png',
+  minato_promise_duck: './minato/minato-duck.png',
+  milo: './milo/icon-milo.png',
+  grande_fleur: './grande_fleur/icon-grande-fleur.png',
+  milo_companion: './milo/milo-companion.png',
   amelie: './amelie/icon-amelie.png',
   trump_eagle: './trump/trump-eagle.png',
 };
@@ -37,7 +43,10 @@ export const UNIT_ICON_IMAGES = Object.fromEntries(
 );
 
 export const HERO_SPLASH_URLS = {
+  milo: new URL('./milo/splash-milo.png', import.meta.url).href,
   minoa: new URL('./minoa/splash-minoa.png', import.meta.url).href,
+  xinyu_tang: new URL('./xinyu_tang/splash-xinyu-tang.png', import.meta.url).href,
+  minato: new URL('./minato/splash-minato.png', import.meta.url).href,
   amelie: new URL('./amelie/splash-amelie.png', import.meta.url).href,
   david_lisnard: new URL('./david_lisnard/splash-david-lisnard.png', import.meta.url).href,
   susan: new URL('./susan/splash-susan.png', import.meta.url).href,
@@ -47,4 +56,5 @@ export const HERO_SPLASH_URLS = {
   alice: new URL('./alice/splash-alice.png', import.meta.url).href,
   medhi: new URL('./medhi/icon-medhi.png', import.meta.url).href,
   trump: new URL('./trump/splash-trump.png', import.meta.url).href,
+  grande_fleur: new URL('./grande_fleur/splash-grande-fleur.png', import.meta.url).href,
 };

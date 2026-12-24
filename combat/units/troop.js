@@ -273,7 +273,7 @@ export class Troop extends CombatUnit {
     return 1 + baseMovementBonus * amplification / Math.max(1, this.stats.movement);
   }
   get availableMovement() {
-    return this.movementRemaining * this.movementSpeedMultiplier;
+    return this.rooted ? 0 : this.movementRemaining * this.movementSpeedMultiplier;
   }
   get momentumMagnitude() {
     return Math.hypot(this.momentum.x, this.momentum.y);
@@ -472,20 +472,24 @@ export class Troop extends CombatUnit {
   reset(enemies = null) {
     this.waypoints = [];
     if (enemies) this.validateFocus(enemies);
+    this.turnACGainDisabled = false;
     if (this.charmed) {
       this.stunned = false;
+      this.turnACGainDisabled = true;
     } else if (this.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type))) {
       this.stunned = true;
       this.ac = this.initialAC;
+      this.turnACGainDisabled = true;
     } else if (this.stunned) {
       this.stunned = false;
       this.ac = this.initialAC;
-    } else {
-      this.ac = this.focus
-        ? Math.round((this.stats.acPerTurn ?? 15) * this.acGenerationMultiplier) + this.ac
-        : this.initialAC;
+      this.turnACGainDisabled = true;
+    } else if (!this.focus) {
+      this.ac = this.initialAC;
     }
     this.movementRemaining = this.stats.movement;
+    this.turnACMovementBudget = Math.max(0, Number(this.movementRemaining) || 0);
+    this.turnACFocusSpendBefore = this.focus ? 0 : null;
   }
   stun() {
     this.stunned = true;

@@ -2,13 +2,13 @@
 
 ## Échelle et géométrie
 
-Une case d'arène correspond à 28 unités. Le rayon d'une troupe est `size × 14`; la taille affecte le rayon visuel et collision, la masse règle la poussée. Toutes les distances de portée sont bord-à-bord. Les structures possèdent leurs propres rayons.
+Une case d'arène correspond à 28 unités. Les troupes et bâtiments utilisent un hitbox circulaire de rayon `size × 14`; la taille affecte le rayon visuel et collision, la masse règle la poussée. Toutes les distances de portée sont bord-à-bord. Les structures possèdent leurs propres rayons. Seuls les obstacles physiques qui déclarent explicitement une forme (`collisionShape`) utilisent cette géométrie spéciale.
 
 ## Contraintes de terrain
 
 Le pathfinder traite comme contraintes dures les bords, la rivière, les terrains bloquants, les tourelles/bases et les bâtiments fixes invoqués. Les troupes mobiles sont ignorées pendant le calcul du trajet : elles sont traitées dans la résolution physique qui suit. Une recherche de grille n'ouvre pas artificiellement une case arrondie occupée par une structure; elle rattache plutôt le départ à une case atteignable proche. Les passages trop étroits pour le rayon réel de la troupe restent bloqués.
 
-Le sol ne traverse la rivière que si le centre de l'unité se trouve sur un pont principal ou un petit pont central. Le rayon de collision n'a pas besoin de tenir entièrement dans la largeur du pont. La navigation aérienne ignore les rivières, obstacles de terrain et ralentissements du terrain central; elle reste limitée par les bords et les collisions physiques pertinentes.
+Le sol ne traverse la rivière que si le centre de l'unité se trouve sur un pont principal ou un petit pont central. Le rayon de collision n'a pas besoin de tenir entièrement dans la largeur du pont. Une fiche peut déclarer `riverTraversal: true` pour permettre à une unité terrestre de traverser l'eau; elle reste terrestre pour le ciblage et les collisions. La navigation aérienne ignore les rivières, obstacles de terrain et ralentissements du terrain central; elle reste limitée par les bords et les collisions physiques pertinentes.
 
 Le mode **hoovering** reste terrestre pour le ciblage et pour les attaques qui touchent les unités terrestres. Il permet de traverser la rivière sans pont et de passer au-dessus des unités de taille strictement inférieure à `0.7`. Il ne permet pas de traverser les bâtiments ni les unités de taille `0.7` ou plus. Une unité aérienne de mêlée passe en hoovering pendant deux tours après avoir attaqué une unité terrestre; cela permet à une troupe terrestre de la cibler et de riposter. Le mode aérien complet ignore aussi les collisions avec les unités terrestres; il est distinct du hoovering.
 
@@ -43,6 +43,10 @@ Un ordre manuel calcule une trajectoire en contournant les obstacles fixes, sans
 Un déplacement de compétence peut demander une phase temporaire sans collision entre troupes mobiles. Pendant cette phase, l'unité traverse les autres troupes sans les pousser et sans être bloquée ni déplacée par elles. Le terrain et les structures fixes restent contraignants. À l'arrêt, le jeu réactive les collisions et lance le solveur de poussée de déploiement avec l'unité comme point d'entrée, afin de résoudre les chevauchements selon les masses et les obstacles; un échec est ajouté aux diagnostics du match.
 
 Un déploiement peut chevaucher une unité mobile, contrairement à un bord, un obstacle fixe ou une zone d'interdiction de tour. Le solveur calcule les déplacements des deux unités selon leurs masses et propage la correction uniquement par contacts réels. Les obstacles bornent les directions réalisables. Le déploiement manuel est annulé si la chaîne n'a pas de solution dans son budget de 3 secondes. Les invocations ont un budget de 1 seconde puis une recherche de position de repli qui ne pousse pas d'autres unités; elles ne sont pas annulées par une invocation impossible.
+
+La marge de pont concerne les héros-bâtiments et les bâtiments explicitement marqués comme posés par une action (`bridgeClearanceRequired`). Ils ne peuvent être placés sur les ponts ni dans une bande de 56 unités autour de leur bord. Cette règle couvre les ponts principaux et les petits ponts centraux tant qu'ils existent. Les cartes sont refusées si la position demandée ou la position finale après résolution des poussées entre dans cette bande. Une invocation automatique admissible est replacée dans la position libre la plus proche qui respecte cette limite.
+
+Les structures qui ne bloquent pas le passage ou qui apparaissent comme conséquence d'une action ne reçoivent pas cette règle : par exemple, les segments du mur de Trump et l'épave de l'ambulance. Lors du placement d'un bâtiment concerné, celui-ci reste ancré à sa position; seules les unités mobiles déjà présentes sont repoussées. Si le solveur ne trouve pas de résolution physique dans son budget, le placement est refusé.
 
 ## Données de référence
 

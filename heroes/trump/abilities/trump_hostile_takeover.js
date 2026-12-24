@@ -131,8 +131,13 @@ function deployUnitSquad(game, team, pending, sourceStats) {
     }
     if (game.players[unit.team]?.units)
       game.players[unit.team].units = game.players[unit.team].units.filter((owned) => owned !== unit);
-    if (!game.board.troops.includes(unit)) game.board.addTroop(unit);
+    const alreadyOnBoard = game.board.troops.includes(unit);
     resetReturnedUnit(unit, stats, team, game, groupId);
+    if (game.ensureBuildingBridgeClearance && !game.ensureBuildingBridgeClearance(unit)) {
+      unit.hp = 0;
+      continue;
+    }
+    if (!alreadyOnBoard) game.addTroop(unit);
     game.players[team].units.push(unit);
     usedPositions.push({ x: unit.x, y: unit.y });
     game.applyHeroHook(unit, 'onDeployed');

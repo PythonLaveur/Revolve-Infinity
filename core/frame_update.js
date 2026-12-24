@@ -28,6 +28,9 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
     this.board.impacts = this.board.impacts
       .map((impact) => ({ ...impact, remainingSeconds: impact.remainingSeconds - dt }))
       .filter((impact) => impact.remainingSeconds > 0);
+    this.board.visualZones = (this.board.visualZones || []).map((zone) => Number.isFinite(zone.remainingSeconds)
+      ? { ...zone, remainingSeconds: zone.remainingSeconds - dt }
+      : zone).filter((zone) => !Number.isFinite(zone.remainingSeconds) || zone.remainingSeconds > 0);
     const activeAreaEffects = [];
     const completedAreaEffects = [];
     for (const effect of this.board.areaEffects) {
@@ -42,17 +45,29 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
     }
     const moveStep = 280 * dt;
     const movedThisFrame = new Set();
+    const voluntaryMovementCosts = new Map();
     const completedDashLandings = [];
     const movementStartPositions = new Map(
       this.board.troops.map((troop) => [troop, { x: troop.x, y: troop.y }]),
     );
     for (const troop of this.board.troops) {
+      const focusBeforeFrame = troop.focus;
+      const momentumBeforeFrame = troop.momentumDisplacementActive;
+      const knockbackBeforeFrame = Boolean(troop.knockbackWaypoints?.length);
       troop.tickTimedEffects(dt);
       if (troop.wanderer && troop.effects.some((effect) => MOVEMENT_CONTROL_EFFECT_TYPES.includes(effect.type)))
         troop.waypoints = [];
       if (this.applyHeroHook(troop, 'onFrameUpdate', moveStep, dt) === true) {
         if (troop.isMoving() || troop.detonateOnArrival) movedThisFrame.add(troop);
         if (troop.resolveUnitCollisionsOnStop && !troop.isMoving()) completedDashLandings.push(troop);
+        if (troop.automaticMovement && !momentumBeforeFrame && !knockbackBeforeFrame) {
+          const start = movementStartPositions.get(troop);
+          if (start) voluntaryMovementCosts.set(troop,
+            this.movementCostForSegment(troop, start, troop, false) / Math.max(0.01, troop.movementSpeedMultiplier));
+        }
+        if (!focusBeforeFrame && troop.focus && troop.automaticMovement && troop.turnACFocusSpendBefore === null)
+          troop.turnACFocusSpendBefore = Math.min(troop.automaticMovement.startingBudget,
+            troop.automaticMovement.actualSpend + (voluntaryMovementCosts.get(troop) || 0));
         continue;
       }
       if (!troop.burrowed && troop.isMoving()) {
@@ -74,7 +89,17 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
             troop.dashingTo = null;
             if (!troop.focus) troop.updateFocus(enemies);
           }
-        } else troop.updateFocus(this.targetsFor(troop));
+        } else {
+          if (troop.automaticMovement && !momentumBeforeFrame && !knockbackBeforeFrame) {
+            const start = movementStartPositions.get(troop);
+            if (start) voluntaryMovementCosts.set(troop,
+              this.movementCostForSegment(troop, start, troop, false) / Math.max(0.01, troop.movementSpeedMultiplier));
+          }
+          troop.updateFocus(this.targetsFor(troop));
+          if (!focusBeforeFrame && troop.focus && troop.automaticMovement && troop.turnACFocusSpendBefore === null)
+            troop.turnACFocusSpendBefore = Math.min(troop.automaticMovement.startingBudget,
+              troop.automaticMovement.actualSpend + (voluntaryMovementCosts.get(troop) || 0));
+        }
       }
       if (troop.resolveUnitCollisionsOnStop && !troop.isMoving()) completedDashLandings.push(troop);
     }
@@ -201,8 +226,13 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
         } else if (projectile.abilityId) {
           const ability = this.abilities[projectile.abilityId];
           if (projectile.targetUnit) {
-            if (projectile.targetUnit.hp > 0 && !projectile.targetUnit.burrowed)
-              this.applyAbilityToTarget(ability, projectile.caster, projectile.targetUnit);
+            if (projectile.targetUnit.hp > 0 && !projectile.targetUnit.burrowed) {
+              const dealt = this.applyAbilityToTarget(ability, projectile.caster, projectile.targetUnit);
+              this.notifyHeroHooks('onAbilityProjectileHitGlobal', projectile.caster, projectile.targetUnit, dealt, ability, {
+                ...projectile,
+                maxRange: ability.castRange ?? ability.range,
+              });
+            }
           } else if (ability?.fieldEffects?.length) {
             this.board.zones.push({
               abilityId: ability.id,
@@ -239,5 +269,6 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
       this.neutralDragon.selectFocus(0);
       this.neutralDragon.selectFocus(1);
     }
+    this.completeEndTurnAfterAnimations?.();
   }
 };

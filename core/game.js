@@ -1,6 +1,7 @@
 import { cast, applyAbilityArea, applyAbilityToTarget, teleportDestination, damageWithAbility, directionalAbilityTargets, applyDirectionalAbility, knockbackTarget } from '../combat/abilities/system.js';
 import { findPath, isPathSegmentClear, moveAutomatically } from './movement/pathfinding.js';
 import { TROOPS } from '../stats/troops.js';
+import { SUMMONS } from '../stats/summons.js';
 import { ABILITIES } from '../stats/abilities.js';
 import { TroopStats } from '../combat/units/stats.js';
 import { aggroAdjustedDistance } from '../combat/units/troop.js';
@@ -26,7 +27,7 @@ const HERO_ABILITY_HOOKS = new Set([
 export class Game extends GameSystems {
   constructor() {
     super();
-    this.stats = Object.fromEntries(TROOPS.map((t) => [t.id, new TroopStats(t)]));
+    this.stats = Object.fromEntries([...TROOPS, ...SUMMONS].map((t) => [t.id, new TroopStats(t)]));
     this.abilities = Object.fromEntries(ABILITIES.map((a) => [a.id, a]));
     this.players = [new Player(0), new Player(1)];
     for (const player of this.players) player.game = this;
@@ -128,7 +129,7 @@ export class Game extends GameSystems {
     const stats = this.stats[heroId];
     if (!player || !stats) return;
     player.heroDeck.cards.push(new TroopCard(stats));
-    for (const ability of Object.values(this.abilities).filter((item) => item.troop === heroId && !item.temporaryActionOnly))
+    for (const ability of Object.values(this.abilities).filter((item) => item.troop === heroId && !item.temporaryActionOnly && !item.basicAttackOnly))
       player.abilityDeck.cards.push(new AbilityCard(ability));
     this.loadDraftedHeroBehavior(heroId);
     this.addEvent(`${this.teamName(team)} drafted ${stats.name}.`, team);
@@ -207,11 +208,15 @@ export class Game extends GameSystems {
     const loading = this.heroLoads.get(heroId);
     if (loading) return loading.then(invoke);
     const abilityId = abilityIds.values().next().value;
+    for (const routedId of abilityIds) {
+      const abilityOwnerId = abilities[routedId]?.troop;
+      const abilityBehavior = this.heroBehaviors.get(abilityOwnerId);
+      const result = abilityBehavior?.abilities?.[routedId]?.[hook]?.(this, troop, ...args);
+      if (result !== undefined) return result;
+    }
     const abilityOwnerId = abilities[abilityId]?.troop;
     const abilityLoading = this.heroLoads.get(abilityOwnerId);
-    return abilityLoading?.then((loaded) =>
-      loaded.abilities?.[abilityId]?.[hook]?.(this, troop, ...args),
-    );
+    return abilityLoading?.then((loaded) => loaded.abilities?.[abilityId]?.[hook]?.(this, troop, ...args));
   }
   notifyHeroHooks(hook, ...args) {
     return this.board.troops
@@ -362,7 +367,8 @@ export class Game extends GameSystems {
   boundaryDamageMultiplier(source, target) { return boundaryZoneEffectMultiplier(this.board, source, target, 'damageMultiplier'); }
   boundaryHealingMultiplier(source, target) { return boundaryZoneEffectMultiplier(this.board, source, target, 'healingMultiplier'); }
   isMoving() {
-    return Boolean(this.beginningMovementQueue?.length) || this.board.troops.some((t) => !t.wanderer && t.isMoving());
+    return Boolean(this.endTurnResolution || this.beginningMovementQueue?.length) ||
+      this.board.troops.some((t) => !t.wanderer && t.isMoving());
   }
   discardAbilities(resource, cards = null) {
     if (this.winner !== null) return false;
@@ -467,6 +473,24 @@ export class Game extends GameSystems {
       player.units = player.units.filter((u) => u.hp > 0);
     }
     this.restoreDragonWaterBuff(ending);
+    if (this.hasPendingTurnAnimations()) {
+      state.awaitingAnimations = true;
+      return;
+    }
+    this.advanceToNextTurn(ending, state);
+  }
+  hasPendingTurnAnimations() {
+    return (this.board.attackAnimations?.length || 0) > 0 ||
+      (this.board.impacts?.length || 0) > 0 ||
+      (this.board.projectiles || []).some((projectile) => !projectile.persistsAcrossTurns);
+  }
+  completeEndTurnAfterAnimations() {
+    const state = this.endTurnResolution;
+    if (!state?.awaitingAnimations || this.winner !== null || this.hasPendingTurnAnimations()) return false;
+    this.advanceToNextTurn(state.ending, state);
+    return true;
+  }
+  advanceToNextTurn(ending, state) {
     this.turns.end();
     this.tickCentralHazard();
     this.tickNeutralDragon(ending.team);
@@ -480,11 +504,34 @@ export class Game extends GameSystems {
       .forEach((unit) => unit.reset(this.targetsFor(unit)));
     this.prepareJungleTeamTurn(next.team);
     this.endTurnResolution = null;
-    this.executeBeginningMovement(next);
+    this.executeBeginningMovement(next, { onComplete: () => this.gainTurnAC(next) });
     const turnMsg = `${this.teamName(next.team)}'s turn; ${next.ink} Ink and ${next.ap} AP available`;
     this.message = state.autoAttacks.length > 0 ? `${state.autoAttacks.join('; ')}. ${turnMsg}` : turnMsg;
     for (const event of state.autoAttacks) this.events.push({ message: event, team: ending.team });
     this.events.push({ message: turnMsg, team: next.team });
+  }
+  gainTurnAC(player) {
+    const activeUnits = [...player.units, ...this.board.turrets, ...this.board.towers]
+      .filter((unit) => unit.team === player.team && unit.hp > 0);
+    for (const unit of activeUnits) {
+      if (!unit.turnACGainDisabled) {
+        unit.validateFocus(this.targetsFor(unit));
+        if (unit.focus && unit.focus.hp > 0) {
+          const budget = Math.max(0, Number(unit.turnACMovementBudget) || 0);
+          const spentBeforeFocus = unit.turnACFocusSpendBefore === null
+            ? budget
+            : Math.max(0, Number(unit.turnACFocusSpendBefore) || 0);
+          const focusFraction = budget > 0
+            ? Math.max(0, Math.min(1, 1 - spentBeforeFocus / budget))
+            : 1;
+          const gain = Math.round((unit.stats.acPerTurn ?? 15) * unit.acGenerationMultiplier * focusFraction);
+          unit.ac += gain;
+        }
+      }
+      delete unit.turnACGainDisabled;
+      delete unit.turnACMovementBudget;
+      delete unit.turnACFocusSpendBefore;
+    }
   }
   combatants() {
     return [...this.board.troops, ...this.board.turrets, ...this.board.towers];

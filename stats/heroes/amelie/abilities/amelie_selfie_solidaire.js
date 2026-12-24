@@ -3,7 +3,7 @@ export const ABILITY = {
   name: 'Selfie solidaire',
   troop: 'amelie',
   apCost: 100,
-  acCost: 8,
+  acCost: 4,
   targeting: 'unit',
   targetTeam: 'ally',
   targetRange: 70,
@@ -16,6 +16,7 @@ export const ABILITY = {
   participantApCost: 50,
   participantAcCost: 4,
   regenerationEffectId: 'amelie-shared-regeneration',
-  description: 'Amélie attire un héros allié, sacrifie une partie de ses PV et lui confère un bouclier. Des héros alliés supplémentaires peuvent participer pour renforcer ce bouclier.',
+  description:
+    'Amélie attire un héros allié, sacrifie une partie de ses PV et lui confère un bouclier. Des héros alliés supplémentaires peuvent participer pour renforcer ce bouclier.',
 };
 export default ABILITY;

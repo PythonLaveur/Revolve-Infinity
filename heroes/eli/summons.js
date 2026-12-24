@@ -57,6 +57,7 @@ export function golemStatsFor(owner) {
     basicAttack: { damageType: 'physical', scaling: { force: data.attackForceRatio } },
     preferredTargetTag: data.preferredTargetTag, movementType: data.movementType, isMinion: true,
     isSummon: true, isBuilding: true, countsAsBuilding: true, mobileBuilding: true,
+    bridgeClearanceRequired: data.bridgeClearanceRequired,
     minionSize: data.minionSize, buildingLifetimeTurns: data.buildingLifetimeTurns,
     tetherRange: data.tetherRange, anchorOffset: data.anchorOffset, dollSpawnIntervalTurns: data.dollSpawnIntervalTurns,
     dollSpawnOnDeath: data.dollSpawnOnDeath, disarmDamageFraction: data.disarmDamageFraction,
@@ -76,8 +77,7 @@ export function spawnGolem(game, owner, x, y) {
   golem.eliGolemDamageByAttacker = new Map();
   golem.eliGolemTurns = 0;
   golem.eliGolemDeathHandled = false;
-  game.addTroop(golem);
-  return golem;
+  return game.addTroop(golem, { directBuildingPlacement: true }) ? golem : null;
 }
 
 export function countLivingGolems(game, owner) {

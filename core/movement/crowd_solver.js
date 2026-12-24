@@ -76,7 +76,7 @@ function hardBlockCauses(game, unit, start, intent, movable, obstacles, rectangl
       const river = game.board.river;
       const touchesRiver = x + unit.collisionRadius > river.x && x - unit.collisionRadius < river.x + river.w &&
         y + unit.collisionRadius > river.y && y - unit.collisionRadius < river.y + river.h;
-      if (touchesRiver && !isHoovering(unit) && !game.isOnBridge(x, y)) riverBlocked = true;
+      if (touchesRiver && !isHoovering(unit) && !unit.stats?.riverTraversal && !game.isOnBridge(x, y)) riverBlocked = true;
       const hazard = game.board.centralHazard;
       if (hazard.phase === 'warning' && game.isOnCentralPassage(x, y) && !unit.isVortexEvacuating)
         evacuationBlocked = true;
@@ -119,6 +119,13 @@ function constrainToTerrainSegment(game, unit, from, to) {
     x: from.x + (to.x - from.x) * low,
     y: from.y + (to.y - from.y) * low,
   };
+}
+
+function constrainUnitDisplacement(game, unit, from, to, kind) {
+  if (!unit.effects?.some((effect) => effect.movementConstraint)) return to;
+  const constrained = game.applyHeroHook?.(unit, 'constrainForcedDisplacement', from, to, { kind });
+  if (!constrained?.handled || !Number.isFinite(constrained.x) || !Number.isFinite(constrained.y)) return to;
+  return { x: constrained.x, y: constrained.y };
 }
 
 function staticRectangles(game) {
@@ -190,7 +197,8 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
         x: unit.x + intent.x / SUBSTEPS,
         y: unit.y + intent.y / SUBSTEPS,
       };
-      const safe = constrainToTerrainSegment(game, unit, from, to);
+      const lineConstrained = constrainUnitDisplacement(game, unit, from, to, 'movement-frame');
+      const safe = constrainToTerrainSegment(game, unit, from, lineConstrained);
       unit.x = safe.x;
       unit.y = safe.y;
     }
@@ -317,7 +325,8 @@ export function solveCrowdDisplacements(game, units, startPositions, movingUnits
           x: unit.x + correction.x / divisor,
           y: unit.y + correction.y / divisor,
         };
-        const safe = constrainToTerrainSegment(game, unit, from, to);
+        const lineConstrained = constrainUnitDisplacement(game, unit, from, to, 'collision-correction');
+        const safe = constrainToTerrainSegment(game, unit, from, lineConstrained);
         unit.x = safe.x;
         unit.y = safe.y;
       }

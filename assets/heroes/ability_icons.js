@@ -1,4 +1,11 @@
 const iconFiles = {
+  grande_fleur_refraction: 'grande_fleur/grande-fleur-refraction.png',
+  grande_fleur_spray_colore: 'grande_fleur/grande-fleur-spray-colore.png',
+  grande_fleur_surcharge_prismique: 'grande_fleur/grande-fleur-surcharge-prismique.png',
+  milo_bombe_a_eau: 'milo/milo-bombe-a-eau.png',
+  milo_plus_jamais_seul: 'milo/milo-plus-jamais-seul.png',
+  milo_un_pour_tous: 'milo/milo-un-pour-tous.png',
+  milo_papa: 'milo/milo-papa.png',
   david_lisnard_court_circuit_administratif: 'david_lisnard/david-lisnard-court-circuit.png',
   david_lisnard_voici_le_coupable: 'david_lisnard/david-lisnard-voici-le-coupable.png',
   david_lisnard_il_se_passe_quelque_chose: 'david_lisnard/david-lisnard-transformation.png',
@@ -31,6 +38,13 @@ const iconFiles = {
   minoa_larme_de_solitude: 'minoa/minoa-larme-solitude.png',
   minoa_passion_rebelle: 'minoa/minoa-passion-rebelle.png',
   minoa_attraction_toxique: 'minoa/minoa-attraction-toxique.png',
+  xinyu_tang_hypothese_normalite: 'xinyu_tang/xinyu-tang-hypothese-normalite.png',
+  xinyu_tang_regression_lineaire: 'xinyu_tang/xinyu-tang-regression-lineaire.png',
+  xinyu_tang_loi_grands_nombres: 'xinyu_tang/xinyu-tang-loi-grands-nombres.png',
+  minato_dur_a_cuire: 'minato/minato-dur-a-cuire.png',
+  minato_promesse_des_flots: 'minato/minato-promesse-des-flots.png',
+  minato_promesse_des_flots_reactivation: 'minato/minato-promesse-des-flots-reactivation.png',
+  minato_ride_my_wave: 'minato/minato-ride-my-wave.png',
   amelie_selfie_solidaire: 'amelie/amelie-selfie-solidaire.png',
   amelie_taille: 'amelie/amelie-taille.png',
   amelie_vous_etes_filmes: 'amelie/amelie-vous-etes-filmes.png',
@@ -41,6 +55,8 @@ export const ABILITY_ICON_URLS = Object.fromEntries(
 );
 
 const passiveFiles = {
+  grande_fleur: 'grande_fleur/passive-grande-fleur.png',
+  milo: 'milo/milo-stand-by-me.png',
   david_lisnard: 'david_lisnard/david-lisnard-passive.png',
   susan: 'susan/susan-passive.png',
   macron: 'macron/macron-passive.png',
@@ -50,6 +66,8 @@ const passiveFiles = {
   medhi: 'medhi/medhi-passive.png',
   trump: 'trump/trump-passive.png',
   minoa: 'minoa/minoa-passive.png',
+  xinyu_tang: 'xinyu_tang/xinyu-tang-risk-management.png',
+  minato: 'minato/minato-passive.png',
   amelie: 'amelie/amelie-passive.png',
 };
 

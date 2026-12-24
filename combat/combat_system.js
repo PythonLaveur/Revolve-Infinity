@@ -280,6 +280,8 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       actionId: options.actionId || attacker.currentCombatActionId,
       attackGroup: group,
       metadata: options.metadata || null,
+      from: animation.from ? { ...animation.from } : { x: attacker.x, y: attacker.y },
+      maxRange: attacker.attackRangeAgainst(target) + collisionRadiusOf(attacker) + collisionRadiusOf(target),
     };
     const resistance = (options.damageType || profile.damageType) === 'magic'
       ? target.magicResist ?? target.stats?.magicResist ?? 0
@@ -357,6 +359,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       });
       hitTargets.push(victim);
       this.applyHeroHook(attacker, 'onBasicAttackProjectileHit', victim, dealt, profile, resolution);
+      this.notifyHeroHooks('onBasicAttackProjectileHitGlobal', attacker, victim, dealt, profile, resolution);
       this.notifyHeroHooks('onBasicAttackHit', attacker, victim, dealt, profile);
       return dealt;
     };

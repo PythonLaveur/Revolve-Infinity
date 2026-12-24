@@ -39,7 +39,7 @@ function applyEnemyLink(game, minoa, first, second) {
   const linkId = `${abilityId}-${game.turns.turnNumber}-${minoa.id}-${first.id}-${second.id}`;
   const apply = (owner, other) => owner.addEffect({
     id: linkId, type: 'minoa-enemy-link', displayLabel: 'Attraction toxique',
-    remainingTurns: data.enemyLinkDurationTurns,
+    activeUntilRemoved: true,
     linkId, linkedUnit: other, enemyPullDistance: data.enemyPullDistancePerTurn,
     enemyDamageScaling: data.enemyDamageScaling, minoaUnit: minoa,
     iconUrl: ABILITY_ICON_URLS[abilityId], visual: { type: 'tether', color: '#ff334f', width: 3 },
@@ -51,7 +51,8 @@ function applyEnemyLink(game, minoa, first, second) {
 function applyAllyLink(game, minoa, ally, enemy) {
   ally.addEffect({
     id: `${abilityId}-ally-link-${ally.id}-${enemy.id}`, type: 'minoa-ally-link',
-    displayLabel: 'Attraction toxique', remainingTurns: data.allyLinkDurationTurns,
+    displayLabel: 'Attraction toxique', category: 'debuff', isNegative: true, isControl: true,
+    purgeable: false, transferable: true, remainingTurns: data.allyLinkDurationTurns,
     linkedUnit: enemy, minoaUnit: minoa, manualControlDisabled: true,
     iconUrl: EFFECT_ICON_URLS[data.allyEffectIconKey], sourceUnit: minoa, sourceActionType: abilityId,
   });

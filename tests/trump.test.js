@@ -15,7 +15,7 @@ import { HERO_STATS as NINJA_STATS } from '../stats/heroes/ninja/stats.js';
 import { findPath } from '../core/movement/pathfinding.js';
 import { NeutralDragon } from '../jungle/dragons/dragon.js';
 import { TRUMP_DRAGON_STATS, TRUMP_DRAGON_ABILITIES } from '../stats/dragons/trump_redeemed_dragon.js';
-import { cancelTargetingContinuation } from '../core/player/targeting.js';
+import { abilityCanSelectArenaTargets, cancelTargetingContinuation } from '../core/player/targeting.js';
 
 test('cancelling a partial two-point cast clears both the UI continuation and Trump first-click state', () => {
   for (const [ability, behavior, pendingKey] of [
@@ -467,6 +467,8 @@ test('Everyone Has a Price redeploys a marked dragon without shield and offers t
   assert.equal(priceBehavior.validateAbility(game, trump, data, dragonTarget), undefined);
   assert.equal(priceBehavior.getCastCosts(game, trump, data, dragonTarget).apCost, 200);
   assert.equal(data.targetArenaStructures, true, 'the generic unit-target resolver permits the neutral dragon proxy');
+  assert.equal(abilityCanSelectArenaTargets(data), true, 'the UI must expose arena/dragon targets for this non-damaging marked-target skill');
+  assert.equal(abilityCanSelectArenaTargets({ targeting: 'unit', targetTeam: 'enemy' }), false);
   assert.equal(priceBehavior.validateAbility(game, trump, data, { stats: { isNeutralMonster: true } }).valid, false,
     'other jungle monsters are excluded');
   priceBehavior.castAbility(game, trump, data, { target: dragonTarget });

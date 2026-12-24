@@ -22,8 +22,7 @@ export function placeSummonedBuilding(game, caster, ability, x, y, validatedPlac
   building.stunned = false;
   building.isSummon = true;
   building.spawnTurns = ability.spawnIntervalTurns || 4;
-  game.addTroop(building);
-  return building;
+  return game.addTroop(building, { directBuildingPlacement: true }) ? building : null;
 }
 
 export function spawnFoundryTroop(game, building) {

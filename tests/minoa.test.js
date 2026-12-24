@@ -5,6 +5,7 @@ import { Troop } from '../combat/units/troop.js';
 import { TROOPS } from '../stats/troops.js';
 import { loadHeroBehavior } from '../heroes/registry.js';
 import { AbilityCard } from '../resources/cards/ability_card.js';
+import { EffectSystem } from '../combat/effects/system.js';
 
 function makeGameWithTarget() {
   const game = new Game();
@@ -68,6 +69,7 @@ test('Coeur volage resets Minoa focus at her actual team turn start and can sele
   assert.equal(minoa.focus, far);
   assert.equal(minoa.canTarget(far), true);
   assert.deepEqual(minoa.stats.attackTypes, ['ground', 'air']);
+  assert.equal(minoa.stats.movementType, 'air');
   assert.equal(minoa.stats.preferredTargetTag, 'any');
   minoa.stunned = false;
   minoa.ac = minoa.stats.attackCost;
@@ -206,6 +208,41 @@ test('Attraction toxique resolves its straight projectile before linking the fir
   const linkB = enemyB.effects.find((effect) => effect.type === 'minoa-enemy-link');
   assert.ok(linkA && linkB);
   assert.equal(linkA.linkId, linkB.linkId);
+  assert.equal(linkA.activeUntilRemoved, true);
+  assert.equal(linkA.remainingTurns, undefined);
   assert.ok(linkA.iconUrl.includes('minoa-attraction-toxique.png'));
   assert.ok(enemyA.hp < 1000 && enemyB.hp < 1000);
+  enemyA.tickEffects();
+  assert.ok(enemyA.effects.some((effect) => effect.type === 'minoa-enemy-link'));
+  enemyB.hp = 0;
+  game.applyHeroHook(enemyA, 'onTurnEnd');
+  assert.equal(enemyA.effects.some((effect) => effect.type === 'minoa-enemy-link'), false);
+});
+
+test('Minoa’s ally link cannot be cleansed but remains transferable by Milo', async () => {
+  const game = new Game();
+  game.phase = 'battle';
+  game.heroBehaviors.set('minoa', await loadHeroBehavior('minoa'));
+  const minoa = new Troop(game.stats.minoa, 0, 500, 300);
+  const ally = new Troop({ ...game.stats.rookie, hp: 1000 }, 0, 540, 300);
+  const enemy = new Troop({ ...game.stats.rookie, hp: 1000 }, 1, 600, 300);
+  minoa.focus = enemy;
+  for (const unit of [minoa, ally, enemy]) {
+    unit.stunned = false;
+    game.board.addTroop(unit);
+  }
+  game.players[0].ap = 1000;
+  const card = new AbilityCard(game.abilities.minoa_attraction_toxique);
+  game.players[0].abilityHand.cards.push(card);
+  assert.equal(game.cast(card, minoa, 640, 300), true);
+  const projectile = game.board.attackAnimations[0];
+  projectile.elapsed = projectile.duration;
+  game.update(0.01);
+
+  const link = ally.effects.find((effect) => effect.type === 'minoa-ally-link');
+  assert.ok(link);
+  assert.equal(link.purgeable, false);
+  assert.equal(link.transferable, true);
+  assert.equal(EffectSystem.cleanse(ally), 0);
+  assert.ok(ally.effects.includes(link));
 });

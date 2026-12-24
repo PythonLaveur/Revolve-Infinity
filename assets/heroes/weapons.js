@@ -17,6 +17,8 @@ const weaponFiles = {
   trumpWallPlus45: 'trump/trump-wall-segment-plus-45.png',
   trumpWallMinus45: 'trump/trump-wall-segment-minus-45.png',
   trumpWallVertical: 'trump/trump-wall-segment-vertical.png',
+  xinyuCrochet: 'xinyu_tang/xinyu-tang-math-missile.png',
+  xinyuCrochetAlt: 'xinyu_tang/xinyu-tang-math-missile-alt.png',
 };
 
 export const WEAPON_IMAGES = Object.fromEntries(
