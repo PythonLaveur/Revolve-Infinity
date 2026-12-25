@@ -10,7 +10,7 @@ export function validateAbility(_game, macron) {
 export function castAbility(game, macron, data) {
   if (data.id !== abilityId) return;
   const cost = macron.effects.find((effect) => effect.type === 'macron-policy-cost' && effect.remainingTurns > 0);
-  const previousPen = (macron.stats.energyPenPerPoint || 0) * macron.energy;
+  const previousPen = (data.energyPenPerPoint || 0) * macron.energy;
   const spent = game.consumeEnergy(macron, macron.energy, abilityId);
   game.applyHealing(macron, macron.maxHp * data.healFractionPerEnergy * spent, macron);
   const lifesteal = macron.effects.find((effect) => effect.type === 'macron-lifesteal' && effect.remainingTurns > 0);

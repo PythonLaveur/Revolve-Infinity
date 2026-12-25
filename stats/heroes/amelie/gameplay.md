@@ -95,7 +95,7 @@ Le bénéficiaire ne reçoit pas la conversion des dégâts en Opprobre.
 - **Dégâts de base :** 200 % de la Force d'Amélie, physiques. bénéficie de la pénétration de la cible comme le base attack.
 - **Force de repoussement de base :** 100 % de la Force d'Amélie.
 
-Amélie se rue sur un héros ennemi, lui assène un violent coup et l'emporte dans la direction de sa charge.
+Amélie se rue sur un héros ennemi, lui assène un violent coup et l'emporte dans la direction de sa charge. Le lancement ne dépend pas de la présence d'un chemin praticable jusqu'à la cible : le dash suit la ligne directe et s'arrête au premier obstacle fixe rencontré. Si elle atteint sa cible, le repoussement s'arrête de même au premier obstacle qui bloque la cible.
 
 Amélie accompagne l'ennemi pendant son déplacement forcé afin de rester au contact de celui-ci.
 
@@ -123,7 +123,7 @@ Ce multiplicateur s'applique à :
 
 Le bonus est plafonné à +200 %.
 
-Les déplacements forcés respectent les règles générales de collision de l'arène. le dahs d'Amélie travers les unités (mais pas terrains) mais après contact le déplacement des 2 ne traverse plus les unité et sont soumis aux physiques de collisions.
+Pendant son approche, Amélie traverse toutes les unités sans les pousser ni être bloquée par elles; seule la cible désignée reçoit le coup. Les obstacles fixes et le terrain arrêtent le dash. Au contact, Amélie et la cible redeviennent physiques. La poussée de la cible peut donc être réduite ou arrêtée par les obstacles fixes et les unités qui la bloquent, et Amélie suit le déplacement réellement résolu.
 
 ## Compétence 3 — Vous êtes filmés !
 

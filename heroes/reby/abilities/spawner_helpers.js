@@ -1,9 +1,10 @@
 import { Troop } from '../../../combat/units/troop.js';
 import { scaleDamage } from '../../../combat/units/damage.js';
+import { FOUNDRY_UNIT_STATS } from '../../../stats/heroes/reby/summons.js';
 
 export function placeSummonedBuilding(game, caster, ability, x, y, validatedPlacement = null) {
   const role = ability.summonBuilding;
-  const template = caster.stats.foundryBuildings[role];
+  const template = ability.buildingStats;
   const stats = {
     ...template,
     hp: scaleDamage(caster.effectiveScalingStats, ability.buildingHealthScaling || {}),
@@ -12,7 +13,7 @@ export function placeSummonedBuilding(game, caster, ability, x, y, validatedPlac
     spawnIntervalTurns: ability.spawnIntervalTurns || 4,
     spawnedHp: scaleDamage(caster.effectiveScalingStats, ability.spawnedHpScaling || {}),
     spawnedAtk: scaleDamage(caster.effectiveScalingStats, ability.spawnedAtkScaling || {}),
-    spawnedUnitStats: caster.stats.foundryUnits,
+    spawnedUnitStats: FOUNDRY_UNIT_STATS,
   };
   const position = validatedPlacement || game.findPlacementPosition(caster.team, x, y, stats);
   if (!position) return null;

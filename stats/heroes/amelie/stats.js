@@ -31,18 +31,6 @@ export const HERO_STATS = {
   momentumDecayRate: 0.1,
   inkCost: 800,
   preferredTargetTag: 'any',
-  psychologicalDamageConversions: [
-    { type: 'opprobrium', damageTypes: ['physical', 'magic', 'true'], fraction: 0.5 },
-  ],
-  passive: {
-    healthRegenPerGlobalTurnFraction: 0.03,
-    healthRegenPerOpprobriumBurstFraction: 0.05,
-    baffeDurationTurns: 4,
-    baffeStacksForBurst: 4,
-    baffeBurstAtkScaling: 2,
-    baffeKnockbackForceMultiplier: 0.3,
-    baffeImpactDurationSeconds: 0.45,
-  },
   basicAttack: {
     damageType: 'physical',
     scaling: { atk: 1 },

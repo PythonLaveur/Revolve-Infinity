@@ -1,22 +1,30 @@
-import { HERO_STATS } from '../../stats/heroes/xinyu_tang/index.js';
+import { HERO_STATS, PASSIVE_STATS } from '../../stats/heroes/xinyu_tang/index.js';
 import { EFFECT_ICON_URLS } from '../../assets/heroes/effect_icons.js';
 
 export const heroId = 'xinyu_tang';
 
 function awardDamageEnergy(game, xinyu, target, damage) {
   if (target?.team === xinyu.team || !(damage > 0) || xinyu.hp <= 0) return;
-  game.gainEnergy(xinyu, damage * HERO_STATS.passive.energyPerDamage, xinyu);
-  const passive = HERO_STATS.passive;
-  if (xinyu.energy + 1e-8 < passive.energyThreshold || xinyu.effects.some((effect) => effect.type === 'xinyu-statistical-shield')) return;
-  game.consumeEnergy(xinyu, passive.energyThreshold, xinyu);
+  game.gainEnergy(xinyu, damage * PASSIVE_STATS.energyPerDamage, xinyu);
+  const passive = PASSIVE_STATS;
+  if (xinyu.energy <= passive.energyThreshold) return;
+  const consumedEnergy = game.consumeEnergy(xinyu, passive.energyThreshold, xinyu);
+  const shieldAmount = consumedEnergy * passive.shieldPerEnergy;
+  const shieldId = `xinyu-statistical-shield-${xinyu.id}`;
+  const existingShield = xinyu.effects.find((effect) => effect.id === shieldId && effect.remainingAmount > 0);
+  if (existingShield) {
+    existingShield.remainingAmount += shieldAmount;
+    return;
+  }
   xinyu.addEffect({
-    id: `xinyu-statistical-shield-${xinyu.id}-${game.turns.turnNumber}`,
+    id: shieldId,
     type: 'shield',
     displayLabel: 'Gestion des risques',
-    description: 'Absorbe les dégâts magiques et confère une immunité aux contrôles tant que le bouclier tient.',
-    remainingAmount: xinyu.maxHp * passive.shieldMaxHpFraction,
-    shieldDamageTypes: ['magic'],
-    controlImmunity: true,
+    description: 'Absorbe les dégâts magiques et psychologiques, et bloque les contrôles et debuffs tant que le bouclier tient.',
+    remainingAmount: shieldAmount,
+    shieldDamageTypes: passive.shieldDamageTypes,
+    controlImmunity: passive.controlImmunity,
+    debuffImmunity: passive.debuffImmunity,
     activeUntilRemoved: true,
     iconUrl: EFFECT_ICON_URLS[passive.shieldIconKey],
     sourceUnit: xinyu,

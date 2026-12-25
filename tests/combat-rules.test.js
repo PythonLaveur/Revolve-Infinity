@@ -62,6 +62,27 @@ test('attack preference does not change sight and aggro only changes target prio
   assert.equal(attacker.stats.aggro, 1);
 });
 
+test('targetGroup heroes prefers visible heroes but falls back to ordinary targets', () => {
+  const attacker = new Troop(troopStats({
+    basicAttack: { damageType: 'physical', scaling: { atk: 1 }, targetGroup: 'heroes' },
+  }), 0, 0, 0);
+  const minion = new Troop(troopStats({ id: 'minion', isMinion: true }), 1, 25, 0);
+  const hero = new Troop(troopStats({ id: 'hero' }), 1, 35, 0);
+
+  attacker.focus = minion;
+  attacker.validateFocus([minion, hero]);
+  assert.equal(attacker.focus, hero);
+  assert.deepEqual(attacker.eligibleTargets([minion, hero]), [hero]);
+
+  attacker.focus = minion;
+  attacker.validateFocus([minion]);
+  assert.equal(attacker.focus, minion);
+  assert.deepEqual(attacker.eligibleTargets([minion]), [minion]);
+
+  const distantHero = new Troop(troopStats({ id: 'distant-hero' }), 1, 150, 0);
+  assert.equal(attacker.selectTarget([minion, distantHero], { maxRange: attacker.attackRange }), minion);
+});
+
 test('attackTypes alone controls whether a melee unit can target air', () => {
   const melee = new Troop({
     id: 'melee-test', name: 'Melee', attackStyle: 'melee', movementType: 'ground',

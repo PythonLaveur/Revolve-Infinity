@@ -26,6 +26,7 @@ export function castAbility(game, macron, data, context) {
   game.board.macronCrosswalks ||= [];
   game.board.macronCrosswalks.push(macron.macronCrosswalk);
   const card = new AbilityCard(game.abilities[JOB_ID]);
+  card.expiresWithUnitId = macron.id;
   card.expiresAtTurn = game.turns.turnNumber + data.actionDurationTurns;
   game.players[macron.team].abilityHand.addTemporary(card);
   return { handled: true };

@@ -1,8 +1,8 @@
 import { Troop } from '../../combat/units/troop.js';
-import { HERO_STATS } from '../../stats/heroes/eli/index.js';
+import { HERO_STATS, PASSIVE_STATS, SUMMON_STATS } from '../../stats/heroes/eli/index.js';
 
 export function dollStatsFor(owner, id) {
-  const data = HERO_STATS.dollStats;
+  const data = SUMMON_STATS.dolls;
   const apt = owner.effectiveAttributes.apt;
   return {
     id, name: data.name, icon: 'd',
@@ -23,12 +23,12 @@ export function dollStatsFor(owner, id) {
   };
 }
 
-export function spawnDolls(game, owner, x, y, count = HERO_STATS.passive.dollsPerBurst, options = {}) {
+export function spawnDolls(game, owner, x, y, count = PASSIVE_STATS.dollsPerBurst, options = {}) {
   const dolls = [];
-  const ids = HERO_STATS.dollStats.ids;
+  const ids = SUMMON_STATS.dolls.ids;
   const firstAngle = Number.isFinite(options.firstAngle) ? options.firstAngle : 0;
   const startIndex = options.startIndex || 0;
-  const distance = HERO_STATS.passive.dollSpawnDistance;
+  const distance = PASSIVE_STATS.dollSpawnDistance;
   for (let index = 0; index < count; index++) {
     const angle = firstAngle + (index * Math.PI * 2) / count;
     const doll = new Troop(dollStatsFor(owner, ids[(startIndex + index) % ids.length]), owner.team,
@@ -43,7 +43,7 @@ export function spawnDolls(game, owner, x, y, count = HERO_STATS.passive.dollsPe
 }
 
 export function golemStatsFor(owner) {
-  const data = HERO_STATS.golemStats;
+  const data = SUMMON_STATS.golem;
   const apt = owner.effectiveAttributes.apt;
   return {
     id: data.id, name: data.name, icon: 'G',

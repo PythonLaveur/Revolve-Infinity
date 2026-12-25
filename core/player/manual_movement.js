@@ -4,7 +4,7 @@ import { clearMovementBlockStatus } from '../movement/block_status.js';
 export const ManualMovementSystem = (Base) => class ManualMovementSystem extends Base {
   move(unit, x, y) {
     if (this.winner !== null || this.phase !== 'battle') return false;
-    if (unit.burrowed || unit.rooted || unit.charmed || unit.effects.some((effect) => effect.manualControlDisabled) || unit.isClone || unit.isDrone || unit.stats.isBuilding) {
+    if (unit.burrowed || unit.rooted || unit.charmed || unit.effects.some((effect) => effect.manualControlDisabled || effect.type === 'fear') || unit.isClone || unit.isDrone || unit.stats.isBuilding) {
       if (unit.rooted) this.message = 'Rooted: this unit cannot move';
       return false;
     }

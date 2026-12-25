@@ -8,3 +8,5 @@ Ne garder ici que les interactions trop techniques, transversales ou difficiles 
 
 - [Eli — interactions techniques](eli.md)
 - [Trump — règles techniques spécifiques](trump.md)
+- [Zarov — interactions techniques](zarov.md)
+- [Zvenko — drones FPV et persistance](zvenko.md)

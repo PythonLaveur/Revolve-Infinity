@@ -1,3 +1,4 @@
+import { PASSIVE_STATS } from '../../../stats/heroes/alice/index.js';
 import judgmentData from '../../../stats/heroes/alice/abilities/alice_judgment.js';
 import { HERO_STATS } from '../../../stats/heroes/alice/index.js';
 import { ABILITY_ICON_URLS } from '../../../assets/heroes/ability_icons.js';
@@ -115,7 +116,7 @@ function strikeZone(game, alice, zone) {
     const distance = Math.hypot(target.x - zone.x, target.y - zone.y);
     const aggro = Number(target.aggro ?? target.stats?.aggro ?? 1);
     const priority = target.id === alice.hatedTargetId
-      ? HERO_STATS.passive.hatedTargetPriorityMultiplier
+      ? PASSIVE_STATS.hatedTargetPriorityMultiplier
       : 1;
     return distance / Math.max(0.01, aggro * priority);
   };

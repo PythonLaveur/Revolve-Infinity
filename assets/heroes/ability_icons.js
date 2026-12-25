@@ -41,6 +41,10 @@ const iconFiles = {
   xinyu_tang_hypothese_normalite: 'xinyu_tang/xinyu-tang-hypothese-normalite.png',
   xinyu_tang_regression_lineaire: 'xinyu_tang/xinyu-tang-regression-lineaire.png',
   xinyu_tang_loi_grands_nombres: 'xinyu_tang/xinyu-tang-loi-grands-nombres.png',
+  zarov_breuvage_imperial: 'zarov/zarov-breuvage-imperial.png',
+  zarov_breuvage_reactivation: 'zarov/zarov-vodka-spit.png',
+  zarov_rouleau_compresseur: 'zarov/zarov-rouleau-compresseur.png',
+  zarov_annexion_inarretable: 'zarov/zarov-annexion.png',
   minato_dur_a_cuire: 'minato/minato-dur-a-cuire.png',
   minato_promesse_des_flots: 'minato/minato-promesse-des-flots.png',
   minato_promesse_des_flots_reactivation: 'minato/minato-promesse-des-flots-reactivation.png',
@@ -48,6 +52,11 @@ const iconFiles = {
   amelie_selfie_solidaire: 'amelie/amelie-selfie-solidaire.png',
   amelie_taille: 'amelie/amelie-taille.png',
   amelie_vous_etes_filmes: 'amelie/amelie-vous-etes-filmes.png',
+  zvenko_hymne_patriotique: 'zvenko/zvenko-hymne-patriotique.png',
+  zvenko_tracteur_du_peuple: 'zvenko/zvenko-tracteur-du-peuple.png',
+  zvenko_ligne_barbelee: 'zvenko/zvenko-ligne-barbele.png',
+  zvenko_envoi_armes: 'zvenko/zvenko-envoi-armes.png',
+  zvenko_lancement_offensive: 'zvenko/zvenko-lancement-offensive.png',
 };
 
 export const ABILITY_ICON_URLS = Object.fromEntries(
@@ -68,7 +77,9 @@ const passiveFiles = {
   minoa: 'minoa/minoa-passive.png',
   xinyu_tang: 'xinyu_tang/xinyu-tang-risk-management.png',
   minato: 'minato/minato-passive.png',
+  zarov: 'zarov/zarov-passive.png',
   amelie: 'amelie/amelie-passive.png',
+  zvenko: 'zvenko/zvenko-passive.png',
 };
 
 export const HERO_PASSIVE_ICON_URLS = Object.fromEntries(

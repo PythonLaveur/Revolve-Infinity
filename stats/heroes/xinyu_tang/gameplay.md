@@ -6,7 +6,7 @@
 
 ## Attaque de base — Q : Intervalle de confiance
 
-Tire deux crochets magiques en éventail. Ils partent en ligne droite dans des directions à ±20° de l’axe Xin Yu Tang–cible, sans décalage initial de position. Leurs ouvertures se font face et restent orientées vers l’intérieur de l’intervalle pendant le trajet. Arrivés de part et d’autre de la cible, ils infléchissent leur axe de 70° pour suivre une trajectoire de convergence perpendiculaire à l’axe Xin Yu Tang–cible. Si un crochet touche un autre ennemi pendant sa trajectoire initiale, il amorce sa convergence vers la cible à cet endroit. Chaque crochet blesse toutes les unités ennemies qu’il traverse; la cible au point de convergence peut être touchée par les deux et subir deux fois les dégâts.
+Tire deux crochets magiques en éventail. Ils partent en ligne droite dans des directions à ±20° de l’axe Xin Yu Tang–cible, sans décalage initial de position. Leurs ouvertures se font face et chaque crochet garde cette orientation vers l’intérieur pendant toute sa trajectoire, hitbox comprise. La traînée bleue commence au moment où le crochet converge; elle garde une largeur constante et trace progressivement un ruban plein le long de la trajectoire de convergence. Arrivés de part et d’autre de la cible, ils infléchissent leur axe de 70° pour suivre une trajectoire de convergence perpendiculaire à l’axe Xin Yu Tang–cible. Si un crochet touche un autre ennemi pendant sa trajectoire initiale, il amorce sa convergence vers la cible à cet endroit. Chaque crochet blesse toutes les unités ennemies qu’il traverse; la cible au point de convergence peut être touchée par les deux et subir deux fois les dégâts.
 
 - **Intervalle entre les attaques :** représenté par le coût AC de l’attaque de base. Les crochets voyagent à 168 unités par seconde.
 - Le type de dégâts, le scaling et les valeurs d’animation sont dans la fiche de stats.
@@ -15,7 +15,7 @@ Tire deux crochets magiques en éventail. Ils partent en ligne droite dans des d
 
 ### W — Hypothèse de normalité
 
-Fait tomber une gaussienne 2D sur la zone ciblée. Les coefficients de dégâts et de ralentissement de la fiche sont leurs maxima au centre; les deux effets décroissent continûment selon la densité gaussienne normalisée à 1 au centre.
+Après un délai de deux tours, déclenche une frappe unique dans la zone ciblée, accompagnée d’une animation de 0,75 seconde. La frappe inflige des dégâts une fois, puis applique le ralentissement aux ennemis touchés. Dégâts et ralentissement sont maximaux au centre et décroissent selon une gaussienne 2D; le ralentissement n’est donc pas un effet de dégâts continus.
 
 Pendant qu’un ennemi est ralenti par W, les projectiles de R convergent plus souvent vers lui. Leur vitesse ne change pas; chaque changement de direction aléatoire a davantage de chances de se diriger vers cette cible.
 
@@ -33,9 +33,7 @@ Xin Yu Tang émet 20 projectiles dans toutes les directions. Ils persistent sur 
 
 ## Passive — Risk Management
 
-Les dégâts infligés aux ennemis par l’attaque de base, Hypothèse de normalité et Loi des grands nombres chargent la réserve d’énergie. À partir d’un seuil, l’énergie est convertie en un bouclier anti-magique. Tant que ce bouclier est actif, Xin Yu Tang est immunisé aux effets de contrôle.
-
-Le seuil initial est calibré pour qu’environ **3 attaques de base contre une cible sans résistance** déclenchent le bouclier. Le bouclier absorbe uniquement les dégâts magiques et applique l’immunité au contrôle via le système générique des effets.
+Les dégâts infligés aux ennemis par l’attaque de base, Hypothèse de normalité et Loi des grands nombres convertissent 20 % de leur montant en énergie. Quand Xin Yu dépasse 50 énergie, 50 sont consommées pour ajouter un bouclier égal à 75 % de l’énergie consommée. Les boucliers successifs renforcent le même effet; il absorbe les dégâts magiques et psychologiques, et bloque les contrôles ainsi que les debuffs tant qu’il reste du bouclier. Les dégâts physiques traversent le bouclier.
 
 ## Cible de balance
 

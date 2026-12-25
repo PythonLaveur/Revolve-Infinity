@@ -44,11 +44,11 @@ function clipLine(game, origin, direction) {
   return { start: points[0], end: points.at(-1) };
 }
 
-function createVisual(game, origin, direction, caster, remainingTurns, delayed) {
+function createVisual(game, origin, direction, caster, delayed) {
   const endpoints = clipLine(game, origin, direction);
   if (!endpoints) return null;
   return {
-    abilityId, caster, team: caster.team, ...endpoints, remainingTurns,
+    abilityId, caster, team: caster.team, ...endpoints,
     visual: {
       type: 'xinyu-regression-line', dashed: delayed,
       stroke: delayed ? '#a9a9ff' : '#89baff', glow: '#5d75ff',
@@ -91,11 +91,16 @@ function applyLineLock(game, xinyu, line, target) {
 
 function activateLine(game, xinyu, line) {
   line.active = true;
-  line.remainingTurns = data.duration;
+  line.turnsLeft = data.duration;
+  line.materializedAtTurn = game.turns.turnNumber;
+  line.expiresAtTurnNumber = line.materializedAtTurn + data.duration;
   line.visual.dashed = false;
   line.visual.opacity = 1;
   line.visual.lineWidth = Math.max(line.visual.lineWidth, data.lineWidth);
   line.visual.glowBlur = 20;
+  line.visual.spriteKey = 'xinyuRegressionLine';
+  line.visual.tileLengthUnits = data.lineAssetTileLengthUnits;
+  line.visual.tileOverlapUnits = data.lineWidth;
   for (const target of game.board.troops) applyLineLock(game, xinyu, line, target);
 }
 
@@ -114,7 +119,7 @@ export function castAbility(game, xinyu, ability, context) {
   xinyu.pendingRegressionLine = null;
   if (length < 1) return { handled: true };
   const direction = { x: dx / length, y: dy / length };
-  const visual = createVisual(game, origin, direction, xinyu, data.delayTurns, true);
+  const visual = createVisual(game, origin, direction, xinyu, true);
   if (!visual) return { handled: true };
   const line = { ...visual, origin, direction, actionId: context.actionId,
     active: false, delayRemaining: data.delayTurns };
@@ -195,7 +200,7 @@ export function onPostMovementFrame(game, xinyu) {
       for (const target of game.board.troops) applyLineLock(game, xinyu, line, target);
       continue;
     }
-    const updated = createVisual(game, line.origin, line.direction, xinyu, line.delayRemaining, true);
+    const updated = createVisual(game, line.origin, line.direction, xinyu, true);
     if (updated) Object.assign(line, updated);
   }
 }
@@ -206,9 +211,12 @@ export function onTurnEnd(game, xinyu) {
     if (!line.active) {
       line.delayRemaining -= 1;
       if (line.delayRemaining <= 0) activateLine(game, xinyu, line);
-    } else line.remainingTurns -= 1;
+    } else {
+      line.turnsLeft = Math.max(0, line.expiresAtTurnNumber - game.turns.turnNumber);
+      line.visual.remainingTurns = line.turnsLeft;
+    }
   }
-  const expired = new Set(xinyu.regressionLines.filter((line) => line.active && line.remainingTurns <= 0));
+  const expired = new Set(xinyu.regressionLines.filter((line) => line.active && line.turnsLeft <= 0));
   if (expired.size) {
     for (const unit of game.board.troops) unit.effects = unit.effects.filter((effect) =>
       !(effect.type === 'xinyu-line-lock' && effect.sourceUnit === xinyu && effect.sourceActionType === abilityId &&

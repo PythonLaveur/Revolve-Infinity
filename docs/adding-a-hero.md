@@ -10,7 +10,7 @@ The user creates a rough draft in `stats/heroes/<hero_id>/gameplay.md`, using th
 
 1. Reads [`agents/MASTER_SKILL.md`](../agents/MASTER_SKILL.md) and the existing hero/stat architecture.
 2. Refines the draft into clear, player-facing descriptions of the passive and three abilities, including their triggers, targets, timing, duration, exceptions and interactions.
-3. Creates `stats/heroes/<hero_id>/stats.js` and one data sheet under `stats/heroes/<hero_id>/abilities/` per ability. Put every balance value and behavior-selecting type in these sheets, including explicit defaults. These sheets are the source of truth; do not make a second tunable copy in behavior code.
+3. Creates `stats/heroes/<hero_id>/stats.js` for the hero's identity, deployment and baseline combat attributes, `stats/heroes/<hero_id>/passive.js` for passive-specific balance values, and one data sheet under `stats/heroes/<hero_id>/abilities/` per skill or temporary action. Keep skill-specific costs, ratios, durations, radii, targeting options and behavior flags in that skill's own sheet. Put every balance value and behavior-selecting type in these sheets, including explicit defaults. These sheets are the source of truth; do not make a second tunable copy in behavior code.
 4. Keeps uncertain mechanics or balance assumptions visible for user review instead of inventing missing design decisions.
 
 The gameplay file explains how the hero plays. Stat and ability sheets own exact balance values. Add lore or a visual brief beside the gameplay file when the user has supplied that material; do not fabricate it.
@@ -41,7 +41,7 @@ Keep every hero's artwork together in `assets/heroes/<hero_id>/`. Use descriptiv
 
 Keep numeric data separate from behavior:
 
-- `stats/heroes/<hero_id>/index.js` exports the hero stat sheet and ability sheets.
+- `stats/heroes/<hero_id>/index.js` exports the hero stat sheet, passive stat sheet and ability sheets. Do not retain nested `passive` or skill-specific configuration objects in `stats.js`.
 - `stats/troops.js` adds the hero's stats to the troop catalog.
 - `stats/abilities.js` includes its ability exports through the hero index.
 - `heroes/<hero_id>/main.js` composes the hero behavior and exports the factory and id expected by `heroes/registry.js`.

@@ -1,4 +1,4 @@
-import { HERO_STATS } from '../../stats/heroes/eli/index.js';
+import { HERO_STATS, PASSIVE_STATS, SUMMON_STATS } from '../../stats/heroes/eli/index.js';
 import { spawnDolls } from './summons.js';
 
 export const heroId = 'eli';
@@ -9,16 +9,16 @@ export function onDeployed(game, eli) {
     turret.addEffect({
       id: `eli-mechanical-affinity-${eli.id}`,
       type: 'attack-range',
-      multiplier: HERO_STATS.passive.turretRangeMultiplier,
-      remainingTurns: HERO_STATS.passive.turretBuffDuration,
+      multiplier: PASSIVE_STATS.turretRangeMultiplier,
+      remainingTurns: PASSIVE_STATS.turretBuffDuration,
       sourceUnit: eli,
       displayLabel: 'Affinité mécanique',
     });
     turret.addEffect({
       id: `eli-mechanical-affinity-damage-${eli.id}`,
       type: 'basic-attack-damage-type',
-      damageType: HERO_STATS.passive.turretDamageType,
-      remainingTurns: HERO_STATS.passive.turretBuffDuration,
+      damageType: PASSIVE_STATS.turretDamageType,
+      remainingTurns: PASSIVE_STATS.turretBuffDuration,
       sourceUnit: eli,
       displayLabel: 'Attaques converties en dégâts bruts',
     });
@@ -27,12 +27,12 @@ export function onDeployed(game, eli) {
 
 export function onBasicAttack(game, eli, _target, _damage, profile) {
   if (eli.stats.id !== heroId || profile.targetGroup !== 'none') return;
-  if (eli.energy < HERO_STATS.passive.dollEnergyThreshold) return;
-  game.consumeEnergy(eli, HERO_STATS.passive.dollEnergyThreshold, 'eli-doll-invocation');
+  if (eli.energy < PASSIVE_STATS.dollEnergyThreshold) return;
+  game.consumeEnergy(eli, PASSIVE_STATS.dollEnergyThreshold, 'eli-doll-invocation');
   const startIndex = eli.eliDollCounter || 0;
-  spawnDolls(game, eli, eli.x, eli.y, HERO_STATS.passive.dollsPerBurst, { startIndex });
-  eli.eliDollCounter = (startIndex + HERO_STATS.passive.dollsPerBurst) % HERO_STATS.dollStats.ids.length;
-  game.addEvent(`${eli.stats.name} invoked ${HERO_STATS.passive.dollsPerBurst} automaton dolls.`, eli.team);
+  spawnDolls(game, eli, eli.x, eli.y, PASSIVE_STATS.dollsPerBurst, { startIndex });
+  eli.eliDollCounter = (startIndex + PASSIVE_STATS.dollsPerBurst) % SUMMON_STATS.dolls.ids.length;
+  game.addEvent(`${eli.stats.name} invoked ${PASSIVE_STATS.dollsPerBurst} automaton dolls.`, eli.team);
 }
 
 export function onAttacked(game, eli, target, source) {
@@ -51,7 +51,7 @@ export function onHealthDamage(game, eli, target) {
   target.eliDollConvertedTurn = turn;
   const startIndex = eli.eliDollCounter || 0;
   spawnDolls(game, eli, target.x, target.y, 1, { startIndex });
-  eli.eliDollCounter = (startIndex + 1) % HERO_STATS.dollStats.ids.length;
+  eli.eliDollCounter = (startIndex + 1) % SUMMON_STATS.dolls.ids.length;
   game.addEvent(`${target.stats?.name || 'A large minion'} was transformed into an automaton doll.`, eli.team);
 }
 

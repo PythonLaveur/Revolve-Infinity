@@ -10,7 +10,13 @@ export function cast(game, card, caster, x, y, target = null) {
     if (game.phase !== 'battle') return false;
     if (game.winner !== null) return false;
     const player = game.activePlayer();
-    const data = game.abilities[card.abilityId];
+    const data = card?.kind === 'ability' && typeof card.abilityId === 'string'
+      ? game.abilities?.[card.abilityId]
+      : null;
+    if (!data) {
+      game.message = `Skill data unavailable: ${card?.abilityId || card?.name || 'unknown skill'}`;
+      return false;
+    }
     if (caster.burrowed) {
       game.message = 'Troop is underground';
       return false;
@@ -19,11 +25,12 @@ export function cast(game, card, caster, x, y, target = null) {
       game.message = 'Clones cannot use abilities';
       return false;
     }
-    if (caster.stunned) {
-      game.message = 'Troop is stunned';
+    if (caster.stunned || caster.effects.some((effect) => effect.type === 'fear')) {
+      game.message = caster.effects.some((effect) => effect.type === 'fear') ? 'Troop is frightened' : 'Troop is stunned';
       return false;
     }
-    if (caster.charmed || caster.effects.some((effect) => effect.manualControlDisabled)) {
+    if (caster.charmed || caster.effects.some((effect) =>
+      effect.manualControlDisabled && effect.manualAbilitiesAllowed !== true)) {
       game.message = 'Troop is charmed and cannot use abilities';
       return false;
     }
@@ -143,12 +150,13 @@ export function cast(game, card, caster, x, y, target = null) {
       game.message = 'Not enough AP';
       return false;
     }
-    if (caster.ac < acCost) {
+    const acPayer = castCosts.acPayer || caster;
+    if (acPayer.team !== caster.team || acPayer.hp <= 0 || acPayer.ac < acCost) {
       game.message = 'Not enough AC';
       return false;
     }
     player.ap -= apCost;
-    game.spendAC(caster, acCost);
+    game.spendAC(acPayer, acCost);
     if (caster.hp <= 0) {
       game.message = 'Troop was defeated by its bleed before casting';
       return false;
@@ -624,7 +632,7 @@ export function knockbackTarget(game, caster, target, distance) {
 
     // Explicit knockback is a forced displacement: target force does not
     // resist it. Mass alone determines travel distance.
-    distance /= Math.max(0.1, target.stats?.mass || 1);
+    distance /= Math.max(0.1, target.mass ?? target.stats?.mass ?? 1);
 
     const dx = target.x - caster.x;
     const dy = target.y - caster.y;

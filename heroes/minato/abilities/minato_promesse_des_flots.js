@@ -88,6 +88,7 @@ export function onProjectileFrame(game, _owner, projectile, dt) {
         const card = new AbilityCard({ id: abilityId, name: 'Réponse à la promesse', troop: 'minato', apCost: data.apCost, acCost: data.acCost });
         Object.assign(card, { allowAnyAlliedCaster: true, ownerTeam: owner.team,
           minatoRecast: true, minatoOwnerId: owner.id, minatoRecipientId: target.id,
+          expiresWithUnitIds: [owner.id, target.id],
           minatoExpiresAt: game.turns.turnNumber + data.recastWindowTurns,
           expiresAtTurn: game.turns.turnNumber + data.recastWindowTurns, targetingOverride: 'direction',
           iconUrl: ABILITY_ICON_URLS[data.recastIconKey] });

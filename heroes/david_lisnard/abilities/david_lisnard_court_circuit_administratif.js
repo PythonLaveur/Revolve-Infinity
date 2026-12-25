@@ -39,6 +39,7 @@ export function castAbility(game, david, data, context) {
         ...context.card,
         temporaryLabel: 'RECAST',
         temporaryId: `david-recast-${david.id}-${game.turns.turnNumber}`,
+        expiresWithUnitId: david.id,
         expiresAtTurn: game.turns.turnNumber + 2,
       });
       david.davidRecast = {

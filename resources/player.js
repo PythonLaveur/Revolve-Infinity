@@ -24,6 +24,9 @@ export class Player {
     this.huntXp = 0;
     this.academyHeroes = Object.create(null);
     this.pendingDeploymentEffects = [];
+    this.zvenkoPermanentArmor = Object.create(null);
+    this.zvenkoPermanentArmorIcons = Object.create(null);
+    this.zvenkoInkFraction = 0;
     this.dragonKillsByElement = Object.fromEntries(NEUTRAL_DRAGON_STATS.teamBuffs.map(({ id }) => [id, 0]));
     this.dragonStacks = Object.fromEntries(NEUTRAL_DRAGON_STATS.teamBuffs.map(({ id }) => [id, 0]));
     this.completedDragonSets = 0;
@@ -46,6 +49,13 @@ export class Player {
     const lost = Math.min(Math.max(0, Number(this.ink) || 0), Math.max(0, Number(amount) || 0));
     this.ink -= lost;
     return lost;
+  }
+
+  gainInk(amount) {
+    const gained = Math.max(0, Number(amount) || 0);
+    const previous = this.ink;
+    this.ink = Math.min(GAME_PARAMS.economy.maxInk, this.ink + gained);
+    return this.ink - previous;
   }
 
   setHuntLevel(requestedLevel) {

@@ -4,6 +4,7 @@ import { applyArenaTransform, arenaTransformScale, screenToArena } from './map/r
 import { drawStructureSprite } from './map/rendering/structure_sprites.js';
 import { Hud } from './core/player/hud.js';
 import { BottomPanel } from './resources/ui/bottom_panel.js';
+import { getAbilityCardTargeting, getAbilityForCard } from './resources/cards/ability_lookup.js';
 import { DraftPanel } from './menu/draft_panel.js';
 import { MatchSummary } from './core/match_summary.js';
 import { StartMenu } from './menu/start_menu.js';
@@ -18,7 +19,7 @@ import { AcademyPanel } from './academy/panel.js';
 import { AimNoise } from './core/player/aim_noise.js';
 import { getOrbitRadiusPreview } from './core/player/targeting_preview.js';
 import { abilityCanSelectArenaTargets, cancelTargetingContinuation } from './core/player/targeting.js';
-import { UNIT_ICON_IMAGES } from './assets/heroes/icons.js';
+import { HERO_MENU_BACKGROUND_URLS, UNIT_ICON_IMAGES } from './assets/heroes/icons.js';
 import { ABILITY_ICON_URLS } from './assets/heroes/ability_icons.js';
 import { WEAPON_IMAGES } from './assets/heroes/weapons.js';
 import { EFFECT_SPRITE_IMAGES } from './assets/heroes/effect_sprites.js';
@@ -341,8 +342,8 @@ function updateTargetingPreview(now = performance.now()) {
     return;
   }
   if (selectedMode === 'ability' && selectedCard && activeTroop) {
-    const ability = game.abilities[selectedCard.abilityId];
-    const targeting = selectedCard.targetingOverride || ability?.targeting;
+    const ability = getAbilityForCard(game.abilities, selectedCard);
+    const targeting = getAbilityCardTargeting(selectedCard, ability);
     if (ability && ['area', 'direction'].includes(targeting)) {
       let precision = Math.max(0.1, Number(ability.precision) || 1);
       for (const observer of game.board.troops) {
@@ -659,7 +660,7 @@ function showCardInfo(card) {
     $('closeAbilityModal').onclick = () => el.classList.add('hidden');
     return;
   }
-  const data = game.abilities[card.abilityId];
+  const data = getAbilityForCard(game.abilities, card);
   if (!data) return;
   el.classList.remove('hero-card-modal', 'academy-modal');
   const owner = game.stats[data.troop];
@@ -679,7 +680,7 @@ function showCardInfo(card) {
   const formula = data.damageFraction
     ? 'Fraction of target maximum HP'
     : scaleText || (data.damage ? 'Flat damage' : 'No damage scaling');
-  const targeting = card.targetingOverride || data.targeting || (data.heal ? 'self' : 'area');
+  const targeting = getAbilityCardTargeting(card, data);
   const apCost = card.targetingOverride ? 0 : (card.apCostOverride ?? card.apCost ?? data.apCost);
   const acCost = card.targetingOverride ? 0 : data.acCost;
   const targetText = data.choiceOptions?.length
@@ -780,7 +781,14 @@ function selectCard(card) {
     renderUI();
     return;
   }
-  const ability = card.kind === 'ability' ? game.abilities[card.abilityId] : null;
+  const ability = getAbilityForCard(game.abilities, card);
+  if (card.kind === 'ability' && !ability) {
+    toast(`Skill data unavailable: ${card.abilityId || card.name || 'unknown skill'}`);
+    selectedCard = null;
+    selectedMode = 'select';
+    renderUI();
+    return;
+  }
   if ((card.choiceOptions || ability?.choiceOptions)?.length) {
     openAbilityChoice(card, ability);
     return;
@@ -789,7 +797,14 @@ function selectCard(card) {
 }
 
 function openAbilityChoice(card, ability) {
+  if (!ability) {
+    toast(`Skill data unavailable: ${card?.abilityId || card?.name || 'unknown skill'}`);
+    return;
+  }
   const el = $('abilityModal');
+  el.style.backgroundImage = card.menuBackgroundUrl ? `url("${card.menuBackgroundUrl}")` : '';
+  el.style.backgroundSize = card.menuBackgroundUrl ? 'cover' : '';
+  el.style.backgroundPosition = card.menuBackgroundUrl ? 'center' : '';
   el.classList.remove('hero-card-modal', 'academy-modal');
   el.innerHTML = `<button class="modal-close" id="closeAbilityChoice">×</button><small>${card.choicePrompt ? 'CHOOSE SKILLS' : 'CHOOSE AN OPTION'}</small><h3>${ability.name}</h3><p>${card.choicePrompt || ability.description || ''}</p><div class="ability-choice-list"></div>`;
   const choices = el.querySelector('.ability-choice-list');
@@ -960,9 +975,17 @@ canvas.onclick = (e) => {
     }
   } else if (selectedMode === 'ability' && selectedCard && activeTroop) {
     const castCard = selectedCard;
-    const ability = game.abilities[castCard.abilityId];
-    const target = ability.targeting === 'unit' ? abilityTargetAt(p, ability, activeTroop) : null;
-    const targeting = castCard.targetingOverride || ability.targeting;
+    const ability = getAbilityForCard(game.abilities, castCard);
+    if (!ability) {
+      toast(`Skill data unavailable: ${castCard.abilityId || castCard.name || 'unknown skill'}`);
+      selectedCard = null;
+      selectedMode = 'select';
+      deploymentPreview = null;
+      renderUI();
+      return;
+    }
+    const targeting = getAbilityCardTargeting(castCard, ability);
+    const target = targeting === 'unit' ? abilityTargetAt(p, ability, activeTroop) : null;
     const targetPoint = ['area', 'direction'].includes(targeting) ? aimPoint : p;
     if (game.cast(castCard, activeTroop, targetPoint.x, targetPoint.y, target)) {
       if (game.targetingContinuation?.card === castCard) {
@@ -1169,9 +1192,10 @@ function drawExtras() {
     }
   }
   const targetingAbility = selectedMode === 'ability' && selectedCard
-    ? game.abilities[selectedCard.abilityId]
+    ? getAbilityForCard(game.abilities, selectedCard)
     : null;
-  if ((selectedMode === 'deploy' && selectedCard || targetingAbility && ['area', 'direction'].includes(targetingAbility.targeting)) &&
+  if ((selectedMode === 'deploy' && selectedCard || targetingAbility &&
+    ['area', 'direction'].includes(getAbilityCardTargeting(selectedCard, targetingAbility))) &&
     Math.hypot(aimPoint.x - hover.x, aimPoint.y - hover.y) > 0.5) {
     c.save();
     c.strokeStyle = '#f4f7ff99';
@@ -1409,6 +1433,22 @@ function drawExtras() {
     const color = effect.team === 0 ? '#55e1dd' : '#ff6978';
     c.save();
     const effectSprite = effect.visualKey ? EFFECT_SPRITE_IMAGES[effect.visualKey] : null;
+    if (effect.kind === 'milo-water-block' || effect.kind === 'milo-water-block-impact') {
+      const frames = EFFECT_SPRITE_FRAMES[effect.framesKey] || [];
+      const progress = Math.max(0, Math.min(1, 1 - effect.remainingSeconds / effect.duration));
+      const frameIndex = Math.min(frames.length - 1, Math.floor(progress * frames.length));
+      const frame = frames[frameIndex];
+      const image = frame?.image || frame;
+      if (frame && image?.complete && image.naturalWidth > 0) {
+        c.globalAlpha = Math.min(1, fade * 1.5);
+        const fallProgress = frameIndex < 4 ? frameIndex / 3 : 1;
+        const y = effect.y - effect.fallHeight * (1 - fallProgress);
+        c.drawImage(image, frame.x, frame.y, frame.width, frame.height,
+          effect.x - effect.width / 2, y - effect.height / 2, effect.width, effect.height);
+      }
+      c.restore();
+      continue;
+    }
     if (effect.kind === 'milo-hydroplane-flight') {
       const progress = Math.max(0, Math.min(1, 1 - effect.remainingSeconds / effect.duration));
       const dx = effect.end.x - effect.start.x;
@@ -1564,6 +1604,7 @@ function drawExtras() {
   for (const strike of game.board.strikes) {
     if (strike.team !== game.turns.currentTeam) continue;
     const data = game.abilities[strike.abilityId];
+    if (!data) continue;
     c.save();
     if (data.targeting === 'direction' && Number.isFinite(strike.angle)) {
       const direction = { x: Math.cos(strike.angle), y: Math.sin(strike.angle) };
@@ -2029,8 +2070,12 @@ function drawExtras() {
     c.restore();
   }
   if (selectedMode === 'ability' && selectedCard && activeTroop) {
-    const ability = game.abilities[selectedCard.abilityId];
-    const targeting = selectedCard.targetingOverride || ability.targeting;
+    const ability = getAbilityForCard(game.abilities, selectedCard);
+    if (!ability) {
+      selectedCard = null;
+      selectedMode = 'select';
+    } else {
+    const targeting = getAbilityCardTargeting(selectedCard, ability);
     const maxRangeRadius = abilityMaxRangeRadius(ability, targeting, activeTroop);
     if (maxRangeRadius !== null)
       drawAbilityRangeLimit(c, activeTroop, maxRangeRadius, ability.preview?.rangeColor || ABILITY_MAX_RANGE_COLOR);
@@ -2055,7 +2100,68 @@ function drawExtras() {
       c.stroke();
       c.restore();
     };
-    if (['two-point-segment', 'two-point-line', 'two-point-lens', 'two-point-infinite-line'].includes(ability.preview?.kind)) {
+    if (ability.preview?.kind === 'river-wave') {
+      const start = game.targetingContinuation?.previewData?.start;
+      const river = game.board.river;
+      if (!start) {
+        c.save();
+        c.beginPath();
+        c.rect(river.x, 0, river.w, game.board.height);
+        c.clip();
+        c.fillStyle = `${ability.preview.trajectoryColor || '#83edff'}25`;
+        c.beginPath();
+        c.arc(activeTroop.x, activeTroop.y, ability.riverCastRange, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+
+        c.save();
+        c.strokeStyle = ability.preview.rangeColor || ABILITY_MAX_RANGE_COLOR;
+        c.lineWidth = 2;
+        c.setLineDash([8, 6]);
+        c.beginPath();
+        c.arc(activeTroop.x, activeTroop.y, ability.riverCastRange, 0, Math.PI * 2);
+        c.stroke();
+        c.setLineDash([]);
+        c.restore();
+        const validStart = aimPoint.x >= river.x && aimPoint.x <= river.x + river.w &&
+          aimPoint.y >= 0 && aimPoint.y <= game.board.height &&
+          Math.hypot(aimPoint.x - activeTroop.x, aimPoint.y - activeTroop.y) <= ability.riverCastRange;
+        drawAimMarker(aimPoint, validStart
+          ? (ability.preview.validStartColor || '#77f4cf')
+          : (ability.preview.invalidStartColor || '#ff6477'));
+      } else {
+        drawAimMarker(start, ability.preview.startPointColor || '#bff8ff');
+        drawAimMarker(aimPoint, ability.preview.trajectoryColor || '#83edff');
+        const angle = Math.atan2(aimPoint.y - start.y, aimPoint.x - start.x);
+        const travelDistance = ability.advanceDistancePerTurn * ability.durationTurns;
+        const waveLength = ability.waveLength;
+        const waveWidth = ability.waveWidth;
+        c.save();
+        c.translate(start.x, start.y);
+        c.rotate(angle);
+        c.fillStyle = `${ability.preview.trajectoryColor || '#83edff'}20`;
+        c.strokeStyle = ability.preview.trajectoryColor || '#83edff';
+        c.lineWidth = 2;
+        c.setLineDash([9, 7]);
+        c.fillRect(-waveLength / 2, -waveWidth / 2, travelDistance + waveLength, waveWidth);
+        c.strokeRect(-waveLength / 2, -waveWidth / 2, travelDistance + waveLength, waveWidth);
+        c.setLineDash([]);
+        c.fillStyle = `${ability.preview.trajectoryColor || '#83edff'}55`;
+        c.fillRect(-waveLength / 2, -waveWidth / 2, waveLength, waveWidth);
+        c.strokeRect(-waveLength / 2, -waveWidth / 2, waveLength, waveWidth);
+        c.globalAlpha = 0.72;
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(travelDistance, 0);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(travelDistance - 14, -8);
+        c.lineTo(travelDistance, 0);
+        c.lineTo(travelDistance - 14, 8);
+        c.stroke();
+        c.restore();
+      }
+    } else if (['two-point-segment', 'two-point-line', 'two-point-lens', 'two-point-infinite-line'].includes(ability.preview?.kind)) {
       const start = game.targetingContinuation?.previewData?.start;
       drawAimMarker(aimPoint);
       if (start) drawAimMarker(start, ability.preview?.startPointColor || '#ffd875');
@@ -2282,6 +2388,7 @@ function drawExtras() {
         c.stroke();
         c.restore();
       }
+    }
     }
   }
   c.restore();

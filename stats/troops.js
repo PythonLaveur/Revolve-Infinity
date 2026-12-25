@@ -20,5 +20,7 @@ import trumpStats from './heroes/trump/index.js';
 import minoaStats from './heroes/minoa/index.js';
 import xinyuTangStats from './heroes/xinyu_tang/index.js';
 import redeemedDragonStats from './dragons/trump_redeemed_dragon.js';
+import zarovStats from './heroes/zarov/index.js';
+import zvenkoStats from './heroes/zvenko/index.js';
 
-export const TROOPS = [rookieStats.HERO_STATS, raykaStats.HERO_STATS, rebyStats.HERO_STATS, hugoStats.HERO_STATS, ninjaStats.HERO_STATS, kaguyaStats.HERO_STATS, burrowerStats.HERO_STATS, medhiStats.HERO_STATS, minatoStats.HERO_STATS, miloStats.HERO_STATS, claireStats.HERO_STATS, grandeFleurStats.HERO_STATS, macronStats.HERO_STATS, aliceStats.HERO_STATS, amelieStats.HERO_STATS, davidLisnardStats.HERO_STATS, eliStats.HERO_STATS, susanStats.HERO_STATS, trumpStats.HERO_STATS, minoaStats.HERO_STATS, xinyuTangStats.HERO_STATS, redeemedDragonStats.TRUMP_DRAGON_STATS];
+export const TROOPS = [rookieStats.HERO_STATS, raykaStats.HERO_STATS, rebyStats.HERO_STATS, hugoStats.HERO_STATS, ninjaStats.HERO_STATS, kaguyaStats.HERO_STATS, burrowerStats.HERO_STATS, medhiStats.HERO_STATS, minatoStats.HERO_STATS, miloStats.HERO_STATS, claireStats.HERO_STATS, grandeFleurStats.HERO_STATS, macronStats.HERO_STATS, aliceStats.HERO_STATS, amelieStats.HERO_STATS, davidLisnardStats.HERO_STATS, eliStats.HERO_STATS, susanStats.HERO_STATS, trumpStats.HERO_STATS, minoaStats.HERO_STATS, xinyuTangStats.HERO_STATS, zarovStats.HERO_STATS, zvenkoStats.HERO_STATS, redeemedDragonStats.TRUMP_DRAGON_STATS];

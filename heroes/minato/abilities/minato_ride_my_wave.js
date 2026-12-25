@@ -43,9 +43,9 @@ export function castAbility(game, minato, ability, context) {
 }
 function updateVisual(game, wave) {
   game.board.visualZones = game.board.visualZones.filter((zone) => zone.minatoWaveId !== wave.id);
-  game.board.visualZones.push({ x: wave.x, y: wave.y, angle: wave.angle, length: data.waveLength, width: data.waveWidth,
+  game.board.visualZones.push({ x: wave.renderX ?? wave.x, y: wave.renderY ?? wave.y, angle: wave.angle, length: data.waveLength, width: data.waveWidth,
     remainingTurns: wave.turnsRemaining, minatoWaveId: wave.id,
-    visual: { type: 'oriented-rectangle', spriteKey: data.waveSpriteKey, opacity: 0.88,
+    visual: { type: 'oriented-rectangle', spriteKey: data.waveSpriteKey, trimTransparentBounds: true, opacity: 0.88,
       stroke: '#c9fbff', lineWidth: 2 } });
 }
 function insideWave(wave, target) {
@@ -66,6 +66,20 @@ export function onTurnEnd(game, unit) {
     const previousWave = { ...wave };
     wave.x = Math.max(0, Math.min(game.board.width, wave.x + dx));
     wave.y = Math.max(0, Math.min(game.board.height, wave.y + dy));
+    wave.renderX = previousWave.x;
+    wave.renderY = previousWave.y;
+    wave.motion = {
+      fromX: previousWave.x, fromY: previousWave.y,
+      toX: wave.x, toY: wave.y, elapsed: 0,
+      duration: data.advanceAnimationDurationSeconds,
+    };
+    game.board.attackAnimations.push({
+      kind: 'minato-wave-spray', wave, elapsed: 0,
+      duration: data.advanceAnimationDurationSeconds,
+      waveLength: data.waveLength,
+      waveWidth: data.waveWidth,
+      dropletsPerSide: data.sprayDropletsPerSide,
+    });
     const victims = [...game.board.troops, ...game.board.turrets, ...game.board.towers].filter((target) => target.hp > 0 && !target.burrowed &&
       ['ground', 'hovering'].includes(movementTypeOf(target)) &&
       (insideWave(previousWave, target) || insideWave(wave, target)));
@@ -99,6 +113,26 @@ export function onTurnEnd(game, unit) {
   }
   game.board.minatoWaves = waves.filter((wave) => wave.turnsRemaining > 0);
 }
+export function onFrameUpdate(game, minato, _moveStep, dt) {
+  for (const wave of game.board.minatoWaves || []) {
+    if (wave.ownerId !== minato.id || !wave.motion) continue;
+    const motion = wave.motion;
+    motion.elapsed = Math.min(motion.duration, motion.elapsed + dt);
+    const progress = motion.duration > 0 ? motion.elapsed / motion.duration : 1;
+    wave.renderX = motion.fromX + (motion.toX - motion.fromX) * progress;
+    wave.renderY = motion.fromY + (motion.toY - motion.fromY) * progress;
+    const zone = game.board.visualZones.find((candidate) => candidate.minatoWaveId === wave.id);
+    if (zone) {
+      zone.x = wave.renderX;
+      zone.y = wave.renderY;
+    }
+    if (progress >= 1) {
+      wave.renderX = wave.x;
+      wave.renderY = wave.y;
+      wave.motion = null;
+    }
+  }
+}
 export function onPostMovementFrame(game, unit) {
   if (unit.stats.id !== 'minato') return;
   for (const wave of game.board.minatoWaves || []) {
@@ -115,4 +149,4 @@ export function onPostMovementFrame(game, unit) {
     }
   }
 }
-export default { abilityId, getCastCosts, validateAbility, castAbility, onTurnEnd, onPostMovementFrame };
+export default { abilityId, getCastCosts, validateAbility, castAbility, onTurnEnd, onFrameUpdate, onPostMovementFrame };

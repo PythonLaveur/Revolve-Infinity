@@ -50,15 +50,5 @@ export const HERO_STATS = {
   inkCost: 700,
   mass: 1.5,
   color: '#d79655',
-  passive: {
-    name: 'Nouvelle énergie',
-    maxEnergy: 100,
-    energyPerDamageEvent: 5,
-    energyPerHostileEffect: 5,
-    recentSourceWindowTurns: 8,
-    unfamiliarSourceMultiplier: 3,
-    perSourceEffectWeight: true,
-    empoweredThreshold: 50,
-  },
 };
 export default HERO_STATS;

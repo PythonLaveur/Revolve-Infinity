@@ -77,7 +77,7 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
       const candidates = [];
       for (const attacker of attackers) {
         const attackCost = attacker.stats.attackCost;
-        const disabled = attacker.stunned || attacker.charmed || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup', 'disarm'].includes(effect.type));
+        const disabled = attacker.stunned || attacker.charmed || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup', 'disarm', 'fear'].includes(effect.type));
         if (attacker.hp <= 0 || disabled || attacker.burrowed ||
           !attacker.stats.basicAttack || attacker.isDrone || attacker.wanderer ||
           attacker.ac < attackCost || attacker.energy < (attacker.stats.basicAttack.energyCost || 0)) continue;
@@ -103,7 +103,7 @@ export const AutomaticCombatSystem = (Base) => class AutomaticCombatSystem exten
         const target = controlledTarget || targetFor(attacker);
         const targetless = attacker.stats.basicAttack.targetGroup === 'none';
         const attackCost = attacker.stats.attackCost;
-        const disabled = attacker.stunned || attacker.charmed || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup'].includes(effect.type));
+        const disabled = attacker.stunned || attacker.charmed || attacker.effects?.some((effect) => ['stun', 'airborne', 'knock-up', 'knockup', 'fear'].includes(effect.type));
         if (attacker.hp <= 0 || disabled || attacker.burrowed || attacker.effects?.some((effect) => effect.type === 'disarm') || attacker.ac < attackCost || attacker.energy < (attacker.stats.basicAttack.energyCost || 0) || (!target && !targetless)) continue;
         const isMonster = Boolean(attacker.stats?.isNeutralMonster);
         const troop = attacker;

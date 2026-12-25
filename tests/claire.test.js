@@ -6,6 +6,7 @@ import createClaireBehavior from '../heroes/claire/main.js';
 import surpressionBehavior from '../heroes/claire/abilities/claire_surpression.js';
 import tornadoBehavior from '../heroes/claire/abilities/claire_danse_tornade.js';
 import balloonBehavior from '../heroes/claire/abilities/claire_eclats_en_serie.js';
+import { offerTornadoActions } from '../heroes/claire/abilities/tornado_state.js';
 import { TROOPS } from '../stats/troops.js';
 import { ABILITIES } from '../stats/abilities.js';
 
@@ -66,6 +67,20 @@ test('Claire replaces the former placeholder with three registered skills and an
   assert.deepEqual(ABILITIES.filter((ability) => ability.troop === 'claire').map((ability) => ability.id), [
     'claire_surpression', 'claire_danse_tornade', 'claire_eclats_en_serie',
   ]);
+});
+
+test('Claire’s temporary tornado actions are discarded when she dies', () => {
+  const game = makeGame();
+  const claire = setupClaire(game);
+  offerTornadoActions(game, claire);
+  assert.deepEqual(
+    game.players[0].abilityHand.cards.filter((card) => card.temporaryAction).map((card) => card.abilityId).sort(),
+    ['claire_tornado_adjust', 'claire_tornado_disable'],
+  );
+
+  game.applyDamage(claire, claire.hp, null, { damageType: 'true' });
+
+  assert.equal(game.players[0].abilityHand.cards.some((card) => card.temporaryAction), false);
 });
 
 test('Surpression boosts Claire’s base attack and grants Tailwind to allies caught in its explosion', () => {

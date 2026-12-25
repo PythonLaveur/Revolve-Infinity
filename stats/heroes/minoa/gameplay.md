@@ -49,15 +49,15 @@ Minöa protège elle-même ou un héros allié actuellement lié par Attraction 
 
 ## Compétence 3 — Attraction toxique
 
-Minöa lance une chaîne qui touche les deux premiers héros sur sa trajectoire. Si le premier est un allié, la chaîne ricoche vers la cible ennemie actuelle de Minöa si elle est assez proche. Les ennemis touchés subissent des dégâts magiques.
+Minöa prend une seconde pour charger puis tire une grosse flèche rouge en ligne droite, sans trajectoire en cloche. Elle traverse et touche au plus les deux premiers héros ennemis rencontrés. Si le premier héros touché est un allié, la flèche ricoche visuellement vers la cible ennemie actuelle de Minöa si elle est assez proche. Les ennemis touchés subissent des dégâts magiques.
 
 ### Deux héros ennemis
 
-Deux héros ennemis sont reliés par une foudre rouge, attirés l’un vers l’autre et s’infligent des dégâts magiques. Le lien et ses effets durent jusqu’à la mort de l’un des deux héros. Cette paire compte comme un groupe pour Larme de solitude.
+Deux héros ennemis sont reliés par une foudre rouge intense, attirés l’un vers l’autre et s’infligent des dégâts magiques. Le lien et ses effets durent jusqu’à la mort de l’un des deux héros. Cette paire compte comme un groupe pour Larme de solitude.
 
 ### Un héros allié et un héros ennemi
 
-Le lien dure temporairement. Le héros allié perd le contrôle manuel et attaque automatiquement le héros ennemi lié. Il reçoit des bonus de pénétration, de génération d’AC et de mouvement, et inflige des dégâts psychologiques avec ses dégâts magiques directs. Il perd une fraction de ses PV maximaux chaque tour.
+Le lien dure temporairement et apparaît comme une foudre rouge intense entre les deux héros. L’allié ne peut plus recevoir d’ordre de déplacement manuel, mais conserve l’usage de toutes ses compétences, y compris celles qui le déplacent. Il attaque automatiquement le héros ennemi lié. Il reçoit des bonus de pénétration, de génération d’AC et de mouvement, et inflige des dégâts psychologiques avec ses dégâts magiques directs. Il perd une fraction de ses PV maximaux chaque tour. Le lien ne peut pas être purgé.
 
 Si l’ennemi lié meurt, l’allié récupère une partie de ses PV manquants, met fin à la perte de PV et garde les bonus jusqu’à leur expiration normale.
 

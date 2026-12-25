@@ -21,6 +21,7 @@ import { isImmobileBuilding } from '../combat/units/stats.js';
 const HERO_ABILITY_HOOKS = new Set([
   'validateAbility', 'getCastCosts', 'activateAbility', 'castAbility', 'onAbilityHit', 'onZoneHit', 'chainZone', 'onProjectileFrame',
   'onAreaEffectVisualComplete',
+  'onAreaEffectFrame',
   'resolveDelayedStrike',
 ]);
 
@@ -255,7 +256,7 @@ export class Game extends GameSystems {
       attackRange: Number.isFinite(unit.attackRange) ? Number(unit.attackRange.toFixed(2)) : null,
       sightRange: Number.isFinite(unit.sightRange) ? Number(unit.sightRange.toFixed(2)) : null,
       force: Number.isFinite(unit.effectiveAttributes?.force) ? Number(unit.effectiveAttributes.force.toFixed(2)) : null,
-      mass: Number.isFinite(unit.stats?.mass) ? unit.stats.mass : null,
+      mass: Number.isFinite(unit.mass) ? unit.mass : Number.isFinite(unit.stats?.mass) ? unit.stats.mass : null,
       ac: Number.isFinite(unit.ac) ? Number(unit.ac.toFixed(2)) : null,
       stunned: Boolean(unit.stunned),
       isMoving: typeof unit.isMoving === 'function' ? unit.isMoving() : null,

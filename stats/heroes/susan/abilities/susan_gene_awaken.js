@@ -12,6 +12,8 @@ export const ABILITY = {
   energyDefenseMultiplier: 2,
   origamiRange: 140,
   origamiCount: 3,
+  origamiOrbitPeriodSeconds: 2.4,
+  origamiOrbitVerticalRatio: 0.77,
   origamiProjectileDuration: 0.32,
   origamiStaggerSeconds: 0.06,
   origamiScaling: { apt: 0.75 },

@@ -25,6 +25,12 @@ const effectIconFiles = {
   amelieOpprobrium: 'amelie/amelie-opprobre.png',
   ameliePreuve: 'amelie/amelie-preuve.png',
   minatoPromiseShield: 'minato/minato-promise-shield.png',
+  zarovFear: 'zarov/zarov-fear.png',
+  zarovVodka: 'zarov/zarov-vodka-effect.png',
+  zarovBanner: 'zarov/zarov-banner.png',
+  zvenkoSeeds: 'zvenko/zvenko-graines.png',
+  zvenkoArmorTemporary: 'zvenko/zvenko-armure-temporaire.png',
+  zvenkoArmorPermanent: 'zvenko/zvenko-armure-permanente.png',
 };
 
 export const EFFECT_ICON_URLS = Object.fromEntries(

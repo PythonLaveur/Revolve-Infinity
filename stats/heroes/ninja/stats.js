@@ -12,7 +12,6 @@ export const HERO_STATS = {
   "preferredTargetTag": "any",
   "buildingDamageModifier": 1,
   "size": 0.8,
-  "cloneSize": 0.5,
   "name": "Ninja",
   "icon": "N",
   "squadSize": 7,

@@ -44,10 +44,6 @@ export const HERO_STATS = {
     susanKatana: { x: -2.75, y: -0.69, width: 2.75, height: 1.38, angleOffset: 3.1415926536 },
     susanPaddle: { x: -1.35, y: -0.675, width: 2.7, height: 1.35, angleOffset: 0 },
   },
-  origamiOrbitPeriodSeconds: 2.4,
-  origamiOrbitDistance: 31,
-  origamiVisualSize: 16,
-  origamiOrbitVerticalRatio: 0.77,
   basicAttack: {
     damageType: 'physical',
     scaling: { force: 1.15 },
@@ -59,13 +55,6 @@ export const HERO_STATS = {
     violinSilenceDuration: 2,
     samuraiBleedDuration: 6,
     samuraiBleedPerForce: 0.5,
-  },
-  passive: {
-    energyPerDistinctEnemy: 10,
-    energyGainPerEffectWeight: true,
-    maximumEnergy: 100,
-    energyDecayPerTurn: 10,
-    energyIdleGraceTurns: 2,
   },
 };
 

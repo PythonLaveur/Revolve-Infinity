@@ -150,6 +150,9 @@ export class EffectSystem {
       confusionAngle: Number.isFinite(adjustedData.confusionAngle) ? adjustedData.confusionAngle : (unit.facing || 0),
       confusionPhase: Number.isFinite(adjustedData.confusionPhase) ? adjustedData.confusionPhase : 0,
     };
+    if (isNegativeEffect(adjustedData) && unit.effects.some((effect) =>
+      effect.debuffImmunity && (effect.remainingAmount > 0 || effect.activeUntilRemoved),
+    )) return false;
     if (CONTROL_EFFECTS.has(adjustedData.type) && unit.effects.some((effect) =>
       effect.controlImmunity && (effect.remainingAmount > 0 || effect.activeUntilRemoved),
     )) return false;

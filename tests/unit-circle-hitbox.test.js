@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { traceUnitCircle } from '../map/rendering/unit_shape.js';
 import { collisionContact, RADIUS_PER_SIZE } from '../combat/units/stats.js';
 import { HERO_STATS as REBY_STATS } from '../stats/heroes/reby/stats.js';
-import { HERO_STATS as ELI_STATS } from '../stats/heroes/eli/stats.js';
+import { SUMMON_STATS as ELI_SUMMON_STATS } from '../stats/heroes/eli/summons.js';
+import rangedFoundry from '../stats/heroes/reby/abilities/reby_ranged_spawner.js';
+import meleeFoundry from '../stats/heroes/reby/abilities/reby_melee_spawner.js';
 
 test('ordinary building icons use a circular canvas path', () => {
   const calls = [];
@@ -24,9 +26,9 @@ test('ordinary building icons use a circular canvas path', () => {
 test('Reby, Reby foundries, and Eli’s automaton use circular collision radii', () => {
   const buildings = [
     REBY_STATS,
-    REBY_STATS.foundryBuildings.ranged,
-    REBY_STATS.foundryBuildings.melee,
-    ELI_STATS.golemStats,
+    rangedFoundry.buildingStats,
+    meleeFoundry.buildingStats,
+    ELI_SUMMON_STATS.golem,
   ];
 
   for (const [index, stats] of buildings.entries()) {

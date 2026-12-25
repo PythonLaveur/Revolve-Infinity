@@ -85,6 +85,13 @@ export class Troop extends CombatUnit {
       .filter((effect) => effect.type === 'attack-range')
       .reduce((range, effect) => range * effect.multiplier, this.stats.range);
   }
+  get mass() {
+    const value = Number.isFinite(this._massOverride) ? this._massOverride : this.stats?.mass;
+    return Number.isFinite(value) ? Math.max(0.1, value) : 1;
+  }
+  set mass(value) {
+    this._massOverride = Number.isFinite(value) ? Math.max(0.1, value) : undefined;
+  }
   attackRangeAgainst(target, position = this) {
     const bonus = this.game?.applyHeroHook?.(this, 'basicAttackRangeBonus', target, position);
     return this.attackRange + (Number.isFinite(bonus) ? bonus : 0);
@@ -300,6 +307,26 @@ export class Troop extends CombatUnit {
     if (preferredType === 'units') return !isBuildingTarget(target);
     return true;
   }
+  isHeroTarget(target) {
+    const stats = target?.stats;
+    return Boolean(stats && !stats.isMinion && !stats.isSummon && !stats.isBuilding &&
+      !stats.isNeutralMonster && !target.isNeutralDragonTarget && !target.isClone && !target.isDrone);
+  }
+  prioritizeEligibleTargets(targets, position = this) {
+    let prioritized = targets;
+    if (this.stats.basicAttack?.targetGroup === 'heroes') {
+      const heroes = prioritized.filter((target) => this.isHeroTarget(target));
+      if (heroes.some((target) => edgeDistanceFrom(this, target, position) <= this.sightRange))
+        prioritized = heroes;
+    }
+    const preferredType = this.stats.preferredTargetTag || 'any';
+    if (preferredType !== 'any') {
+      const preferred = prioritized.filter((target) => this.matchesPreferredTarget(target));
+      if (preferred.some((target) => edgeDistanceFrom(this, target, position) <= this.sightRange))
+        prioritized = preferred;
+    }
+    return prioritized;
+  }
   huntingStrategyTarget(enemies, maxRange = this.sightRange, position = this) {
     if (this.effects.some((effect) => effect.type === 'blind')) return null;
     if ((this.game?.players?.[this.team]?.huntLevel ?? 0) < 2 || this.stats.targetPreference === 'allies')
@@ -317,28 +344,11 @@ export class Troop extends CombatUnit {
     if (this.effects.some((effect) => effect.type === 'blind')) return [];
     if (this.stats.targetPreference === 'allies') {
       const allies = enemies.filter((unit) => unit.team === this.team && unit !== this && unit.hp > 0 && !unit.stats?.isBuilding);
-      const targetGroup = this.stats.basicAttack?.targetGroup;
-      const eligibleAllies = targetGroup === 'heroes'
-        ? allies.filter((unit) => unit.stats && !unit.stats.isMinion && !unit.stats.isSummon &&
-          !unit.stats.isNeutralMonster && !unit.isClone && !unit.isDrone && !unit.isSummon)
-        : allies;
-      return eligibleAllies.filter((unit) => unit.hp < unit.maxHp);
+      return this.prioritizeEligibleTargets(allies.filter((unit) => unit.hp < unit.maxHp), position);
     }
-    let attackable = enemies.filter((enemy) => this.canTarget(enemy) &&
+    const attackable = enemies.filter((enemy) => this.canTarget(enemy) &&
       (!isDestructibleObstacle(enemy) || this.movementObstacleTargetId === enemy.id));
-    if (this.stats.basicAttack?.targetGroup === 'heroes')
-      attackable = attackable.filter((enemy) => isDestructibleObstacle(enemy) ||
-        (enemy.stats && !enemy.stats.isMinion && !enemy.stats.isSummon && !enemy.stats.isBuilding && !enemy.stats.isNeutralMonster && !enemy.isClone && !enemy.isDrone && !enemy.isSummon));
-    const huntingTarget = this.stats.basicAttack?.targetGroup === 'heroes'
-      ? null
-      : this.huntingStrategyTarget(enemies, this.sightRange, position);
-    if (huntingTarget) return [huntingTarget];
-    const preferredType = this.stats.preferredTargetTag || 'any';
-    if (preferredType === 'any') return attackable;
-    const preferred = attackable.filter((enemy) => this.matchesPreferredTarget(enemy));
-    return preferred.some((enemy) => edgeDistanceFrom(this, enemy, position) <= this.sightRange)
-      ? preferred
-      : attackable;
+    return this.prioritizeEligibleTargets(attackable, position);
   }
   selectTarget(enemies, {
     maxRange = this.sightRange,
@@ -351,11 +361,9 @@ export class Troop extends CombatUnit {
     const controlledTarget = this.effects.find((effect) => effect.manualControlDisabled && effect.linkedUnit?.hp > 0)?.linkedUnit;
     if (controlledTarget && this.eligibleTargets(enemies, position).includes(controlledTarget) &&
         (edgeDistanceFrom(this, controlledTarget, position) <= maxRange || allowOutOfRangeFallback)) return controlledTarget;
-    const huntingTarget = this.stats.basicAttack?.targetGroup === 'heroes'
-      ? null
-      : this.huntingStrategyTarget(enemies, maxRange, position);
-    if (huntingTarget) return huntingTarget;
     let candidates = this.eligibleTargets(enemies, position).filter((enemy) => enemy.hp > 0);
+    const huntingTarget = this.huntingStrategyTarget(enemies, maxRange, position);
+    if (huntingTarget && candidates.includes(huntingTarget)) return huntingTarget;
     if (preferredOnly && (this.stats.preferredTargetTag || 'any') !== 'any')
       candidates = candidates.filter((enemy) => this.matchesPreferredTarget(enemy));
     const attackRangeBound = Math.abs(maxRange - this.attackRange) < 1e-8;
@@ -367,7 +375,7 @@ export class Troop extends CombatUnit {
     if (inRange.length) candidates = inRange;
     else if (fallbackTarget && candidates.includes(fallbackTarget)) return fallbackTarget;
     else if (!allowOutOfRangeFallback) return null;
-    if (this.stats.targetSelection === 'farthest-in-range' && inRange.length)
+    if (this.stats.passive?.targetSelection === 'farthest-in-range' && inRange.length)
       return candidates.sort((a, b) => edgeDistanceFrom(this, b, position) - edgeDistanceFrom(this, a, position))[0] || null;
     return candidates.sort(
       (a, b) => aggroAdjustedDistance(this, a, position) - aggroAdjustedDistance(this, b, position),
@@ -513,22 +521,20 @@ export class Troop extends CombatUnit {
       this.focus &&
       (!enemies.includes(this.focus) ||
         this.focus.hp <= 0 ||
-        (!this.stats.retainFocusWhileOutOfAttackRange &&
+        (!this.stats.passive?.retainFocusWhileOutOfAttackRange &&
           this.attackDistanceTo(this.focus) > this.attackRangeAgainst(this.focus)) ||
         this.distanceToEdge(this.focus) > this.sightRange ||
         !this.eligibleTargets(enemies).includes(this.focus))
     )
       this.focus = null;
-    const huntingTarget = this.stats.basicAttack?.targetGroup === 'heroes' ? null : this.huntingStrategyTarget(enemies);
-    if (huntingTarget) {
+    const huntingTarget = this.huntingStrategyTarget(enemies);
+    if (huntingTarget && this.eligibleTargets(enemies).includes(huntingTarget)) {
       this.focus = huntingTarget;
       return;
     }
-    const preferredType = this.stats.preferredTargetTag || 'any';
-    if (hadFocus && !this.focus && preferredType !== 'any') {
+    if (hadFocus && !this.focus) {
       this.focus = this.selectTarget(enemies, {
         maxRange: this.sightRange,
-        preferredOnly: true,
       });
     }
   }

@@ -11,7 +11,11 @@ export function stopTornado(game, claire) {
 export function offerTornadoActions(game, claire) {
   const hand = game.players[claire.team].abilityHand;
   hand.removeTemporaryByAbilityIds(TORNADO_ACTION_IDS);
-  for (const id of TORNADO_ACTION_IDS) hand.addTemporary(new AbilityCard(game.abilities[id]));
+  for (const id of TORNADO_ACTION_IDS) {
+    const card = new AbilityCard(game.abilities[id]);
+    card.expiresWithUnitId = claire.id;
+    hand.addTemporary(card);
+  }
 }
 
 export function setTornadoRadius(claire, requestedRadius, data) {

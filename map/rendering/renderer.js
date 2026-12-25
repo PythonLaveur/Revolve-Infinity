@@ -12,6 +12,92 @@ import { drawTariffLine } from './tariff_line.js';
 import { traceUnitCircle } from './unit_shape.js';
 
 const spriteAlphaBounds = new WeakMap();
+const regressionLineTextureCache = new WeakMap();
+
+function regressionLineTexture(image) {
+  if (!image?.complete || image.naturalWidth <= 0) return null;
+  if (regressionLineTextureCache.has(image)) return regressionLineTextureCache.get(image);
+
+  // Extract a central, endpoint-free section of the supplied diagonal line,
+  // rotate it horizontally and trim it to the neon line and its close glow.
+  const sourceCrop = { x: 390, y: 220, width: 1000, height: 500 };
+  const sourceAngle = -0.293;
+  const rotation = -sourceAngle;
+  const cos = Math.abs(Math.cos(rotation));
+  const sin = Math.abs(Math.sin(rotation));
+  const rotatedWidth = Math.ceil(sourceCrop.width * cos + sourceCrop.height * sin);
+  const rotatedHeight = Math.ceil(sourceCrop.width * sin + sourceCrop.height * cos);
+  const rotated = document.createElement('canvas');
+  rotated.width = rotatedWidth;
+  rotated.height = rotatedHeight;
+  const rotatedContext = rotated.getContext('2d');
+  rotatedContext.translate(rotatedWidth / 2, rotatedHeight / 2);
+  rotatedContext.rotate(rotation);
+  rotatedContext.drawImage(image, sourceCrop.x, sourceCrop.y, sourceCrop.width, sourceCrop.height,
+    -sourceCrop.width / 2, -sourceCrop.height / 2, sourceCrop.width, sourceCrop.height);
+
+  const stripHeight = Math.min(260, rotatedHeight);
+  const texture = document.createElement('canvas');
+  texture.width = rotatedWidth;
+  texture.height = stripHeight;
+  texture.getContext('2d').drawImage(rotated, 0, (rotatedHeight - stripHeight) / 2,
+    rotatedWidth, stripHeight, 0, 0, rotatedWidth, stripHeight);
+  regressionLineTextureCache.set(image, texture);
+  return texture;
+}
+
+function drawRegressionLineTexture(context, zone, visual) {
+  const image = EFFECT_SPRITE_IMAGES[visual.spriteKey];
+  const texture = regressionLineTexture(image);
+  if (!texture) return false;
+  const dx = zone.end.x - zone.start.x;
+  const dy = zone.end.y - zone.start.y;
+  const length = Math.hypot(dx, dy);
+  const tileLength = visual.tileLengthUnits || length;
+  const tileHeight = tileLength * texture.height / texture.width;
+  const overlap = Math.min(tileLength * 0.2, visual.tileOverlapUnits || 0);
+  const stride = Math.max(1, tileLength - overlap);
+
+  context.save();
+  context.translate(zone.start.x, zone.start.y);
+  context.rotate(Math.atan2(dy, dx));
+  context.globalAlpha = visual.opacity ?? 1;
+  context.beginPath();
+  context.rect(0, -tileHeight / 2, length, tileHeight);
+  context.clip();
+  for (let offset = 0; offset < length; offset += stride)
+    context.drawImage(texture, offset, -tileHeight / 2, tileLength, tileHeight);
+  context.restore();
+  return true;
+}
+
+function pointOnProjectilePath(animation, distance) {
+  const { pathPoints, pathDistances } = animation;
+  let segmentIndex = 1;
+  while (segmentIndex < pathDistances.length - 1 && pathDistances[segmentIndex] < distance) segmentIndex += 1;
+  const fromDistance = pathDistances[segmentIndex - 1] || 0;
+  const toDistance = pathDistances[segmentIndex] || fromDistance;
+  const progress = toDistance > fromDistance ? (distance - fromDistance) / (toDistance - fromDistance) : 0;
+  const from = pathPoints[segmentIndex - 1];
+  const to = pathPoints[segmentIndex];
+  return { x: from.x + (to.x - from.x) * progress, y: from.y + (to.y - from.y) * progress };
+}
+
+function traceProjectileTrail(context, animation, startDistance, endDistance) {
+  const start = pointOnProjectilePath(animation, startDistance);
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  for (let index = 1; index < animation.pathDistances.length - 1; index++) {
+    const distance = animation.pathDistances[index];
+    if (distance > startDistance && distance < endDistance) {
+      const point = animation.pathPoints[index];
+      context.lineTo(point.x, point.y);
+    }
+  }
+  const end = pointOnProjectilePath(animation, endDistance);
+  context.lineTo(end.x, end.y);
+  context.stroke();
+}
 
 function getSpriteAlphaBounds(image) {
   if (spriteAlphaBounds.has(image)) return spriteAlphaBounds.get(image);
@@ -274,6 +360,7 @@ export class Renderer {
         continue;
       }
       if (visual.type === 'xinyu-regression-line' && zone.start && zone.end) {
+        if (!visual.dashed && visual.spriteKey && drawRegressionLineTexture(c, zone, visual)) continue;
         c.save();
         c.lineCap = 'round';
         c.strokeStyle = visual.glow || '#5d75ff';
@@ -301,8 +388,13 @@ export class Renderer {
           c.fillStyle = visual.fill;
           c.fillRect(-zone.length / 2, -zone.width / 2, zone.length, zone.width);
         }
-        if (image?.complete && image.naturalWidth > 0)
-          c.drawImage(image, -zone.length / 2, -zone.width / 2, zone.length, zone.width);
+        if (image?.complete && image.naturalWidth > 0) {
+          if (visual.trimTransparentBounds) {
+            const bounds = getSpriteAlphaBounds(image);
+            c.drawImage(image, bounds.x, bounds.y, bounds.width, bounds.height,
+              -zone.length / 2, -zone.width / 2, zone.length, zone.width);
+          } else c.drawImage(image, -zone.length / 2, -zone.width / 2, zone.length, zone.width);
+        }
         if (visual.stroke) {
           c.strokeStyle = visual.stroke;
           c.lineWidth = visual.lineWidth || 2;
@@ -1335,6 +1427,44 @@ export class Renderer {
         const target = effect.linkedUnit;
         if (!target || target.hp <= 0) continue;
         const pulse = 0.75 + (Math.sin(performance.now() / 190) + 1) * 0.12;
+        if (effect.visual.style === 'lightning') {
+          const now = performance.now();
+          const dx = target.x - source.x;
+          const dy = target.y - source.y;
+          const length = Math.hypot(dx, dy) || 1;
+          const normalX = -dy / length;
+          const normalY = dx / length;
+          const pointCount = Math.max(7, Math.ceil(length / 24));
+          const points = Array.from({ length: pointCount + 1 }, (_, index) => {
+            const progress = index / pointCount;
+            const jagged = index === 0 || index === pointCount
+              ? 0
+              : Math.sin(now / 34 + index * 2.71) * 7 + Math.sin(now / 57 + index * 4.13) * 3;
+            return {
+              x: source.x + dx * progress + normalX * jagged,
+              y: source.y + dy * progress + normalY * jagged,
+            };
+          });
+          const strokeLightning = (color, width, alpha, blur) => {
+            c.save();
+            c.globalAlpha = alpha * pulse;
+            c.strokeStyle = color;
+            c.lineWidth = width;
+            c.lineCap = 'round';
+            c.lineJoin = 'round';
+            c.shadowColor = effect.visual.color || '#ff254b';
+            c.shadowBlur = blur;
+            c.beginPath();
+            c.moveTo(points[0].x, points[0].y);
+            for (const point of points.slice(1)) c.lineTo(point.x, point.y);
+            c.stroke();
+            c.restore();
+          };
+          strokeLightning(effect.visual.color || '#ff254b', effect.visual.glowWidth || 13, 0.44, 22);
+          strokeLightning(effect.visual.color || '#ff254b', effect.visual.width || 4, 1, 13);
+          strokeLightning('#fff1f4', 1.25, 0.9, 8);
+          continue;
+        }
         c.save();
         c.globalAlpha = pulse;
         c.strokeStyle = effect.visual.color || '#e32f47';
@@ -1622,6 +1752,67 @@ export class Renderer {
       const progress = Math.max(0, Math.min(1, (animation.elapsed - (animation.delaySeconds || 0)) / animation.duration));
       const attacker = animation.attacker;
       const target = animation.target;
+      if (animation.kind === 'minato-wave-spray') {
+        const wave = animation.wave;
+        if (!wave) continue;
+        const progress = Math.max(0, Math.min(1, animation.elapsed / Math.max(0.001, animation.duration)));
+        const centerX = wave.renderX ?? wave.x;
+        const centerY = wave.renderY ?? wave.y;
+        const cos = Math.cos(wave.angle);
+        const sin = Math.sin(wave.angle);
+        c.save();
+        for (const side of [-1, 1]) {
+          for (let index = 0; index < animation.dropletsPerSide; index++) {
+            const phase = progress * Math.PI * 3 + index * 1.73 + side * 0.8;
+            const along = Math.sin(phase * 1.7) * animation.waveLength * 0.42;
+            const outward = animation.waveWidth / 2 + 5 + (0.5 + 0.5 * Math.sin(phase)) * 13;
+            const x = centerX + cos * along - sin * side * outward;
+            const y = centerY + sin * along + cos * side * outward;
+            const radius = 1.5 + (0.5 + 0.5 * Math.sin(phase * 2.3)) * 2.5;
+            c.globalAlpha = (1 - progress * 0.45) * (0.45 + 0.4 * (0.5 + 0.5 * Math.sin(phase)));
+            c.fillStyle = index % 3 === 0 ? '#ffffff' : '#9df4ff';
+            c.shadowColor = '#62dfff';
+            c.shadowBlur = 9;
+            c.beginPath();
+            c.ellipse(x, y, radius * 1.5, radius, wave.angle + side * 0.35, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+        c.restore();
+        continue;
+      }
+      if (animation.kind === 'directional-charge') {
+        const from = animation.from;
+        const dx = target.x - from.x;
+        const dy = target.y - from.y;
+        const length = Math.hypot(dx, dy) || 1;
+        const angle = Math.atan2(dy, dx);
+        const progressScale = 0.45 + progress * 0.55;
+        const arrowLength = Math.min(64, Math.max(30, length - (attacker.collisionRadius || 0))) * progressScale;
+        c.save();
+        c.translate(from.x + Math.cos(angle) * (attacker.collisionRadius || 0),
+          from.y + Math.sin(angle) * (attacker.collisionRadius || 0));
+        c.rotate(angle);
+        c.globalAlpha = 0.3 + progress * 0.7;
+        c.strokeStyle = animation.color || '#ff254b';
+        c.fillStyle = animation.color || '#ff254b';
+        c.lineWidth = 6 + progress * 4;
+        c.lineCap = 'round';
+        c.shadowColor = animation.color || '#ff254b';
+        c.shadowBlur = 12 + progress * 16;
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(arrowLength * 0.72, 0);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(arrowLength * 0.62, -10 * progressScale);
+        c.lineTo(arrowLength, 0);
+        c.lineTo(arrowLength * 0.62, 10 * progressScale);
+        c.closePath();
+        c.fill();
+        c.restore();
+        continue;
+      }
       if (animation.kind === 'impact-sprite') {
         const sprite = EFFECT_SPRITE_IMAGES[animation.spriteKey];
         if (sprite?.complete && sprite.naturalWidth > 0) {
@@ -1638,22 +1829,33 @@ export class Renderer {
         const frames = EFFECT_SPRITE_FRAMES[animation.framesKey] || [];
         const desiredIndex = Math.min(frames.length - 1, Math.floor(progress * frames.length));
         const desiredFrame = frames[desiredIndex];
-        if (desiredFrame?.complete && desiredFrame.naturalWidth > 0)
+        const desiredImage = desiredFrame?.image || desiredFrame;
+        if (desiredImage?.complete && desiredImage.naturalWidth > 0)
           animation.lastDrawableFrameIndex = desiredIndex;
         else if (animation.lastDrawableFrameIndex === undefined) {
-          const previousReady = frames.findLastIndex((frame, index) => index <= desiredIndex && frame?.complete && frame.naturalWidth > 0);
+          const previousReady = frames.findLastIndex((frame, index) => {
+            const image = frame?.image || frame;
+            return index <= desiredIndex && image?.complete && image.naturalWidth > 0;
+          });
           animation.lastDrawableFrameIndex = previousReady >= 0
             ? previousReady
-            : frames.findIndex((frame) => frame?.complete && frame.naturalWidth > 0);
+            : frames.findIndex((frame) => {
+              const image = frame?.image || frame;
+              return image?.complete && image.naturalWidth > 0;
+            });
         }
         const frame = frames[animation.lastDrawableFrameIndex ?? desiredIndex];
-        if (frame?.complete && frame.naturalWidth > 0) {
+        const image = frame?.image || frame;
+        if (image?.complete && image.naturalWidth > 0) {
           const width = animation.width;
           const height = animation.height;
           const y = animation.y - (animation.fallHeight || 0) * (1 - progress);
           c.save();
           c.globalAlpha = 0.9 * (1 - progress * 0.25);
-          c.drawImage(frame, animation.x - width / 2, y - height / 2, width, height);
+          if (frame?.image) {
+            c.drawImage(image, frame.x, frame.y, frame.width, frame.height,
+              animation.x - width / 2, y - height / 2, width, height);
+          } else c.drawImage(image, animation.x - width / 2, y - height / 2, width, height);
           c.restore();
         }
         continue;
@@ -1695,9 +1897,21 @@ export class Renderer {
         const x = start.x + (end.x - start.x) * segmentProgress;
         const y = start.y + (end.y - start.y) * segmentProgress;
         const sprite = EFFECT_SPRITE_IMAGES[animation.projectileSpriteKey];
+        const trailStart = animation.projectileTrailStartDistance ?? animation.pathLength;
+        if (distance > trailStart) {
+          c.save();
+          c.globalAlpha = 0.32;
+          c.strokeStyle = animation.projectileColor || '#398dff';
+          c.lineWidth = animation.projectileTrailWidth;
+          c.lineCap = 'butt';
+          c.shadowColor = '#398dff';
+          c.shadowBlur = animation.projectileTrailWidth * 0.45;
+          traceProjectileTrail(c, animation, trailStart, distance);
+          c.restore();
+        }
         c.save();
         c.translate(x, y);
-        c.rotate(Math.atan2(end.y - start.y, end.x - start.x) + animation.projectileSpriteAxisOffsetRadians);
+        c.rotate(animation.projectileSpriteRotationRadians);
         c.globalAlpha = 1 - progress * 0.18;
         c.shadowColor = animation.projectileColor || '#62b8ff';
         c.shadowBlur = 10;
@@ -1754,6 +1968,9 @@ export class Renderer {
           c.translate(projectile.x, projectile.y);
           c.rotate(Math.atan2(tangentY, tangentX));
           c.globalAlpha = 1 - progress * 0.15;
+          if (animation.projectileFilter) c.filter = animation.projectileFilter;
+          c.shadowColor = animation.projectileColor || '#ff254b';
+          c.shadowBlur = animation.projectileColor ? 16 : 0;
           c.drawImage(arrow, -animation.projectileVisualWidth / 2, -animation.projectileVisualHeight / 2,
             animation.projectileVisualWidth, animation.projectileVisualHeight);
           c.restore();

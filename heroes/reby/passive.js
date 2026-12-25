@@ -1,4 +1,5 @@
 import { HERO_STATS } from '../../stats/heroes/reby/index.js';
+import { REBY_DRONE_STATS } from '../../stats/heroes/reby/summons.js';
 import { movementTypeOf } from '../../combat/units/movement_mode.js';
 export { HERO_STATS };
 import { Troop } from '../../combat/units/troop.js';
@@ -8,7 +9,7 @@ import { applyResistance } from '../../combat/units/damage.js';
 export const heroId = 'reby';
 
 export function spawnRebyDrone(game, reby, target) {
-    const droneData = reby.stats.droneStats;
+    const droneData = REBY_DRONE_STATS;
     const { hpFraction, damageMultiplier, splashRadius, waveSize, ...droneStats } = droneData;
     const stats = {
       ...droneStats,
@@ -218,7 +219,7 @@ export function onBuildingTurn(game, building) {
       allowOutOfRangeFallback: true,
     });
     if (target) {
-      const waveSize = building.stats.droneStats.waveSize;
+      const waveSize = REBY_DRONE_STATS.waveSize;
       for (let i = 0; i < waveSize; i++) spawnRebyDrone(game, building, target);
       game.addEvent(`${game.teamName(building.team)} Reby launches ${waveSize} kamikaze drones.`, building.team);
     }

@@ -1,5 +1,3 @@
-import { ABILITY as PRISMATIC_RAY } from './abilities/grande_fleur_arc_en_ciel_radieux.js';
-
 export const HERO_STATS = {
   id: 'grande_fleur',
   name: 'La Grande Fleur',
@@ -54,13 +52,6 @@ export const HERO_STATS = {
     bodySpriteScale: 1.15,
     attackBeamColor: '#f6a8ff',
   },
-  passivePrecisionMultiplier: 0.5,
-  abilities: [
-    PRISMATIC_RAY.id,
-    'grande_fleur_refraction',
-    'grande_fleur_spray_colore',
-    'grande_fleur_surcharge_prismique',
-  ],
 };
 
 export default HERO_STATS;

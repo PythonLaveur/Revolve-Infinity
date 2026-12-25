@@ -50,7 +50,10 @@ test('Hypothèse de normalité applies maximum damage and slow at the center wit
   const offsetHpBefore = offsetEnemy.hp;
   const ability = game.abilities.xinyu_tang_hypothese_normalite;
 
-  normalityBehavior.castAbility(game, xinyu, ability, { x: 500, y: 300, actionId: 'normality-test' });
+  normalityBehavior.resolveStrikeImpact(game, xinyu, {
+    id: 'normality-test', abilityId: ability.id, caster: xinyu, team: xinyu.team,
+    x: 500, y: 300, radius: ability.radius,
+  });
 
   const centerDamage = centerHpBefore - enemy.hp;
   const offsetDamage = offsetHpBefore - offsetEnemy.hp;
@@ -63,6 +66,35 @@ test('Hypothèse de normalité applies maximum damage and slow at the center wit
   assert.equal(game.history.events.some((event) => event.type === 'damage' && event.target === enemy), true);
 });
 
+test('Hypothèse de normalité waits two turns, hits once after its animation, and applies one slow', async () => {
+  const game = makeGame();
+  const xinyu = addUnit(game, game.stats.xinyu_tang, 0, 500, 300);
+  const enemy = addUnit(game, game.stats.rookie, 1, 500, 300);
+  const ability = game.abilities.xinyu_tang_hypothese_normalite;
+  game.heroBehaviors.set('xinyu_tang', await loadHeroBehavior('xinyu_tang'));
+  game.board.strikes.push({ id: 'normality-delay-test', abilityId: ability.id, caster: xinyu,
+    team: xinyu.team, x: 500, y: 300, radius: ability.radius, remainingTurns: ability.delayTurns });
+
+  game.tickStrikes();
+  assert.equal(game.board.strikes[0].remainingTurns, 1);
+  assert.equal(game.board.attackAnimations.length, 0);
+  game.tickStrikes();
+  assert.equal(game.board.strikes.length, 0);
+  assert.equal(enemy.hp, enemy.maxHp);
+  assert.equal(game.board.attackAnimations.length, 1);
+  const animation = game.board.attackAnimations[0];
+  assert.equal(animation.duration, 0.75);
+  animation.onProjectileImpact();
+
+  assert.ok(enemy.hp < enemy.maxHp);
+  assert.equal(enemy.effects.filter((effect) => effect.sourceActionType === ability.id).length, 1);
+  const damageCount = game.history.events.filter((event) => event.type === 'damage' && event.target === enemy).length;
+  assert.equal(damageCount, 1);
+  assert.equal(xinyu.normalityFields, undefined);
+  game.applyHeroHook(xinyu, 'onTurnEnd');
+  assert.equal(game.history.events.filter((event) => event.type === 'damage' && event.target === enemy).length, 1);
+});
+
 test('Régression linéaire draws an infinite line, then locks contacts onto it without rooting', () => {
   const game = makeGame();
   const xinyu = addUnit(game, game.stats.xinyu_tang, 0, 500, 300);
@@ -73,8 +105,11 @@ test('Régression linéaire draws an infinite line, then locks contacts onto it 
   regressionBehavior.castAbility(game, xinyu, ability, { x: 550, y: 300, actionId: 'line-test:1' });
   assert.equal(xinyu.regressionLines[0].end.x, game.board.width);
   assert.equal(xinyu.regressionLines[0].visual.dashed, true);
-  game.turns.currentTeam = xinyu.team;
+  game.tickZones();
   regressionBehavior.onTurnEnd(game, xinyu);
+  assert.equal(game.board.visualZones.length, 1);
+  game.turns.end();
+  game.tickZones();
   regressionBehavior.onTurnEnd(game, xinyu);
   const lock = enemy.effects.find((effect) => effect.type === 'xinyu-line-lock');
   assert.ok(lock);
@@ -82,7 +117,16 @@ test('Régression linéaire draws an infinite line, then locks contacts onto it 
   assert.equal(enemy.stunned, false);
   assert.equal(enemy.y, 300);
   assert.equal(lock.iconUrl, EFFECT_ICON_URLS.xinyuRegressionLine);
-  for (let turn = 0; turn < 6; turn++) regressionBehavior.onTurnEnd(game, xinyu);
+  assert.equal(game.board.visualZones.length, 1, 'locking an enemy does not remove the materialized line');
+  for (let turn = 0; turn < 5; turn++) {
+    game.turns.end();
+    game.tickZones();
+    regressionBehavior.onTurnEnd(game, xinyu);
+    assert.equal(xinyu.regressionLines.length, 1);
+  }
+  game.turns.end();
+  game.tickZones();
+  regressionBehavior.onTurnEnd(game, xinyu);
   assert.equal(enemy.effects.some((effect) => effect.type === 'xinyu-line-lock'), false);
   assert.equal(xinyu.regressionLines.length, 0);
 });
@@ -190,6 +234,7 @@ test('Régression linéaire materializes after two global turn endings and remai
 
   game.applyHeroHook(xinyu, 'onTurnEnd');
   assert.equal(line.visual.dashed, true);
+  game.turns.end();
   game.applyHeroHook(xinyu, 'onTurnEnd');
 
   assert.equal(line.visual.dashed, false);
@@ -225,7 +270,10 @@ test('Xin Yu Tang fires two converging hooks that independently damage every ene
   const hooks = game.board.attackAnimations.filter((animation) => animation.kind === 'converging-hook-projectile');
   assert.equal(hooks.length, 2);
   assert.deepEqual(hooks.map((hook) => [hook.projectileVisualWidth, hook.projectileVisualHeight]), [[10.5, 56], [10.5, 56]]);
-  assert.ok(hooks.every((hook) => hook.projectileSpriteAxisOffsetRadians === Math.PI / 2));
+  assert.deepEqual(hooks.map((hook) => hook.projectileSpriteRotationRadians), [-Math.PI / 2, Math.PI / 2]);
+  assert.ok(hooks.every((hook) => hook.projectileHitboxOrientationAngle === hook.projectileOrientationAngle));
+  assert.ok(hooks.every((hook) => hook.projectileTrailWidth === 56 &&
+    hook.projectileTrailStartDistance > 0 && hook.projectileTrailStartDistance < hook.pathLength));
   assert.deepEqual(hooks.map((hook) => hook.projectileSpriteKey).sort(), ['xinyuCrochet', 'xinyuCrochetAlt']);
   for (const hook of hooks) {
     assert.ok(Math.abs(hook.pathLength / hook.duration - 168) < 1e-8);
@@ -250,20 +298,51 @@ test('Xin Yu Tang fires two converging hooks that independently damage every ene
   const sideDamage = [hpBefore[1] - upperSideTarget.hp, hpBefore[2] - lowerSideTarget.hp];
   assert.ok(centeredDamage > 0);
   assert.ok(sideDamage.every((damage) => damage > 0));
-  assert.equal(centeredDamage, sideDamage[0] + sideDamage[1]);
-  assert.equal(game.history.events.filter((event) => event.type === 'damage' && event.target === centeredTarget).length, 2);
+  for (const target of [centeredTarget, upperSideTarget, lowerSideTarget])
+    assert.equal(game.history.events.filter((event) => event.type === 'damage' && event.target === target).length, 2);
 });
 
-test('Risk Management converts enough basic attack damage into a magic shield with generic control immunity', async () => {
+test('Risk Management converts 20 percent of damage into threshold shields and stacks them into one effect', async () => {
   const game = makeGame();
   const xinyu = addUnit(game, game.stats.xinyu_tang, 0, 500, 300);
   const enemy = addUnit(game, game.stats.rookie, 1, 550, 300);
   game.heroBehaviors.set('xinyu_tang', await loadHeroBehavior('xinyu_tang'));
 
-  for (let hit = 0; hit < 3; hit++) game.applyHeroHook(xinyu, 'onBasicAttack', enemy, 40);
+  game.applyHeroHook(xinyu, 'onBasicAttack', enemy, 250);
+  assert.equal(xinyu.energy, 50);
+  assert.equal(xinyu.effects.some((effect) => effect.type === 'shield' && effect.controlImmunity), false);
+
+  game.applyHeroHook(xinyu, 'onBasicAttack', enemy, 5);
   const shield = xinyu.effects.find((effect) => effect.type === 'shield' && effect.controlImmunity);
   assert.ok(shield);
-  assert.deepEqual(shield.shieldDamageTypes, ['magic']);
+  assert.ok(Math.abs(shield.remainingAmount - 37.5) < 1e-8);
+  assert.ok(Math.abs(xinyu.energy - 1) < 1e-8);
+  assert.deepEqual(shield.shieldDamageTypes, ['magic', 'psychological']);
+
+  game.applyHeroHook(xinyu, 'onBasicAttack', enemy, 245);
+  assert.equal(xinyu.effects.filter((effect) => effect.id === shield.id).length, 1);
+  assert.ok(Math.abs(shield.remainingAmount - 37.5) < 1e-8);
+  game.applyHeroHook(xinyu, 'onBasicAttack', enemy, 1);
+  assert.equal(xinyu.effects.filter((effect) => effect.id === shield.id).length, 1);
+  assert.ok(Math.abs(shield.remainingAmount - 75) < 1e-8);
+
+  const hpBeforePhysical = xinyu.hp;
+  const physical = xinyu.takeDamage(20, enemy, { damageType: 'physical' });
+  assert.equal(physical.healthDamage, 20);
+  assert.equal(xinyu.hp, hpBeforePhysical - 20);
+  assert.equal(shield.remainingAmount, 75);
+  xinyu.takeDamage(20, enemy, { damageType: 'magic' });
+  assert.equal(shield.remainingAmount, 55);
+  assert.equal(game.applyPsychologicalDamage(xinyu, 'passion', 10, enemy), 0);
+  assert.equal(shield.remainingAmount, 45);
+  assert.deepEqual(xinyu.psychologicalMeters || {}, {});
+
+  assert.equal(xinyu.addEffect({ id: 'blocked-slow', type: 'move-speed', category: 'debuff',
+    multiplier: 0.5, remainingTurns: 2, sourceUnit: enemy }), false);
   assert.equal(xinyu.addEffect({ id: 'blocked-stun', type: 'stun', remainingTurns: 1 }), false);
   assert.equal(xinyu.stunned, false);
+  xinyu.takeDamage(45, enemy, { damageType: 'magic' });
+  assert.equal(xinyu.effects.includes(shield), false);
+  assert.ok(xinyu.addEffect({ id: 'slow-after-shield', type: 'move-speed', category: 'debuff',
+    multiplier: 0.5, remainingTurns: 2, sourceUnit: enemy }));
 });

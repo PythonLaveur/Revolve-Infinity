@@ -1,5 +1,4 @@
 import data from '../../../stats/heroes/minoa/abilities/minoa_attraction_toxique.js';
-import { HERO_STATS } from '../../../stats/heroes/minoa/index.js';
 import { ABILITY_ICON_URLS } from '../../../assets/heroes/ability_icons.js';
 import { EFFECT_ICON_URLS } from '../../../assets/heroes/effect_icons.js';
 import { collisionRadiusOf, edgeDistanceBetween } from '../../../combat/units/stats.js';
@@ -42,7 +41,7 @@ function applyEnemyLink(game, minoa, first, second) {
     activeUntilRemoved: true,
     linkId, linkedUnit: other, enemyPullDistance: data.enemyPullDistancePerTurn,
     enemyDamageScaling: data.enemyDamageScaling, minoaUnit: minoa,
-    iconUrl: ABILITY_ICON_URLS[abilityId], visual: { type: 'tether', color: '#ff334f', width: 3 },
+    iconUrl: ABILITY_ICON_URLS[abilityId], visual: data.linkVisual,
     sourceUnit: minoa, sourceActionType: abilityId,
   });
   apply(first, second); apply(second, first);
@@ -53,7 +52,8 @@ function applyAllyLink(game, minoa, ally, enemy) {
     id: `${abilityId}-ally-link-${ally.id}-${enemy.id}`, type: 'minoa-ally-link',
     displayLabel: 'Attraction toxique', category: 'debuff', isNegative: true, isControl: true,
     purgeable: false, transferable: true, remainingTurns: data.allyLinkDurationTurns,
-    linkedUnit: enemy, minoaUnit: minoa, manualControlDisabled: true,
+    linkedUnit: enemy, minoaUnit: minoa, manualControlDisabled: true, manualAbilitiesAllowed: true,
+    visual: data.linkVisual,
     iconUrl: EFFECT_ICON_URLS[data.allyEffectIconKey], sourceUnit: minoa, sourceActionType: abilityId,
   });
   ally.addEffect({
@@ -64,7 +64,7 @@ function applyAllyLink(game, minoa, ally, enemy) {
     flatMagicPenetrationBonus: minoa.flatMagicPen * data.allyFlatPenetrationFraction,
     acGenerationMultiplier: data.allyAcGenerationMultiplier,
     statModifiers: { movement: data.allyMovementMultiplier },
-    psychologicalDamageOnMagicFraction: HERO_STATS.psychologicalDamageOnMagicFraction,
+    psychologicalDamageOnMagicFraction: data.allyPsychologicalDamageOnMagicFraction,
     trueHealthLossFraction: data.allyHealthLossPerTurnFraction,
     missingHealthHealFraction: data.allyKillHealMissingHealthFraction,
     iconUrl: EFFECT_ICON_URLS[data.allyEffectIconKey],
@@ -78,20 +78,45 @@ export function castAbility(game, minoa, ability, context) {
   const from = { x: minoa.x, y: minoa.y };
   const to = { x: context.x, y: context.y };
   const distance = Math.min(data.range, Math.hypot(to.x - from.x, to.y - from.y));
+  const directionLength = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  const endpoint = {
+    x: from.x + (to.x - from.x) / directionLength * distance,
+    y: from.y + (to.y - from.y) / directionLength * distance,
+  };
   const duration = distance / data.projectileSpeed;
+  game.board.attackAnimations.push({
+    kind: 'directional-charge', attacker: minoa, from, target: endpoint,
+    color: data.projectileColor, elapsed: 0, duration: data.projectileChargeDurationSeconds,
+  });
   const animation = {
-    kind: 'projectile', attacker: minoa, target: { x: to.x, y: to.y, collisionRadius: 0 }, from,
+    kind: 'projectile', attacker: minoa, target: { x: endpoint.x, y: endpoint.y, collisionRadius: 0 }, from,
     projectileSpriteKey: data.projectileSpriteKey, projectileVisualWidth: data.projectileVisualWidth,
     projectileVisualHeight: data.projectileVisualHeight, elapsed: 0, duration,
-    damageType: 'magic',
+    damageType: 'magic', delaySeconds: data.projectileChargeDurationSeconds,
+    projectileColor: data.projectileColor, projectileFilter: data.projectileFilter,
     onProjectileImpact: () => {
-      const hits = lineHits(game, minoa, to.x, to.y);
+      const hits = lineHits(game, minoa, endpoint.x, endpoint.y);
       if (hits.length && hits[0].team === minoa.team) {
         const ally = hits[0];
         const focusedEnemy = minoa.focus;
         if (focusedEnemy && focusedEnemy.team !== minoa.team && focusedEnemy.hp > 0 && validHero(focusedEnemy) && edgeDistanceBetween(ally, focusedEnemy) <= data.allyTargetRange) {
-          applyInitialDamage(game, minoa, [focusedEnemy]);
-          applyAllyLink(game, minoa, ally, focusedEnemy);
+          const ricochetDistance = Math.hypot(focusedEnemy.x - ally.x, focusedEnemy.y - ally.y);
+          game.board.attackAnimations.push({
+            kind: 'projectile', attacker: minoa, target: focusedEnemy,
+            from: { x: ally.x, y: ally.y },
+            projectileSpriteKey: data.projectileSpriteKey,
+            projectileVisualWidth: data.projectileVisualWidth,
+            projectileVisualHeight: data.projectileVisualHeight,
+            projectileColor: data.projectileColor,
+            projectileFilter: data.projectileFilter,
+            elapsed: 0, duration: ricochetDistance / data.projectileSpeed,
+            damageType: 'magic',
+            onProjectileImpact: () => {
+              if (ally.hp <= 0 || focusedEnemy.hp <= 0) return;
+              applyInitialDamage(game, minoa, [focusedEnemy]);
+              applyAllyLink(game, minoa, ally, focusedEnemy);
+            },
+          });
         }
         return;
       }

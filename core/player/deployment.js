@@ -76,6 +76,14 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
     this.board.addTroop(troop);
     const player = this.players[troop.team];
     if (registerWithPlayer && player && !player.units.includes(troop)) player.units.push(troop);
+    const persistentArmor = player?.zvenkoPermanentArmor?.[troop.stats.id] || 0;
+    if (persistentArmor > 0 && !troop.effects.some((effect) => effect.id === `zvenko-permanent-armor-${troop.stats.id}`))
+      troop.addEffect({
+        id: `zvenko-permanent-armor-${troop.stats.id}`, type: 'defense', category: 'buff',
+        displayLabel: 'Armure permanente', armor: persistentArmor, activeUntilRemoved: true,
+        iconUrl: player.zvenkoPermanentArmorIcons?.[troop.stats.id],
+        sourceActionType: 'zvenko_tracteur_du_peuple',
+      });
     if (registerWithPlayer) this.applyHeroHook(troop, 'onDeployed');
     return troop;
   }
@@ -202,8 +210,8 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
       return { valid: false, position: null, reason: 'bridge clearance' };
     return { valid: true, position: { x: position.x, y: position.y, radius: position.radius }, reason: null };
   }
-  getPlacementFailureReasons(team, x, y, stats, occupied = [], respectInhibition = true, ignoreUnit = null) {
-    const radius = this.collisionRadiusForStats(stats);
+  getPlacementFailureReasons(team, x, y, stats, occupied = [], respectInhibition = true, ignoreUnit = null, radiusOverride = null) {
+    const radius = Number.isFinite(radiusOverride) ? radiusOverride : this.collisionRadiusForStats(stats);
     const movementType = stats.movementType || 'ground';
     const reasons = [];
     if (
@@ -272,7 +280,9 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
       .map((other) => ({ x: other.x, y: other.y, radius: other.collisionRadius }));
     const isFree = (x, y) => {
       if ((globalThis.performance?.now?.() ?? Date.now()) >= deadline) return false;
-      return this.getPlacementFailureReasons(troop.team, x, y, troop.stats, occupied, false, troop).length === 0;
+      return this.getPlacementFailureReasons(
+        troop.team, x, y, troop.stats, occupied, false, troop, troop.collisionRadius,
+      ).length === 0;
     };
     if (isFree(troop.x, troop.y)) return { x: troop.x, y: troop.y };
 
@@ -345,6 +355,53 @@ export const DeploymentSystem = (Base) => class DeploymentSystem extends Base {
       unit.y = position.y;
     }
     return plan;
+  }
+  reconcileUnitSizeChange(unit, {
+    pushBudgetMs = GAME_PARAMS.deployment.manualPushBudgetMs,
+    fallbackBudgetMs = GAME_PARAMS.deployment.summonFallbackBudgetMs,
+  } = {}) {
+    const push = this.resolveDeploymentPushes([unit], { timeLimitMs: pushBudgetMs });
+    const terrainClear = unit.x >= unit.collisionRadius && unit.x <= this.board.width - unit.collisionRadius &&
+      unit.y >= unit.collisionRadius && unit.y <= this.board.height - unit.collisionRadius &&
+      !this.isBlockedByTerrain(
+        unit.x, unit.y, unit.collisionRadius, unit.stats.movementType || 'ground', unit,
+      );
+    if (push.success && terrainClear) return { success: true, mode: 'deployment-push' };
+    const failureReason = terrainClear ? push.reason : 'expanded collision radius overlaps fixed terrain';
+
+    const fallback = this.findNearbyFreeSpawnPosition(unit, fallbackBudgetMs);
+    if (fallback) {
+      const previous = { x: unit.x, y: unit.y };
+      unit.x = fallback.x;
+      unit.y = fallback.y;
+      this.recordMovementDiagnostic('size-change-repositioned', unit, {
+        reason: failureReason,
+        previousPosition: previous,
+        resolvedPosition: fallback,
+        collisionRadius: unit.collisionRadius,
+      });
+      return { success: true, mode: 'nearby-free-position' };
+    }
+
+    const terrainPosition = this.findNearestTerrainPosition(unit);
+    if (terrainPosition) {
+      const previous = { x: unit.x, y: unit.y };
+      unit.x = terrainPosition.x;
+      unit.y = terrainPosition.y;
+      this.recordMovementDiagnostic('size-change-terrain-repositioned', unit, {
+        reason: failureReason,
+        previousPosition: previous,
+        resolvedPosition: terrainPosition,
+        collisionRadius: unit.collisionRadius,
+      });
+      return { success: true, mode: 'nearest-terrain-position' };
+    }
+
+    this.recordMovementDiagnostic('size-change-reposition-failed', unit, {
+      reason: failureReason,
+      collisionRadius: unit.collisionRadius,
+    });
+    return { success: false, reason: failureReason || 'no-valid-position' };
   }
   resolveMovementCollisions(movedThisFrame, startPositions) {
     return resolveMovementCollisions(this, movedThisFrame, startPositions);

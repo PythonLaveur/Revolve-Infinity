@@ -5,6 +5,8 @@ import { TROOPS } from '../stats/troops.js';
 import { Troop } from '../combat/units/troop.js';
 import { loadHeroBehavior } from '../heroes/registry.js';
 
+globalThis.Image ||= class ImageStub { src = ''; };
+
 test('end-turn cycle attacks again after movement changes unit positions, then stops without progress', () => {
   const game = Object.create(Game.prototype);
   const unit = {

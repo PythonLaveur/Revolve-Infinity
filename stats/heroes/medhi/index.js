@@ -1,8 +1,10 @@
-import { HERO_STATS } from './stats.js';
+import { HERO_STATS as HERO_STATS_BASE } from './stats.js';
+import { PASSIVE_STATS } from './passive.js';
 import ability0 from './abilities/medhi_tranquillisant.js';
 import ability1 from './abilities/medhi_vanne.js';
 import ability2 from './abilities/medhi_tout_feu_tout_flamme.js';
 import ability3 from './abilities/medhi_transfusion.js';
-export { HERO_STATS };
+export { PASSIVE_STATS };
+export const HERO_STATS = { ...HERO_STATS_BASE, passive: PASSIVE_STATS };
 export const ABILITIES = [ability0, ability1, ability2, ability3];
 export default { HERO_STATS, ABILITIES };

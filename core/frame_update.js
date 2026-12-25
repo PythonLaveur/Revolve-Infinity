@@ -39,6 +39,10 @@ export const FrameUpdateSystem = (Base) => class FrameUpdateSystem extends Base 
       else completedAreaEffects.push(updated);
     }
     this.board.areaEffects = activeAreaEffects;
+    for (const effect of activeAreaEffects) {
+      if (!effect.abilityId || !effect.caster) continue;
+      this.applyHeroHook(effect.caster, 'onAreaEffectFrame', effect, dt);
+    }
     for (const effect of completedAreaEffects) {
       if (!effect.abilityId || !effect.caster) continue;
       this.applyHeroHook(effect.caster, 'onAreaEffectVisualComplete', effect);

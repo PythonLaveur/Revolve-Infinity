@@ -1,11 +1,11 @@
-import { HERO_STATS } from '../../stats/heroes/hugo/index.js';
+import { HERO_STATS, PASSIVE_STATS } from '../../stats/heroes/hugo/index.js';
 export { HERO_STATS };
 export const heroId = 'hugo';
 
 export function addEnergy(game, hero, amount) {
   if (amount <= 0) return;
   game.gainEnergy(hero, amount, 'hugo-energy');
-  const threshold = hero.stats.resourceThreshold || 50;
+  const threshold = PASSIVE_STATS.resourceThreshold;
   while (hero.energy >= threshold) {
     game.consumeEnergy(hero, threshold, 'change-of-turf');
     const patch = game.board.grassPatches.find((active) => active.owner === hero);

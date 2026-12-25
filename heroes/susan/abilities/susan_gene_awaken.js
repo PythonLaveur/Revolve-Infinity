@@ -13,6 +13,7 @@ export function castAbility(game, susan, data) {
   if (existing) return { handled: true };
   const originalSize = susan.size;
   susan.size *= data.sizeMultiplier;
+  game.reconcileUnitSizeChange(susan);
   susan.addEffect({
     id: `${data.id}-${susan.id}`,
     type: 'susan-gene-awaken',
@@ -42,14 +43,14 @@ export function onTurnEnd(game, susan) {
   const target = origamiTarget(game, susan, data);
   if (!target) return;
   for (let index = 0; index < data.origamiCount; index++) {
-    const angle = Date.now() / (HERO_STATS.origamiOrbitPeriodSeconds * 1000) + index * Math.PI * 2 / data.origamiCount;
+    const angle = Date.now() / (data.origamiOrbitPeriodSeconds * 1000) + index * Math.PI * 2 / data.origamiCount;
     game.board.attackAnimations.push({
       kind: 'origami-projectile',
       attacker: susan,
       target,
       from: {
-        x: susan.x + Math.cos(angle) * susan.collisionRadius * HERO_STATS.origamiOrbitVerticalRatio,
-        y: susan.y + Math.sin(angle) * susan.collisionRadius * HERO_STATS.origamiOrbitVerticalRatio,
+        x: susan.x + Math.cos(angle) * susan.collisionRadius,
+        y: susan.y + Math.sin(angle) * susan.collisionRadius * data.origamiOrbitVerticalRatio,
       },
       damageType: 'magic',
       elapsed: 0,

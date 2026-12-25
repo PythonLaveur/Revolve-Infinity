@@ -200,9 +200,12 @@ test('Attraction toxique resolves its straight projectile before linking the fir
   const card = new AbilityCard(game.abilities.minoa_attraction_toxique);
   game.players[0].abilityHand.cards.push(card);
   assert.equal(game.cast(card, minoa, 720, 300), true);
-  const projectile = game.board.attackAnimations[0];
+  const charge = game.board.attackAnimations.find((animation) => animation.kind === 'directional-charge');
+  const projectile = game.board.attackAnimations.find((animation) => animation.kind === 'projectile');
+  assert.equal(charge.duration, 1);
+  assert.equal(projectile.delaySeconds, 1);
   assert.equal(projectile.projectileVerticalArc || 0, 0);
-  projectile.elapsed = projectile.duration;
+  projectile.elapsed = projectile.delaySeconds + projectile.duration;
   game.update(0.01);
   const linkA = enemyA.effects.find((effect) => effect.type === 'minoa-enemy-link');
   const linkB = enemyB.effects.find((effect) => effect.type === 'minoa-enemy-link');
@@ -235,8 +238,12 @@ test('Minoa’s ally link cannot be cleansed but remains transferable by Milo', 
   const card = new AbilityCard(game.abilities.minoa_attraction_toxique);
   game.players[0].abilityHand.cards.push(card);
   assert.equal(game.cast(card, minoa, 640, 300), true);
-  const projectile = game.board.attackAnimations[0];
-  projectile.elapsed = projectile.duration;
+  const projectile = game.board.attackAnimations.find((animation) => animation.kind === 'projectile');
+  projectile.elapsed = projectile.delaySeconds + projectile.duration;
+  game.update(0.01);
+  const ricochet = game.board.attackAnimations.find((animation) => animation.kind === 'projectile');
+  assert.ok(ricochet, 'the arrow visibly ricochets from the ally to the linked enemy');
+  ricochet.elapsed = ricochet.duration;
   game.update(0.01);
 
   const link = ally.effects.find((effect) => effect.type === 'minoa-ally-link');
@@ -245,4 +252,23 @@ test('Minoa’s ally link cannot be cleansed but remains transferable by Milo', 
   assert.equal(link.transferable, true);
   assert.equal(EffectSystem.cleanse(ally), 0);
   assert.ok(ally.effects.includes(link));
+  assert.equal(link.visual.style, 'lightning');
+
+  ally.movementRemaining = 100;
+  assert.equal(game.move(ally, ally.x + 30, ally.y), false, 'manual movement stays disabled');
+  game.players[0].ap = 1000;
+  const selfSkill = new AbilityCard(game.abilities.rookie_overdrive);
+  game.players[0].abilityHand.cards.push(selfSkill);
+  assert.equal(game.cast(selfSkill, ally, ally.x, ally.y, ally), true,
+    'a linked ally may still cast a normal ability');
+  const movementSkill = {
+    id: 'test-ally-dash', troop: 'rookie', apCost: 0, acCost: 0,
+    targeting: 'unit', targetTeam: 'enemy', targetRange: 200,
+    dashToTarget: true, dashIgnoresTerrain: true,
+  };
+  game.abilities[movementSkill.id] = movementSkill;
+  const movementCard = new AbilityCard(movementSkill);
+  game.players[0].abilityHand.cards.push(movementCard);
+  assert.equal(game.cast(movementCard, ally, enemy.x, enemy.y, enemy), true,
+    'a linked ally may cast an ability that moves it');
 });

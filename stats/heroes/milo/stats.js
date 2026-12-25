@@ -41,7 +41,6 @@ export const HERO_STATS = {
   preferredTargetTag: 'any',
   targetPreference: 'enemies',
   riverTraversal: true,
-  passivePsychologicalCleanseFraction: 0.25,
   basicAttack: { abilityId: waterPistol.id, damageType: waterPistol.damageType, scaling: waterPistol.scaling, projectileSpeed: waterPistol.projectileSpeed },
 };
 

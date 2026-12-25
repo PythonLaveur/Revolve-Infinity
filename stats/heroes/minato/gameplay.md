@@ -24,6 +24,6 @@ Pendant que le canard voyage, Minato le poursuit gratuitement avant le déplacem
 
 ## Compétence 3 — Ride my wave
 
-Minato doit être près de la rivière. Le joueur choisit dans la rivière le point de départ de la vague, puis sa direction. Le tsunami avance à chaque fin de tour, inflige des dégâts et repousse les ennemis en diagonale. Il transporte les unités terrestres et en état Hovering, indépendamment de leur masse; les unités alliées transportées gagnent de la vitesse.
+Le ciblage se fait en deux temps. Au premier clic, l’aperçu met en évidence l’intersection entre la rivière et le cercle de portée de 140 unités autour de Minato : seul un point dans cette intersection peut servir de départ. Après ce clic, l’aperçu montre le couloir suivi par la vague selon la direction du curseur. La vague se déplace visuellement entre ses positions successives, avec de l’écume et des gouttes animées sur ses côtés. Elle inflige des dégâts, repousse les ennemis en diagonale, transporte les unités terrestres et en état Hovering indépendamment de leur masse; les unités alliées transportées gagnent de la vitesse.
 
 Les paramètres numériques de Minato et de ses capacités sont définis dans `stats.js` et `abilities/`, qui constituent la source de vérité d’équilibrage.

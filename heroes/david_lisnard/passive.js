@@ -1,3 +1,4 @@
+import { PASSIVE_STATS } from '../../stats/heroes/david_lisnard/index.js';
 import { HERO_STATS } from '../../stats/heroes/david_lisnard/index.js';
 import { effectWeightOf } from '../../combat/units/effect_weight.js';
 import { grantEnergy, grantSourceEnergy } from './energy.js';
@@ -47,7 +48,7 @@ export function onHealthDamage(game, david, damagedTarget, source, healthDamage,
     flags.sourceActionType || actionId.replace(/:\d+$/, ''),
     actionId,
     'damage',
-    HERO_STATS.passive.energyPerDamageEvent,
+    PASSIVE_STATS.energyPerDamageEvent,
   );
 }
 
@@ -60,7 +61,7 @@ export function onHostileEffectApplied(game, david, target, effect, source) {
     effect.sourceActionType || effect.id,
     effect.sourceActionId || effect.id,
     'hostile-effect',
-    HERO_STATS.passive.energyPerHostileEffect,
+    PASSIVE_STATS.energyPerHostileEffect,
   );
 }
 

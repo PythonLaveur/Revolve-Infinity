@@ -1,3 +1,4 @@
+import { PASSIVE_STATS } from '../../stats/heroes/claire/index.js';
 import { HERO_STATS } from '../../stats/heroes/claire/index.js';
 import { HERO_PASSIVE_ICON_URLS } from '../../assets/heroes/ability_icons.js';
 
@@ -12,14 +13,14 @@ function addTailwind(unit, claire, duration) {
     category: 'buff',
     displayLabel: 'Vent arrière',
     iconUrl: HERO_PASSIVE_ICON_URLS.claire,
-    amount: HERO_STATS.passive.temporaryBuffAmplification,
+    amount: PASSIVE_STATS.temporaryBuffAmplification,
     ...(Number.isFinite(duration) ? { remainingTurns: duration } : {}),
     sourceUnit: claire,
     sourceActionType: 'claire_surpression',
     movementTowardEnemySide: true,
     movementUnderEnemyTurret: true,
-    movementBonusBase: HERO_STATS.passive.movementBonusBase,
-    movementBonusAptRatio: HERO_STATS.passive.movementBonusAptRatio,
+    movementBonusBase: PASSIVE_STATS.movementBonusBase,
+    movementBonusAptRatio: PASSIVE_STATS.movementBonusAptRatio,
   });
 }
 

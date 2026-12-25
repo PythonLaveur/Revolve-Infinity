@@ -1,6 +1,4 @@
 // Balance source of truth for Donald Trump and his eagle swarm.
-const AC_REGEN_SCALING = { acGenerationBonusPerEnergy: 0.002, acGenerationBonusMaximum: 0.3 };
-
 export const EAGLE_STATS = {
   id: 'trump_eagle',
   name: 'Trump Eagle',
@@ -41,7 +39,6 @@ export const EAGLE_STATS = {
   color: '#e5c15f',
   flightVisual: { spriteKey: 'trumpEagle', widthMultiplier: 3.2, heightMultiplier: 2.2 },
   acGenerationOwner: true,
-  ...AC_REGEN_SCALING,
 };
 
 export const HERO_STATS = {
@@ -54,7 +51,6 @@ export const HERO_STATS = {
   usesEnergy: true,
   resourceLabel: 'Energy',
   startingEnergy: 20,
-  energyPenPerPoint: 0,
   size: 1,
   hp: 48,
   force: 20,
@@ -88,11 +84,6 @@ export const HERO_STATS = {
   flightVisual: { spriteKey: 'trumpEagle', widthMultiplier: 4.2, heightMultiplier: 2.8 },
   deploymentFormation: {
     companions: { statsId: 'trump_eagle', count: 2, shape: 'rear-triangle', spacing: 42 },
-  },
-  ...AC_REGEN_SCALING,
-  swarm: {
-    mountTransferRange: 168,
-    energyOnMountTransfer: 20,
   },
 };
 

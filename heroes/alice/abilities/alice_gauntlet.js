@@ -87,6 +87,7 @@ export function onEffectExpired(game, alice, target, effect) {
     targetingOverride: 'direction',
     temporaryLabel: 'RECAST',
     temporaryId: `${abilityId}-recast-${alice.id}-${game.turns.turnNumber}`,
+    expiresWithUnitId: alice.id,
     expiresAtTurn: game.turns.turnNumber + 2,
   });
   if (card) game.addEvent(`${alice.stats.name} peut réactiver Gantelet pendant 2 tours.`, alice.team);

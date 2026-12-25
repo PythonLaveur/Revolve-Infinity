@@ -7,6 +7,22 @@ import { isDestructibleObstacle } from './units/obstacle_rules.js';
 const finiteStat = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 
 export const CombatSystem = (Base) => class CombatSystem extends Base {
+  notifyBasicAttackDamagePrepared(attacker, target, raw, profile) {
+    this.notifyHeroHooks('onBasicAttackDamagePrepared', attacker, target, raw, profile);
+    const active = new Set(this.activeHeroes());
+    const effectSources = new Set((attacker.effects || []).map((effect) => effect.sourceUnit).filter(Boolean));
+    for (const source of effectSources)
+      if (!active.has(source)) this.applyHeroHook(source, 'onBasicAttackDamagePrepared', attacker, target, raw, profile);
+  }
+  targetEffectPenetrationBonus(target, profile, attribute) {
+    const config = profile?.targetEffectPenetration;
+    if (!config || config.attribute !== attribute) return 0;
+    const value = (target?.effects || []).filter((effect) => effect.type === config.effectType)
+      .reduce((total, effect) => total + (config.useEffectAmount
+        ? Math.floor(Math.max(0, Number(effect.amount) || 0))
+        : Math.max(0, Number(effect.stacks) || 1)) * (Number(config.amountPerStack) || 0), 0);
+    return Math.min(Number(config.maximum) || Infinity, value);
+  }
   applyAerialMeleeHover(attacker, target, attackStyle = attacker?.stats?.attackStyle) {
     if (!target || attackStyle !== 'melee' ||
         !(attacker.stats.movementType === 'air' || attacker.airborne) ||
@@ -111,6 +127,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       const preMitigationRaw = this.modifyPreMitigationDamage(victim, raw, troop, {
         damageType: attackDamageType,
         damageOverTime: false,
+        sourceActionType: 'basic-attack',
       });
       if (attackDamageType === 'true') return Math.round(preMitigationRaw);
       if (attackDamageType === 'mixed') {
@@ -130,7 +147,8 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
         : 0;
       const flatPen = finiteStat(attackDamageType === 'physical' ? troop.flatArmorPen : troop.flatMagicPen) +
         targetFlatPenetration * targetPenetrationFraction;
-      const percentPen = finiteStat(attackDamageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent);
+      const percentPen = finiteStat(attackDamageType === 'magic' ? troop.magicPenPercent : troop.armorPenPercent) +
+        (attackDamageType === 'physical' ? this.targetEffectPenetrationBonus(victim, profile, 'armorPenPercent') : 0);
       return Math.round(applyResistance(preMitigationRaw, resistance, attackDamageType, flatPen, percentPen));
     };
     const damageMultiplier = !resolvedTarget.stats || resolvedTarget.isArenaStructure
@@ -171,6 +189,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       unit.team !== troop.team && unit.hp > 0 && movementTypeOf(unit) === 'air' &&
       Math.hypot(unit.x - splashCenter.x, unit.y - splashCenter.y) <= splashRadius + unit.collisionRadius,
     );
+    this.notifyBasicAttackDamagePrepared(troop, resolvedTarget, raw, attackProfile);
     const totalDamage = this.applyDamage(resolvedTarget, damage, troop, {
       ranged: attackStyle === 'ranged',
       damageType: attackDamageType,
@@ -220,6 +239,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
         const splashDamage = Math.round(calculateDamage(splashTarget) * (
           !splashTarget.stats || splashTarget.isArenaStructure ? (troop.stats.structureDamageMultiplier ?? 1) : 1
         ));
+        this.notifyBasicAttackDamagePrepared(troop, splashTarget, raw, attackProfile);
         this.history.reduction(troop, splashTarget, raw - splashDamage);
         hitTargets.push(splashTarget);
         this.applyDamage(splashTarget, splashDamage, troop, {
@@ -235,7 +255,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       }
     }
     this.applyHeroHook(troop, 'onBasicAttack', resolvedTarget, totalDamage, attackProfile, hitTargets);
-    this.notifyHeroHooks('onBasicAttackHit', troop, resolvedTarget, totalDamage, attackProfile);
+    this.notifyHeroHooks('onBasicAttackHit', troop, resolvedTarget, totalDamage, attackProfile, hitTargets, raw);
     troop.focus = resolvedTarget;
     this.board.removeDefeated();
     this.resolveStructureOutcomes();
@@ -306,6 +326,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       const preMitigationRaw = this.modifyPreMitigationDamage(victim, raw, attacker, {
         damageType,
         damageOverTime: false,
+        sourceActionType: 'basic-attack',
       });
       if (damageType === 'true') return Math.round(preMitigationRaw);
       if (damageType === 'mixed')
@@ -317,7 +338,8 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
         ? victim.magicResist ?? victim.stats?.magicResist ?? 0
         : victim.armor ?? victim.stats?.armor ?? 0;
       const flatPen = damageType === 'physical' ? resolution.armorPenetration : resolution.magicPenetration;
-      const percentPen = damageType === 'magic' ? resolution.magicPenPercent : resolution.armorPenPercent;
+      const percentPen = (damageType === 'magic' ? resolution.magicPenPercent : resolution.armorPenPercent) +
+        (damageType === 'physical' ? this.targetEffectPenetrationBonus(victim, profile, 'armorPenPercent') : 0);
       return Math.round(applyResistance(preMitigationRaw, resistance, damageType, flatPen, percentPen));
     };
     const structureMultiplier = (victim) => !victim.stats || victim.isArenaStructure
@@ -347,6 +369,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       const resisted = calculateDamage(victim);
       const damage = Math.round(resisted * structureMultiplier(victim));
       this.history.reduction(attacker, victim, raw * structureMultiplier(victim) - damage);
+      this.notifyBasicAttackDamagePrepared(attacker, victim, raw, profile);
       const dealt = this.applyDamage(victim, damage, attacker, {
         ranged: true,
         damageType,
@@ -360,7 +383,7 @@ export const CombatSystem = (Base) => class CombatSystem extends Base {
       hitTargets.push(victim);
       this.applyHeroHook(attacker, 'onBasicAttackProjectileHit', victim, dealt, profile, resolution);
       this.notifyHeroHooks('onBasicAttackProjectileHitGlobal', attacker, victim, dealt, profile, resolution);
-      this.notifyHeroHooks('onBasicAttackHit', attacker, victim, dealt, profile);
+      this.notifyHeroHooks('onBasicAttackHit', attacker, victim, dealt, profile, [victim], raw);
       return dealt;
     };
     let primaryDamage = 0;

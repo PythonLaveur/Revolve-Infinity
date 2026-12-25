@@ -171,6 +171,7 @@ function grantChosenSkills(game, team, pending, skillIds) {
     }
     skill.borrowerId = units[0]?.id;
     skill.borrowedGroupId = pending.token;
+    skill.expiresWithGroupId = pending.token;
     skill.isTemporaryBorrowedAbility = true;
     game.players[team].abilityHand.addTemporary(skill);
   }
@@ -195,6 +196,7 @@ export function castAbility(game, caster, data, context) {
     pending.deployed = true;
     pending.selectedSkillIds = [];
     pending.borrowedGroupId = deployed.groupId;
+    context.card.expiresWithGroupId = deployed.groupId;
     context.card.choiceOptions = sourceSkills(game, pending).map((ability) => ({ value: ability.id, label: ability.name }));
     context.card.choiceMenuAfterCast = true;
     context.card.choicePrompt = `Choose two of ${context.card.choiceOptions.length} active skills (0/2 selected).`;

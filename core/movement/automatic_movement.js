@@ -87,7 +87,29 @@ export const TurnMovementSystem = (Base) => class TurnMovementSystem extends Bas
       unit.isVortexEvacuating = false;
       let customMovement;
       const confusion = unit.effects.find((effect) => effect.type === 'confused');
-      if (confusion && !unit.charmed) {
+      const fear = unit.effects.find((effect) => effect.type === 'fear');
+      if (fear && !unit.charmed && !unit.stunned && !unit.rooted) {
+        unit.focus = null;
+        const origin = fear.fearOrigin || fear.sourceUnit || { x: unit.x - (unit.team === 0 ? 1 : -1), y: unit.y };
+        let dx = unit.x - origin.x;
+        let dy = unit.y - origin.y;
+        const length = Math.hypot(dx, dy) || 1;
+        const distance = Math.max(unit.movementRemaining, Number(fear.fleeDistance) || unit.sightRange);
+        const fleeTarget = {
+          x: Math.max(unit.collisionRadius, Math.min(this.board.width - unit.collisionRadius, unit.x + dx / length * distance)),
+          y: Math.max(unit.collisionRadius, Math.min(this.board.height - unit.collisionRadius, unit.y + dy / length * distance)),
+          hp: 1,
+          collisionRadius: 0,
+        };
+        customMovement = {
+          handled: true,
+          waypoints: this.moveAutomatically(unit, fleeTarget, false, [], deadline, {
+            goalRadius: 2,
+            ignoreTargetEligibility: true,
+            ignoreVisibleEnemies: true,
+          }),
+        };
+      } else if (confusion && !unit.charmed) {
         confusion.confusionPhase = (confusion.confusionPhase || 0) + GAME_PARAMS.status.confusionPhaseStepRadians;
         const phase = confusion.confusionPhase;
         const denominator = 1 + Math.sin(phase) ** 2;

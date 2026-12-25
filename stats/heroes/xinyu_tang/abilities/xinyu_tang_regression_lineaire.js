@@ -9,6 +9,7 @@ export const ABILITY = {
   lineWidth: 14,
   delayTurns: 2,
   duration: 6,
+  lineAssetTileLengthUnits: 280,
   effectIconKey: 'xinyuRegressionLine',
   preview: { kind: 'two-point-infinite-line', stroke: '#88baffcc', glow: '#5d75ff', lineWidth: 7 },
   description:

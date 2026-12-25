@@ -1,3 +1,4 @@
+import { PASSIVE_STATS } from '../../stats/heroes/grande_fleur/index.js';
 import { HERO_STATS } from '../../stats/heroes/grande_fleur/index.js';
 import { edgeDistanceToPoint } from '../../combat/units/stats.js';
 import { EFFECT_ICON_URLS } from '../../assets/heroes/effect_icons.js';
@@ -8,7 +9,7 @@ export function aimPrecisionMultiplier(_game, flower, ability, caster, point) {
   const targeting = ability?.targeting;
   if (!caster || !point || caster.team === flower.team || !['area', 'direction'].includes(targeting)) return 1;
   return edgeDistanceToPoint(flower, point.x, point.y) <= flower.attackRange
-    ? HERO_STATS.passivePrecisionMultiplier
+    ? PASSIVE_STATS.precisionMultiplier
     : 1;
 }
 

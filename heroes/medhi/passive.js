@@ -1,4 +1,5 @@
 import { HERO_STATS } from '../../stats/heroes/medhi/index.js';
+import { PASSIVE_STATS } from '../../stats/heroes/medhi/passive.js';
 import { HERO_PASSIVE_ICON_URLS } from '../../assets/heroes/ability_icons.js';
 
 export { HERO_STATS };
@@ -9,7 +10,7 @@ const isAllyHero = (unit, medhi) => unit && unit !== medhi && unit.team === medh
   !unit.stats?.isSummon;
 
 function movementBonusFor(medhi, ally) {
-  const passive = HERO_STATS.passive;
+  const passive = PASSIVE_STATS;
   const healingBonusPercent = Math.max(0,
     (medhi.movementSpeedMultiplier - 1) * passive.healBonusSelfMovementMultiplier +
     (ally.movementSpeedMultiplier - 1) * passive.healBonusTargetMovementMultiplier +
@@ -22,9 +23,9 @@ export function healAllies(game, medhi, resolvedTarget, allies, profile) {
   const target = resolvedTarget;
   if (!isAllyHero(target, medhi)) return 0;
   const bonusFraction = Math.max(0,
-    (medhi.movementSpeedMultiplier - 1) * HERO_STATS.passive.healBonusSelfMovementMultiplier +
-    (target.movementSpeedMultiplier - 1) * HERO_STATS.passive.healBonusTargetMovementMultiplier +
-    Math.max(0, target.acGenerationMultiplier - 1) * HERO_STATS.passive.healBonusTargetAcMultiplier,
+    (medhi.movementSpeedMultiplier - 1) * PASSIVE_STATS.healBonusSelfMovementMultiplier +
+    (target.movementSpeedMultiplier - 1) * PASSIVE_STATS.healBonusTargetMovementMultiplier +
+    Math.max(0, target.acGenerationMultiplier - 1) * PASSIVE_STATS.healBonusTargetAcMultiplier,
   ) / 100;
   const amount = Math.round((profile.healFlat || 0) + medhi.effectiveScalingStats.force * (profile.healScaling?.force || 0));
   const healed = game.applyHealing(target, amount * (1 + bonusFraction) * game.allyBonusMultiplier(target), medhi);
@@ -34,7 +35,7 @@ export function healAllies(game, medhi, resolvedTarget, allies, profile) {
 
 export function onFrameUpdate(_game, medhi) {
   const focus = medhi.focus;
-  const qualifies = isAllyHero(focus, medhi) && focus.hp / focus.maxHp < HERO_STATS.passive.rescueHealthFraction && medhi.isMoving();
+  const qualifies = isAllyHero(focus, medhi) && focus.hp / focus.maxHp < PASSIVE_STATS.rescueHealthFraction && medhi.isMoving();
   const existing = medhi.effects.find((effect) => effect.id === `medhi-rescue-${medhi.id}`);
   if (!qualifies) {
     if (existing) medhi.effects = medhi.effects.filter((effect) => effect !== existing);

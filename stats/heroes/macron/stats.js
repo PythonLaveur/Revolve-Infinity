@@ -6,7 +6,6 @@ export const HERO_STATS = {
   resourceLabel: 'Popularité',
   usesEnergy: true,
   startingEnergy: 0,
-  energyPenPerPoint: 0.4,
   description:
     'A mid-range hybrid assassin who trades Popularity for penetration and risky bursts of momentum.',
   placeholder: false,
@@ -65,15 +64,5 @@ export const HERO_STATS = {
   inkCost: 800,
   mass: 1,
   color: '#b18aca',
-  passive: {
-    name: 'Élysée-moi',
-    maxEnergy: 100,
-    energyPerAllySupport: 10,
-    energyPerKill: 15,
-    energyPerTurnAboveHalfHealth: 3,
-    energyLossPerDamageEvent: 3,
-    energyLossPerHostileEffect: 10,
-    energyLossPerTurnBelowHalfHealth: 3,
-  },
 };
 export default HERO_STATS;

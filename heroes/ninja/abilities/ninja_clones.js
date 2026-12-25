@@ -1,9 +1,10 @@
 import { Troop } from '../../../combat/units/troop.js';
+import data from '../../../stats/heroes/ninja/abilities/ninja_clones.js';
 
 export const abilityId = 'ninja_clones';
 
 function spawnClone(game, summoner) {
-  const cloneSize = summoner.stats.cloneSize;
+  const cloneSize = data.cloneSize;
   const cloneRadius = 14 * cloneSize;
   const clones = game.board.troops.filter(
     (troop) => troop.isClone && troop.summonedBy === summoner && troop.hp > 0,

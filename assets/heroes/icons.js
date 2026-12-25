@@ -28,6 +28,12 @@ const iconFiles = {
   milo_companion: './milo/milo-companion.png',
   amelie: './amelie/icon-amelie.png',
   trump_eagle: './trump/trump-eagle.png',
+  zarov: './zarov/icon-zarov.png',
+  zarov_iron_bear: './zarov/icon-iron-bear.png',
+  zvenko: './zvenko/icon-zvenko.png',
+  zvenko_sunflower: './zvenko/zvenko-tournesol.png',
+  zvenko_carcass: './zvenko/zvenko-tracteur.png',
+  zvenko_fpv_drone: './zvenko/zvenko-drone.png',
 };
 
 export const UNIT_ICON_URLS = Object.fromEntries(
@@ -57,4 +63,10 @@ export const HERO_SPLASH_URLS = {
   medhi: new URL('./medhi/icon-medhi.png', import.meta.url).href,
   trump: new URL('./trump/splash-trump.png', import.meta.url).href,
   grande_fleur: new URL('./grande_fleur/splash-grande-fleur.png', import.meta.url).href,
+  zarov: new URL('./zarov/splash-zarov.png', import.meta.url).href,
+  zvenko: new URL('./zvenko/splash-zvenko.png', import.meta.url).href,
+};
+
+export const HERO_MENU_BACKGROUND_URLS = {
+  zvenko: new URL('./zvenko/zvenko-menu-aide.png', import.meta.url).href,
 };

@@ -41,7 +41,7 @@ export function castAbility(game, david, data) {
   return { handled: true };
 }
 
-function beginTransformation(david, effect, data) {
+function beginTransformation(game, david, effect, data) {
   if (effect.transformed) return;
   const gained = effect.preparationEnergyGained || 0;
   const hpBonus = gained * data.transformedHealthPerEnergyGained +
@@ -54,6 +54,7 @@ function beginTransformation(david, effect, data) {
   effect.originalForce = david.stats.force;
   effect.originalVisualIconId = david.visualIconId;
   david.size *= data.transformedSizeMultiplier;
+  game.reconcileUnitSizeChange(david);
   david.maxHp += hpBonus;
   david.hp = Math.min(david.maxHp, david.hp + hpBonus);
   david.stats.force += forceBonus;
@@ -81,7 +82,7 @@ export function onTurnEnd(game, david) {
   if (!effect || effect.preparationTurnsRemaining <= 0) return;
   effect.preparationTurnsRemaining -= 1;
   if (effect.preparationTurnsRemaining === 0) {
-    beginTransformation(david, effect, game.abilities[abilityId]);
+    beginTransformation(game, david, effect, game.abilities[abilityId]);
     game.addEvent(`${david.stats.name} transforms.`, david.team);
   }
 }

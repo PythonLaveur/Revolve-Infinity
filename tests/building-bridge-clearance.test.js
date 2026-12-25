@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { DeploymentSystem } from '../core/player/deployment.js';
 import { planDeploymentPushes } from '../core/movement/pathfinding.js';
 import { Troop } from '../combat/units/troop.js';
-import { HERO_STATS as ELI_STATS } from '../stats/heroes/eli/stats.js';
+import { SUMMON_STATS as ELI_SUMMON_STATS } from '../stats/heroes/eli/summons.js';
+import rangedFoundry from '../stats/heroes/reby/abilities/reby_ranged_spawner.js';
+import meleeFoundry from '../stats/heroes/reby/abilities/reby_melee_spawner.js';
 import { HERO_STATS as REBY_STATS } from '../stats/heroes/reby/stats.js';
 
 const Deployment = DeploymentSystem(class {});
@@ -162,7 +164,7 @@ test('ordinary building obstacles such as walls do not inherit bridge deployment
 });
 
 test('directly placed Eli and Reby buildings opt into bridge clearance explicitly', () => {
-  assert.equal(ELI_STATS.golemStats.bridgeClearanceRequired, true);
-  assert.equal(REBY_STATS.foundryBuildings.ranged.bridgeClearanceRequired, true);
-  assert.equal(REBY_STATS.foundryBuildings.melee.bridgeClearanceRequired, true);
+  assert.equal(ELI_SUMMON_STATS.golem.bridgeClearanceRequired, true);
+  assert.equal(rangedFoundry.buildingStats.bridgeClearanceRequired, true);
+  assert.equal(meleeFoundry.buildingStats.bridgeClearanceRequired, true);
 });

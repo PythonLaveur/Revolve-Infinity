@@ -216,6 +216,7 @@ export function onDashComplete(game, medhi) {
   }
   createAmbulanceWreck(game, medhi, data, center);
   const card = new AbilityCard(game.abilities[LINK_ID]);
+  card.expiresWithUnitId = medhi.id;
   card.expiresAtTurn = game.turns.turnNumber + data.linkActionExpiryTurns;
   game.players[medhi.team].abilityHand.addTemporary(card);
   medhi.medhiDashAbilityId = null;

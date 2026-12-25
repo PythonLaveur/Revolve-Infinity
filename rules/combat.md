@@ -8,13 +8,15 @@ Chaque unité qui attaque automatiquement déclare un style d'attaque (`melee`, 
 
 Une unité aérienne de mêlée qui attaque une cible terrestre passe en hoovering pendant deux tours. Elle devient alors une cible terrestre, ce qui permet aux unités terrestres de lui riposter.
 
-Une fiche d'attaque peut imposer un coût d'énergie en plus de l'AC. La disponibilité est vérifiée avant le paiement de l'AC, puis l'énergie est consommée par le système commun avant les dégâts et les hooks de l'attaque. `targetGroup: 'heroes'` limite la sélection de l'attaque de base aux héros ; ce filtre prévaut aussi sur Hunting Strategy.
+Une fiche d'attaque peut imposer un coût d'énergie en plus de l'AC. La disponibilité est vérifiée avant le paiement de l'AC, puis l'énergie est consommée par le système commun avant les dégâts et les hooks de l'attaque. `targetGroup: 'heroes'` donne la priorité aux héros visibles : une unité abandonne un focus d'un autre type dès qu'un héros entre dans sa vision et cible les héros admissibles. Si aucun héros n'est visible, elle reprend les règles normales de sélection, y compris les autres types de cibles et Hunting Strategy. Cette priorité ne change ni `attackTypes` ni l'admissibilité physique d'une cible.
 
 Les passifs peuvent réduire la précision d'une capacité en modifiant le paramètre de précision avant l'échantillonnage du bruit de visée. Plusieurs modificateurs se multiplient. Le même point bruité sert à l'aperçu et au lancement.
 
 Une fiche `targetGroup: 'none'` décrit une action de base sans cible. Elle paie son AC, peut générer ou consommer de l'énergie via les fonctions partagées, puis appelle le hook `onBasicAttack`; elle ne requiert ni focus ni cible valide et ne crée pas d'animation de projectile ou de coup. Sa portée de stats peut toutefois servir au focus et au déplacement automatique. Une attaque de base peut aussi convertir son type de dégâts avec l'effet standard `basic-attack-damage-type`; `true` ignore armure et résistance. Le désarmement est un effet de contrôle négatif qui bloque les attaques de base, mais pas le déplacement, et sa durée suit la ténacité.
 
 Confusion est un contrôle négatif générique. Elle bloque les ordres manuels et remplace le déplacement automatique par un point successif d'une trajectoire en huit autour de la position où l'effet a commencé. Le rayon des boucles vaut quatre fois le rayon de collision de l'unité. Le mouvement continue de respecter les contraintes physiques; il ne lance pas un pathfinding de contournement.
+
+La peur est également un contrôle générique. Elle efface le focus, bloque les attaques, les compétences et les ordres de déplacement manuel, puis fait fuir l'unité de l'origine de l'effet pendant son mouvement automatique. Les cibles immunisées au contrôle et les bâtiments ne sont pas affectés.
 
 Les attaques automatiques s'ordonnent par AC restant après le coût de l'attaque, du plus élevé au plus faible. Chaque acteur attaque au plus une fois par passe, puis une nouvelle passe est construite après les changements de PV, de focus et de disponibilité. L'ordre d'inscription des acteurs tranche les égalités. Les capacités et commandes manuelles ne sont pas ordonnées par cette file.
 
@@ -60,11 +62,15 @@ Les effets sont catégorisés `buff`, `debuff` ou `other`. Le système commun le
 
 Les effets peuvent exposer des propriétés génériques comme `healingReceivedMultiplier` et `shieldReceivedMultiplier`. Les systèmes partagés les appliquent aux soins ou boucliers reçus d'un allié, sans réduire les effets de soi-même ou d'un ennemi.
 
+Une action temporaire violette peut être liée à une ou plusieurs unités avec `expiresWithUnitId` ou `expiresWithUnitIds`. Dès que l'une de ces unités meurt, le système commun retire l'action de la main de son équipe. Les actions de groupe peuvent à la place utiliser `expiresWithGroupId` et rester disponibles jusqu'à la mort du dernier membre vivant du groupe.
+
 L'effet de contrôle `root` bloque le déplacement volontaire et efface les waypoints en cours sans étourdir l'unité ni interrompre ses attaques. Les déplacements forcés restent résolus par les règles de collision. Un effet peut déclarer `controlImmunity`; tant qu'il est actif, le système d'effets refuse les contrôles hostiles (étourdissement, enracinement, silence, désarmement, confusion, charme et autres contrôles catalogués).
 
 Les effets de soin peuvent déclarer `healingBypassFraction` sur la cible ou `healingOutputBypassFraction` sur la source. Le résolveur applique la fraction contournée sans la réduction de soins, puis applique la réduction aux soins restants. Les effets peuvent aussi fournir `energyGainMultiplier`; tous les gains d'énergie passent par le résolveur partagé et appliquent ces multiplicateurs.
 
 Les unités peuvent avoir un effet `buff-amplification`. Lorsqu'un bonus temporaire positif est appliqué, le système commun amplifie sa valeur numérique (multiplicateurs, boucliers, défenses et bonus plats pris en charge); il ne prolonge pas sa durée et ne renforce pas les malus. Pour les modificateurs de statistiques déjà actifs, leur multiplicateur effectif tient compte de l'amplification courante de l'unité.
+
+Un profil d'attaque de base peut déclarer `targetEffectPenetration` pour ajouter une pénétration proportionnelle calculée à partir des effets de la cible. Le profil indique le type d'effet, l'attribut, le bonus par pile ou par valeur numérique et un plafond. Le calcul se fait à chaque impact, y compris pour chaque victime secondaire d'un projectile; il ne modifie pas la pénétration persistante de l'attaquant. `onBasicAttackDamagePrepared` s'exécute juste avant la résolution des dégâts d'une victime et reçoit les dégâts pré-mitigation. `onUnitDeathHook` attaché à un effet source est déclenché une seule fois après la mort, avant le retrait de l'unité. Ces hooks génériques permettent les effets « à l'impact » et « à la mort » sans branche propre au héros dans le moteur.
 
 Une capacité peut définir `buildingDamageMultiplier` pour déclarer ses dégâts finaux contre tous les bâtiments, qu'il s'agisse d'une structure d'arène ou d'un bâtiment invoqué. Cette valeur remplace le multiplicateur générique contre les structures pour cette capacité.
 

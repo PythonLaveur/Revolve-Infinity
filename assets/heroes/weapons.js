@@ -19,6 +19,8 @@ const weaponFiles = {
   trumpWallVertical: 'trump/trump-wall-segment-vertical.png',
   xinyuCrochet: 'xinyu_tang/xinyu-tang-math-missile.png',
   xinyuCrochetAlt: 'xinyu_tang/xinyu-tang-math-missile-alt.png',
+  zarovRocket: 'zarov/zarov-rocket.png',
+  zarovBanner: 'zarov/zarov-banner.png',
 };
 
 export const WEAPON_IMAGES = Object.fromEntries(

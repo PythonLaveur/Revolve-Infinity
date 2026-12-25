@@ -45,14 +45,6 @@ export const HERO_STATS = {
     dashVehicleWidthMultiplier: 3.2,
     dashVehicleHeightMultiplier: 2.2,
   },
-  passive: {
-    rescueHealthFraction: 0.5,
-    rescueMovementBaseBonus: 0.4,
-    rescueMovementPerHealingPercentPoint: 0.02,
-    healBonusSelfMovementMultiplier: 10,
-    healBonusTargetMovementMultiplier: 6,
-    healBonusTargetAcMultiplier: 3,
-  },
 };
 
 export default HERO_STATS;

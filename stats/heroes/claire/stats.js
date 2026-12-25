@@ -43,11 +43,6 @@ export const HERO_STATS = {
   inkCost: 1000,
   mass: 1,
   color: '#d8b85b',
-  passive: {
-    temporaryBuffAmplification: 0.2,
-    movementBonusBase: 1,
-    movementBonusAptRatio: 0.025,
-  },
 };
 
 export default HERO_STATS;

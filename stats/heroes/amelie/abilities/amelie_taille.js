@@ -8,7 +8,6 @@ export const ABILITY = {
   targetTeam: 'enemy',
   targetRange: 210,
   baseTargetRange: 70,
-  dashToTarget: true,
   damageType: 'physical',
   scaling: { force: 2 },
   flatArmorPenetrationFromTargetFraction: 1,

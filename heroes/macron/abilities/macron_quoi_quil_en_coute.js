@@ -11,6 +11,7 @@ export function castAbility(game, macron, data) {
   macron.addEffect({ id: `${abilityId}-lifesteal-${macron.id}`, type: 'macron-lifesteal', fraction: data.lifestealFraction, remainingTurns: data.duration, sourceUnit: macron, displayLabel: 'Lifesteal' });
   macron.addEffect({ id: `${abilityId}-cost-${macron.id}`, type: 'macron-policy-cost', fraction: data.dotFractionPerTurn, remainingTurns: data.duration, sourceUnit: macron, displayLabel: 'Quoi qu’il en coûte' });
   const card = new AbilityCard(game.abilities[RECAST_ID]);
+  card.expiresWithUnitId = macron.id;
   card.expiresAtTurn = game.turns.turnNumber + data.recastDurationTurns;
   game.players[macron.team].abilityHand.addTemporary(card);
   return { handled: true };

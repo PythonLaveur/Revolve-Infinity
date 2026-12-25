@@ -1,4 +1,5 @@
 import { HERO_STATS } from '../../stats/heroes/macron/index.js';
+import { PASSIVE_STATS } from '../../stats/heroes/macron/passive.js';
 import { effectWeightOf } from '../../combat/units/effect_weight.js';
 import { EFFECT_ICON_URLS } from '../../assets/heroes/effect_icons.js';
 
@@ -78,31 +79,31 @@ function onBasicAttackProjectileHit(game, macron, target, _damage, _profile, pro
 }
 
 function onTurnStart(game, macron) {
-  if (macron.hp / macron.maxHp > 0.5) game.gainEnergy(macron, HERO_STATS.passive.energyPerTurnAboveHalfHealth, 'macron-passive');
-  else game.loseEnergy(macron, HERO_STATS.passive.energyLossPerTurnBelowHalfHealth, 'macron-passive');
+  if (macron.hp / macron.maxHp > 0.5) game.gainEnergy(macron, PASSIVE_STATS.energyPerTurnAboveHalfHealth, 'macron-passive');
+  else game.loseEnergy(macron, PASSIVE_STATS.energyLossPerTurnBelowHalfHealth, 'macron-passive');
 }
 
 function onAttacked(game, _observer, target) {
-  if (target?.stats?.id === heroId) game.loseEnergy(target, HERO_STATS.passive.energyLossPerDamageEvent, 'macron-passive');
+  if (target?.stats?.id === heroId) game.loseEnergy(target, PASSIVE_STATS.energyLossPerDamageEvent, 'macron-passive');
 }
 
 function onHostileEffectApplied(game, _observer, target) {
-  if (target?.stats?.id === heroId) game.loseEnergy(target, HERO_STATS.passive.energyLossPerHostileEffect, 'macron-passive');
+  if (target?.stats?.id === heroId) game.loseEnergy(target, PASSIVE_STATS.energyLossPerHostileEffect, 'macron-passive');
 }
 
 function onHealingReceived(game, _observer, target, source) {
   if (target?.stats?.id === heroId && source && source !== target && source.team === target.team)
-    game.gainEnergy(target, HERO_STATS.passive.energyPerAllySupport, 'macron-passive');
+    game.gainEnergy(target, PASSIVE_STATS.energyPerAllySupport, 'macron-passive');
 }
 
 function onBeneficialEffectApplied(game, _observer, target, _effect, source) {
   if (target?.stats?.id === heroId && source && source !== target && source.team === target.team)
-    game.gainEnergy(target, HERO_STATS.passive.energyPerAllySupport, 'macron-passive');
+    game.gainEnergy(target, PASSIVE_STATS.energyPerAllySupport, 'macron-passive');
 }
 
 function onHealthDamage(game, _observer, target, source) {
   if (source?.stats?.id !== heroId || target?.team === source.team || target?.hp > 0) return;
-  game.gainEnergy(source, HERO_STATS.passive.energyPerKill * effectWeightOf(target), 'macron-passive');
+  game.gainEnergy(source, PASSIVE_STATS.energyPerKill * effectWeightOf(target), 'macron-passive');
 }
 
 export default function createPassiveBehavior() {

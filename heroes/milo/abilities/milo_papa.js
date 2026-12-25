@@ -39,13 +39,16 @@ function addPuddleLane(game, milo, geometry) {
   });
 }
 
-function targetInLane(target, geometry) {
-  const dx = target.x - geometry.start.x;
-  const dy = target.y - geometry.start.y;
-  const along = dx * geometry.direction.x + dy * geometry.direction.y;
-  const across = Math.abs(dx * -geometry.direction.y + dy * geometry.direction.x);
-  return along >= 0 && along <= geometry.length + target.collisionRadius &&
-    across <= data.width / 2 + target.collisionRadius;
+function addWaterBlock(game, milo, x, y, kind = 'milo-water-block') {
+  game.board.areaEffects.push({
+    kind, abilityId, caster: milo, team: milo.team, x, y,
+    framesKey: 'miloWaterBlock',
+    width: data.waterBlockVisualWidth,
+    height: data.waterBlockVisualHeight,
+    fallHeight: data.waterBlockFallHeight,
+    duration: data.waterBlockDurationSeconds,
+    remainingSeconds: data.waterBlockDurationSeconds,
+  });
 }
 
 export function castAbility(game, milo, ability, context) {
@@ -87,11 +90,33 @@ export function resolveDelayedStrike(game, milo, strike) {
     duration,
     remainingSeconds: duration,
     visualKey: 'miloHydroplane',
+    processedDistance: 0,
+    nextWaterBlockDistance: data.waterBlockSpacing / 2,
+    resolvedTargetIds: [],
   });
   return true;
 }
 
-export function onAreaEffectVisualComplete(game, milo, effect) {
+function resolvePassage(game, milo, target, across) {
+  const centerMultiplier = across <= data.centerBandWidth / 2 ? data.centerDamageAndHealingMultiplier : 1;
+  if (target.team === milo.team) {
+    game.applyHealing(target, milo.effectiveScalingStats.apt * data.scaling.apt * centerMultiplier, milo);
+  } else if (movementTypeOf(target) === 'ground') {
+    game.damageWithAbility({
+      ...data, id: abilityId, damageType: 'physical',
+      scaling: { apt: data.scaling.apt * centerMultiplier },
+    }, milo, target);
+    if (target.hp > 0) target.addEffect({
+      id: `${abilityId}-slow-${game.turns.turnNumber}-${target.id}`,
+      type: 'move-speed', displayLabel: 'Hydroplane slow', multiplier: data.slowMultiplier,
+      isNegative: true, remainingTurns: data.slowDurationTurns,
+      sourceUnit: milo, sourceActionType: abilityId, iconUrl: EFFECT_ICON_URLS.miloDad,
+    });
+  }
+  addWaterBlock(game, milo, target.x, target.y, 'milo-water-block-impact');
+}
+
+export function onAreaEffectFrame(game, milo, effect) {
   if (effect.kind !== 'milo-hydroplane-flight' || effect.abilityId !== abilityId) return;
   const geometry = {
     start: effect.start,
@@ -101,36 +126,45 @@ export function onAreaEffectVisualComplete(game, milo, effect) {
     center: { x: (effect.start.x + effect.end.x) / 2, y: (effect.start.y + effect.end.y) / 2 },
     direction: { x: Math.cos(effect.angle), y: Math.sin(effect.angle) },
   };
-  const targets = game.board.troops.filter((target) => target.hp > 0 && !target.burrowed &&
-    !target.isUntargetable && targetInLane(target, geometry));
-  for (const target of targets) {
-    const across = Math.abs((target.x - geometry.start.x) * -geometry.direction.y +
-      (target.y - geometry.start.y) * geometry.direction.x);
-    const centerMultiplier = across <= data.centerBandWidth / 2 ? data.centerDamageAndHealingMultiplier : 1;
-    if (target.team === milo.team) {
-      game.applyHealing(target, milo.effectiveScalingStats.apt * data.scaling.apt * centerMultiplier, milo);
-    } else if (movementTypeOf(target) === 'ground') {
-      game.damageWithAbility({
-        ...data,
-        id: abilityId,
-        damageType: 'physical',
-        scaling: { apt: data.scaling.apt * centerMultiplier },
-      }, milo, target);
-      target.addEffect({
-        id: `${abilityId}-slow-${game.turns.turnNumber}-${target.id}`,
-        type: 'move-speed',
-        displayLabel: 'Hydroplane slow',
-        multiplier: data.slowMultiplier,
-        isNegative: true,
-        remainingTurns: data.slowDurationTurns,
-        sourceUnit: milo,
-        sourceActionType: abilityId,
-        iconUrl: EFFECT_ICON_URLS.miloDad,
-      });
-    }
+  const traveled = Math.min(effect.length, Math.max(0, effect.length * (1 - effect.remainingSeconds / effect.duration)));
+  while (effect.nextWaterBlockDistance <= traveled) {
+    const distance = effect.nextWaterBlockDistance;
+    addWaterBlock(game, milo,
+      geometry.start.x + geometry.direction.x * distance,
+      geometry.start.y + geometry.direction.y * distance);
+    effect.nextWaterBlockDistance += data.waterBlockSpacing;
   }
-  addPuddleLane(game, milo, geometry);
-  game.addEvent(`${milo.stats.name}'s hydroplane crossed the arena and sprayed ${targets.length} unit${targets.length === 1 ? '' : 's'}.`, milo.team);
+  const previous = effect.processedDistance || 0;
+  const resolved = new Set(effect.resolvedTargetIds || []);
+  for (const target of game.board.troops) {
+    if (target.hp <= 0 || target.burrowed || target.isUntargetable || resolved.has(target.id)) continue;
+    const dx = target.x - geometry.start.x;
+    const dy = target.y - geometry.start.y;
+    const along = dx * geometry.direction.x + dy * geometry.direction.y;
+    const across = Math.abs(dx * -geometry.direction.y + dy * geometry.direction.x);
+    const radius = target.collisionRadius || 0;
+    if (along < 0 || along > effect.length || across > data.width / 2 + radius ||
+      along + radius < previous || along - radius > traveled) continue;
+    resolved.add(target.id);
+    resolvePassage(game, milo, target, across);
+  }
+  effect.resolvedTargetIds = [...resolved];
+  effect.processedDistance = traveled;
 }
 
-export default { abilityId, castAbility, resolveDelayedStrike, onAreaEffectVisualComplete };
+export function onAreaEffectVisualComplete(game, milo, effect) {
+  if (effect.kind !== 'milo-hydroplane-flight' || effect.abilityId !== abilityId) return false;
+  const geometry = {
+    start: effect.start,
+    end: effect.end,
+    angle: effect.angle,
+    length: effect.length,
+    center: { x: (effect.start.x + effect.end.x) / 2, y: (effect.start.y + effect.end.y) / 2 },
+    direction: { x: Math.cos(effect.angle), y: Math.sin(effect.angle) },
+  };
+  addPuddleLane(game, milo, geometry);
+  game.addEvent(`${milo.stats.name}'s hydroplane completed its run.`, milo.team);
+  return true;
+}
+
+export default { abilityId, castAbility, resolveDelayedStrike, onAreaEffectFrame, onAreaEffectVisualComplete };

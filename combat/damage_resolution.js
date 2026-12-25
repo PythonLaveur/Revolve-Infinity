@@ -166,7 +166,12 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
   }
   modifyPreMitigationDamage(target, rawAmount, source, flags = {}) {
     let amount = Math.max(0, Number(rawAmount) || 0);
+    if (source && !this.activeHeroes().includes(source)) {
+      const sourceResult = this.applyHeroHook(source, 'modifyPreMitigationDamage', target, amount, source, flags);
+      if (sourceResult?.handled) amount = Math.max(0, sourceResult.amount);
+    }
     for (const hero of this.activeHeroes()) {
+      if (hero === source) continue;
       const result = this.applyHeroHook(hero, 'modifyPreMitigationDamage', target, amount, source, flags);
       if (result?.handled) amount = Math.max(0, result.amount);
     }
@@ -260,10 +265,19 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
   }
   tickDelayedDamage(unit) {
     if (unit.hp <= 0) return;
-    for (const effect of [...unit.effects].filter((active) => active.type === 'jungle-delayed-damage')) {
+    for (const effect of [...unit.effects].filter((active) =>
+      active.type === 'jungle-delayed-damage' || active.type === 'damage-over-time')) {
       if (unit.hp <= 0) break;
-      this.applyDamage(unit, effect.tickDamage, effect.sourceUnit, {
-        damageType: 'true',
+      const damageType = effect.damageType || 'true';
+      const rawAmount = Number.isFinite(effect.damagePerTurnCurrentHealthFraction)
+        ? unit.hp * effect.damagePerTurnCurrentHealthFraction
+        : effect.tickDamage;
+      const resistance = damageType === 'magic' ? unit.magicResist : damageType === 'physical' ? unit.armor : 0;
+      const amount = damageType === 'true' ? rawAmount : applyResistance(rawAmount, resistance,
+        damageType, damageType === 'magic' ? effect.sourceUnit?.flatMagicPen : effect.sourceUnit?.flatArmorPen,
+        damageType === 'magic' ? effect.sourceUnit?.magicPenPercent : effect.sourceUnit?.armorPenPercent);
+      this.applyDamage(unit, amount, effect.sourceUnit, {
+        damageType,
         skipDamageAmplifiers: true,
         skipFragile: true,
         skipDamageDelay: true,
@@ -412,8 +426,12 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
     if (healthDamage > 0)
       this.notifyHeroHooks('onHealthDamage', target, source, healthDamage, flags);
     if (healthDamage > 0 && !flags.skipPsychologicalConversion) {
-      const conversions = [...(source?.stats?.psychologicalDamageConversions || [])];
-      const legacyPassionFraction = Number(source?.stats?.psychologicalDamageOnMagicFraction) || 0;
+      const sourcePassiveStats = this.heroBehaviors?.get(source?.stats?.id)?.passiveStats;
+      const conversions = [
+        ...(sourcePassiveStats?.psychologicalDamageConversions || []),
+        ...(source?.stats?.psychologicalDamageConversions || []),
+      ];
+      const legacyPassionFraction = Number(source?.stats?.passive?.psychologicalDamageOnMagicFraction) || 0;
       if (legacyPassionFraction > 0)
         conversions.push({ type: 'passion', damageTypes: ['magic'], fraction: legacyPassionFraction });
       for (const effect of source?.effects || []) {
@@ -454,6 +472,20 @@ export const DamageResolutionSystem = (Base) => class DamageResolutionSystem ext
     this.history.damage(source, target, healthDamage,
       Math.max(0, incomingAmount - healthDamage - deferredDamage), healthBefore);
     if (target.hp <= 0) {
+      if (!target.deathHooksResolved) {
+        target.deathHooksResolved = true;
+        for (const effect of [...(target.effects || [])])
+          if (effect.onUnitDeathHook && effect.sourceUnit)
+            this.applyHeroHook(effect.sourceUnit, effect.onUnitDeathHook, target, effect, source, flags);
+      }
+      for (const player of this.players || [])
+        player.abilityHand.removeTemporaryBoundToUnit?.(target.id);
+      const groupId = target.borrowedGroupId;
+      if (groupId && !this.board.troops.some((unit) => unit.hp > 0 &&
+        (unit.borrowedGroupId === groupId || unit.squadId === groupId))) {
+        for (const player of this.players || [])
+          player.abilityHand.removeTemporaryBoundToGroup?.(groupId);
+      }
       this.resolveJungleDeathHeal(target);
       this.resolveDeathExplosion(target);
     }

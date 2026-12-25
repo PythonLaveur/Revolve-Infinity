@@ -1,4 +1,4 @@
-import { HERO_STATS, EAGLE_STATS } from '../../stats/heroes/trump/index.js';
+import { HERO_STATS, EAGLE_STATS, PASSIVE_STATS } from '../../stats/heroes/trump/index.js';
 import { Troop } from '../../combat/units/troop.js';
 import { deploymentCompanionPositions } from '../../core/player/deployment_formation.js';
 
@@ -18,7 +18,7 @@ export function onDeployed(game, trump) {
 
 function transferMount(game, trump) {
   const candidates = game.board.troops.filter((unit) => unit.isTrumpEagle && unit.summonedBy === trump && unit.hp > 0 &&
-    Math.hypot(unit.x - trump.x, unit.y - trump.y) <= HERO_STATS.swarm.mountTransferRange);
+    Math.hypot(unit.x - trump.x, unit.y - trump.y) <= PASSIVE_STATS.mountTransferRange);
   const mount = candidates.sort((a, b) => Math.hypot(a.x - trump.x, a.y - trump.y) - Math.hypot(b.x - trump.x, b.y - trump.y))[0];
   if (!mount) return false;
   // Keep the hero entity and its card/ability ownership stable while transferring
@@ -29,7 +29,7 @@ function transferMount(game, trump) {
   trump.maxHp = mount.maxHp;
   game.board.troops = game.board.troops.filter((unit) => unit !== mount);
   game.players[trump.team].units = game.players[trump.team].units.filter((unit) => unit !== mount);
-  game.gainEnergy(trump, HERO_STATS.swarm.energyOnMountTransfer, 'trump-mount-transfer');
+  game.gainEnergy(trump, PASSIVE_STATS.energyOnMountTransfer, 'trump-mount-transfer');
   game.addEvent('Too Big to Fail: Trump transferred to a surviving eagle.', trump.team);
   return true;
 }

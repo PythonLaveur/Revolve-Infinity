@@ -1,4 +1,4 @@
-import { HERO_STATS } from '../../../stats/heroes/eli/index.js';
+import { HERO_STATS, SUMMON_STATS } from '../../../stats/heroes/eli/index.js';
 import { spawnDolls, spawnGolem, countLivingGolems } from '../summons.js';
 import { edgeDistanceBetween } from '../../../combat/units/stats.js';
 
@@ -7,7 +7,7 @@ export const abilityId = 'eli_chef_oeuvre';
 export function validateAbility(game, eli, _data, _target, _card, x, y) {
   if (countLivingGolems(game, eli))
     return { valid: false, message: 'Eli can have only one Supreme Automaton at a time.' };
-  const placement = game.planDirectBuildingPlacement(eli.team, x, y, HERO_STATS.golemStats, { respectInhibition: false });
+  const placement = game.planDirectBuildingPlacement(eli.team, x, y, SUMMON_STATS.golem, { respectInhibition: false });
   return placement.valid
     ? { valid: true }
     : { valid: false, message: 'Choose a clear position where the automaton and displaced units can fit.' };

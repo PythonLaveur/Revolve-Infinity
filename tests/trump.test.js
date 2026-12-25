@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Game } from '../core/game.js';
 import { Troop } from '../combat/units/troop.js';
+import { AbilityCard } from '../resources/cards/ability_card.js';
 import { HERO_STATS, EAGLE_STATS } from '../stats/heroes/trump/stats.js';
 import { ABILITY as WALL } from '../stats/heroes/trump/abilities/trump_build_the_wall.js';
 import { ABILITY as BORDER } from '../stats/heroes/trump/abilities/trump_tariff_line.js';
@@ -294,6 +296,7 @@ test('Hostile Takeover pays once for and returns the complete squad with discoun
     'skills are selected after the redeemed squad is deployed');
   assert.equal(takeoverCard.choiceOptions.length, 3);
   assert.equal(takeoverCard.choiceMenuAfterCast, true);
+  assert.equal(takeoverCard.expiresWithGroupId, 'test-takeover-token');
   const redeemedUnits = game.board.troops.filter((unit) => unit.borrowedGroupId);
   assert.ok(redeemedUnits.every((unit) => unit.maxHp === 75 && unit.stats.atk === 15 && unit.stats.apt === 7.5));
   assert.ok(redeemedUnits.every((unit) => unit.hp === 75 && unit.effects.length === 1 &&
@@ -316,9 +319,36 @@ test('Hostile Takeover pays once for and returns the complete squad with discoun
   const stolenSkills = temporary.filter((card) => card.borrowedGroupId);
   assert.deepEqual(stolenSkills.map((card) => card.apCost), [75, 150]);
   assert.ok(stolenSkills.every((card) => card.apCostOverride === card.apCost));
+  assert.ok(stolenSkills.every((card) => card.expiresWithGroupId === 'test-takeover-token'));
   assert.ok(game.board.troops.filter((unit) => unit.borrowedGroupId).every((unit) =>
     unit.borrowedAbilityIds.includes('test_skill_one') && unit.borrowedAbilityIds.includes('test_skill_two')));
   assert.equal(blue.pendingTakeover, null);
+});
+
+test('borrowed skill cards are discarded when the last redeemed squad member dies', () => {
+  const game = new Game();
+  game.phase = 'battle';
+  const groupId = 'redeemed-squad-test';
+  const members = [0, 1].map((index) => {
+    const unit = new Troop({ ...game.stats.rookie, hp: 20 }, 0, 400 + index * 60, 300);
+    unit.borrowedGroupId = groupId;
+    unit.squadId = groupId;
+    game.board.addTroop(unit);
+    game.players[0].units.push(unit);
+    return unit;
+  });
+  for (const id of ['rookie_overdrive', 'rocket']) {
+    const card = new AbilityCard(game.abilities[id]);
+    card.borrowedGroupId = groupId;
+    card.expiresWithGroupId = groupId;
+    game.players[0].abilityHand.addTemporary(card);
+  }
+
+  game.applyDamage(members[0], 100, null, { damageType: 'true' });
+  assert.equal(game.players[0].abilityHand.cards.filter((card) => card.expiresWithGroupId === groupId).length, 2,
+    'cards remain while another squad member is alive');
+  game.applyDamage(members[1], 100, null, { damageType: 'true' });
+  assert.equal(game.players[0].abilityHand.cards.some((card) => card.expiresWithGroupId === groupId), false);
 });
 
 test('Hostile Takeover costs 40% of Ink, expires in six turns and works after Trump dies', () => {

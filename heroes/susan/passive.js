@@ -1,4 +1,4 @@
-import { HERO_STATS } from '../../stats/heroes/susan/index.js';
+import { HERO_STATS, PASSIVE_STATS } from '../../stats/heroes/susan/index.js';
 import { effectWeightOf } from '../../combat/units/effect_weight.js';
 import { setSusanForm } from './abilities/susan_new_passion.js';
 
@@ -81,8 +81,8 @@ export function onAttacked(game, susan, target, source) {
   const sourceId = source.id || source.stats?.id || source.name;
   if (susan.susanAttackers.has(sourceId)) return;
   susan.susanAttackers.add(sourceId);
-  const weight = HERO_STATS.passive.energyGainPerEffectWeight ? effectWeightOf(source) : 1;
-  game.gainEnergy(susan, HERO_STATS.passive.energyPerDistinctEnemy * weight, source);
+  const weight = PASSIVE_STATS.energyGainPerEffectWeight ? effectWeightOf(source) : 1;
+  game.gainEnergy(susan, PASSIVE_STATS.energyPerDistinctEnemy * weight, source);
 }
 
 export default function createPassiveBehavior() {

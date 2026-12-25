@@ -52,14 +52,7 @@ export const HERO_STATS = {
     projectileSpriteKeys: ['xinyuCrochet', 'xinyuCrochetAlt'],
     projectileVisualWidth: 10.5,
     projectileVisualHeight: 56,
-    projectileSpriteAxisOffsetDegrees: 90,
     projectileColor: '#62b8ff',
-  },
-  passive: {
-    energyPerDamage: 1.2,
-    energyThreshold: 100,
-    shieldMaxHpFraction: 0.5,
-    shieldIconKey: 'xinyuRiskManagement',
   },
 };
 

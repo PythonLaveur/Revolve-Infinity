@@ -16,7 +16,6 @@ export const HERO_STATS = {
   icon: 'H',
   resourceLabel: 'Energy',
   usesEnergy: true,
-  resourceThreshold: 50,
   hp: 220,
   force: 60,
   atk: 20,

@@ -217,7 +217,7 @@ test('Milo bomb impact damages, displaces and leaves a visible puddle', async ()
   assert.ok(game.board.zones.some((zone) => zone.puddle && zone.radius === game.abilities.milo_bombe_a_eau.radius));
 });
 
-test('Dad uses the chosen direction, flies to the arena edge, then sprays the full path', async () => {
+test('Dad flies to the arena edge, resolves each pass at the plane and leaves the puddle lane at the end', async () => {
   const game = new Game();
   const milo = new Troop(game.stats.milo, 0, 500, 300);
   const enemy = new Troop(game.stats.rookie, 1, 500, 210);
@@ -243,10 +243,12 @@ test('Dad uses the chosen direction, flies to the arena edge, then sprays the fu
   const flight = game.board.areaEffects.find((effect) => effect.kind === 'milo-hydroplane-flight');
   assert.ok(flight);
   assert.ok(flight.end.y < enemy.y, 'the plane flight extends from Milo to the arena edge');
-  assert.equal(enemy.hp, enemy.maxHp, 'damage waits until the plane reaches the end of its path');
+  assert.equal(enemy.hp, enemy.maxHp, 'the plane has not reached the enemy yet');
+  game.applyHeroHook(milo, 'onAreaEffectFrame', { ...flight, remainingSeconds: flight.duration * 0.5 }, flight.duration * 0.5);
+  assert.ok(enemy.hp < enemy.maxHp, 'damage resolves when the plane reaches the enemy');
+  assert.ok(ally.hp > ally.maxHp - 20, 'healing resolves when the plane reaches the ally');
+  assert.ok(game.board.areaEffects.some((effect) => effect.kind === 'milo-water-block-impact'));
   handler.onAreaEffectVisualComplete(game, milo, flight);
 
-  assert.ok(enemy.hp < enemy.maxHp);
-  assert.ok(ally.hp > ally.maxHp - 20);
   assert.ok(game.board.visualZones.some((zone) => zone.puddle && zone.visual.type === 'oriented-rectangle'));
 });

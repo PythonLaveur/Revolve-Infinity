@@ -1,6 +1,6 @@
 import { collisionContact, distanceToCollisionCapsule, RADIUS_PER_SIZE, isImmobileBuilding } from '../../combat/units/stats.js';
 import { solveCrowdDisplacements } from './crowd_solver.js';
-import { setMovementBlockStatus } from './block_status.js';
+import { clearMovementBlockStatus, setMovementBlockStatus } from './block_status.js';
 import { unitsShareCollisionPlane } from '../../combat/units/movement_mode.js';
 import { boundaryZoneRestrictingTarget } from '../../map/boundary_zones.js';
 import { isDestructibleObstacle, obstacleBlocksMovementForUnit } from '../../combat/units/obstacle_rules.js';
@@ -437,8 +437,8 @@ function resolveDeploymentPushesInPlace(game, deployed, deadline) {
     return !timedOut();
   };
   const trySeparatePair = (a, b, normal, overlap) => {
-    const massA = Math.max(0.1, Number(a.stats.mass) || 1);
-    const massB = Math.max(0.1, Number(b.stats.mass) || 1);
+    const massA = Math.max(0.1, Number(a.mass ?? a.stats.mass) || 1);
+    const massB = Math.max(0.1, Number(b.mass ?? b.stats.mass) || 1);
     const shareA = massB / (massA + massB);
     const shareB = massA / (massA + massB);
     const distance = overlap + 0.5;
@@ -627,6 +627,16 @@ export function moveAutomatically(game, unit, target, stopWhenInAttackRange, ene
         },
         reason: 'No legal attack or sight position for this target is inside the unit’s movement boundary.',
       });
+      return [];
+    }
+    const alreadyAtGoal = stopWhenInAttackRange
+      ? unit.attackDistanceFrom(target, unit) <= unit.attackRangeAgainst(target, unit) &&
+        (!unit.shouldSeekPreferredAttackPosition(target) || unit.isPreferredAttackPosition(target, unit))
+      : (isCapsuleTarget
+        ? distanceToCollisionCapsule({ x: unit.x, y: unit.y }, target)
+        : Math.hypot(unit.x - target.x, unit.y - target.y)) <= approachDistance;
+    if (alreadyAtGoal) {
+      clearMovementBlockStatus(unit);
       return [];
     }
     if (!pathOptions.skipDestructibleObstacleDecision && !pathOptions.forceDestructibleObstacle && !isDestructibleObstacle(target)) {

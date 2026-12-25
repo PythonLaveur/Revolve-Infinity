@@ -40,6 +40,15 @@ export class Hand {
     this.cards = this.cards.filter((card) => !card.temporaryAction || !predicate(card));
     return before - this.cards.length;
   }
+  removeTemporaryBoundToGroup(groupId) {
+    if (groupId === null || groupId === undefined) return 0;
+    return this.removeTemporary((card) => card.expiresWithGroupId === groupId);
+  }
+  removeTemporaryBoundToUnit(unitId) {
+    if (unitId === null || unitId === undefined) return 0;
+    return this.removeTemporary((card) => card.expiresWithUnitId === unitId ||
+      (Array.isArray(card.expiresWithUnitIds) && card.expiresWithUnitIds.includes(unitId)));
+  }
   expireTemporaryActions(turnNumber) {
     const before = this.cards.length;
     this.cards = this.cards.filter((card) =>

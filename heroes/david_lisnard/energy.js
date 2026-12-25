@@ -1,3 +1,4 @@
+import { PASSIVE_STATS } from '../../stats/heroes/david_lisnard/index.js';
 import { HERO_STATS } from '../../stats/heroes/david_lisnard/index.js';
 import { effectWeightOf } from '../../combat/units/effect_weight.js';
 
@@ -17,12 +18,12 @@ export function grantSourceEnergy(game, david, source, sourceActionType, actionI
   david.davidSourceEvents ||= Object.create(null);
   let record = david.davidSourceEvents[sourceKey];
   if (!record || record.activeTurn !== turn) {
-    const unfamiliar = !record || turn - record.lastSeenTurn >= HERO_STATS.passive.recentSourceWindowTurns;
+    const unfamiliar = !record || turn - record.lastSeenTurn >= PASSIVE_STATS.recentSourceWindowTurns;
     record = {
       ...(record || {}),
       activeTurn: turn,
       lastSeenTurn: turn,
-      multiplier: unfamiliar ? HERO_STATS.passive.unfamiliarSourceMultiplier : 1,
+      multiplier: unfamiliar ? PASSIVE_STATS.unfamiliarSourceMultiplier : 1,
       eventTurns: Object.create(null),
     };
     david.davidSourceEvents[sourceKey] = record;

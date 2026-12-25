@@ -46,12 +46,6 @@ export const HERO_STATS = {
     },
   },
   basicAttack: { damageType: 'physical', scaling: { force: 1.4 }, canCrit: true },
-  passive: {
-    hatedTargetPriorityMultiplier: 2.5,
-    hatedTargetDamageBonus: 0.15,
-    cowardTargetRangeThreshold: 112,
-    cowardTargetDamageBonus: 0.15,
-  },
   color: '#b88cff',
 };
 export default HERO_STATS;

@@ -1,7 +1,7 @@
 import { EFFECT_ICON_URLS } from '../../assets/heroes/effect_icons.js';
 
 export const EFFECT_CATEGORIES = Object.freeze({ BUFF: 'buff', DEBUFF: 'debuff', OTHER: 'other' });
-export const CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup', 'root', 'silence', 'confused', 'blind', 'disarm', 'charm']);
+export const CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup', 'root', 'silence', 'confused', 'blind', 'disarm', 'charm', 'fear']);
 export const MOVEMENT_CONTROL_EFFECT_TYPES = Object.freeze(['stun', 'airborne', 'knock-up', 'knockup']);
 
 export const STANDARD_EFFECTS = Object.freeze({
@@ -38,6 +38,7 @@ export const STANDARD_EFFECTS = Object.freeze({
   'basic-attack-damage-type': { label: 'Basic attack damage conversion', icon: '⚔', category: 'buff' },
   disarm: { label: 'Disarm', icon: '⊘', category: 'debuff' },
   charm: { label: 'Charm', icon: '♥', iconKey: 'charm', iconUrl: EFFECT_ICON_URLS.charm, category: 'debuff' },
+  fear: { label: 'Fear', icon: '!', iconKey: 'zarovFear', iconUrl: EFFECT_ICON_URLS.zarovFear, category: 'debuff' },
   'psychological-burst': { label: 'Passion burst', icon: '✦', category: 'debuff' },
   'psychological-damage-meter': { label: 'Psychological pressure', icon: '◉', category: 'debuff' },
   'amelie-baffe': { label: 'Baffe', iconKey: 'amelieBaffe', iconUrl: EFFECT_ICON_URLS.amelieBaffe, category: 'debuff' },
@@ -71,7 +72,7 @@ export function effectCategory(effect = {}) {
   if (effect.isNegative || effect.isDebuff || effect.isControl) return EFFECT_CATEGORIES.DEBUFF;
   const metadata = effectMetadata(effect);
   if (metadata.category !== EFFECT_CATEGORIES.OTHER) return metadata.category;
-  if (['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'blind', 'disarm', 'bleed', 'fragile'].includes(effect.type))
+  if (['stun', 'airborne', 'knock-up', 'knockup', 'silence', 'confused', 'blind', 'disarm', 'bleed', 'fragile', 'fear'].includes(effect.type))
     return EFFECT_CATEGORIES.DEBUFF;
   if (['move-speed', 'ac-generation', 'attack-range', 'sight-range'].includes(effect.type) && Number(effect.multiplier) < 1)
     return EFFECT_CATEGORIES.DEBUFF;

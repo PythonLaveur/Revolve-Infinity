@@ -13,7 +13,7 @@ const RELAXATION = 0.8;
 const CONTACT_SLOP = 0.25;
 
 const effectiveMass = (unit) => {
-  const mass = Math.max(0.1, Number(unit.stats.mass) || 1);
+  const mass = Math.max(0.1, Number(unit.mass ?? unit.stats.mass) || 1);
   const force = Math.max(0, Number(unit.effectiveScalingStats?.force ?? unit.stats.force) || 0);
   return mass / (1 + force / 100);
 };

@@ -15,6 +15,7 @@ function openReactivation(game, milo, companion) {
   card.troopId = milo.stats.id;
   card.allowAnyAlliedCaster = true;
   card.miloOwnerId = milo.id;
+  card.expiresWithUnitId = milo.id;
   card.expiresAtTurn = game.turns.turnNumber + oneForAllData.durationAfterMiloDeathTurns;
   card.miloCompanionId = companion.id;
 }

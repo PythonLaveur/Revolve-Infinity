@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../core/game.js';
 import { Troop } from '../combat/units/troop.js';
+import { moveAutomatically } from '../core/movement/pathfinding.js';
 
 const stats = (overrides = {}) => ({
   id: 'test-unit', name: 'Test unit', attackStyle: 'melee', movementType: 'ground',
@@ -37,6 +38,23 @@ test('path segments ignore mobile troops but remain blocked by fixed troop build
   const building = new Troop(stats({ id: 'wall', isBuilding: true }), 1, 300, 300);
   game.board.addTroop(building);
   assert.equal(game.isPathSegmentClear({ x: 200, y: 300 }, { x: 400, y: 300 }, mover), false);
+});
+
+test('being inside a structure approach range is not reported as a pathfinding failure', () => {
+  const game = new Game();
+  const macron = new Troop(game.stats.macron, 0, 817.43, 475.29);
+  macron.stunned = false;
+  macron.movementBlockStatus = { type: 'no-path', source: 'pathfinding' };
+  game.board.addTroop(macron);
+  game.players[macron.team].units.push(macron);
+  const turret = game.board.turrets.find((candidate) =>
+    candidate.team === 1 && candidate.layer === 'outer' && candidate.y === 462);
+
+  const waypoints = moveAutomatically(game, macron, turret, false, [], performance.now() + 5000);
+
+  assert.deepEqual(waypoints, []);
+  assert.equal(macron.movementBlockStatus, undefined);
+  assert.equal(game.movementDiagnostics.some((entry) => entry.type === 'no-path'), false);
 });
 
 test('vortex evacuation outranks movement budget, then greater movement and enemy-side proximity', () => {

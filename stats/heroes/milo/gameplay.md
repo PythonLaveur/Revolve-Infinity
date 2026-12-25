@@ -20,7 +20,7 @@ Milo calls a companion beside an ally. The companion follows the nearest allied 
 
 ## Dad!
 
-Milo calls his father's hydroplane with a directional skill shot. After a delay, the plane flies from behind Milo to the arena edge along the selected direction and sprays the full rectangular path beneath it. Ground enemies along the route take damage and are slowed; allies are healed. A central band strengthens both damage and healing, and the whole route remains covered in puddles.
+Milo calls his father's hydroplane with a directional skill shot. After a delay, the plane flies from behind Milo to the arena edge along the selected direction and drops animated blocks of water across its path. Damage, slowing and healing resolve as the plane reaches each unit, rather than all at the end of the flight. Ground enemies along the route take damage and are slowed; allies are healed. A central band strengthens both damage and healing, and the whole route remains covered in puddles.
 
 ## Stats and implementation
 
